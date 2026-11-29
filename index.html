@@ -672,7 +672,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.23.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.23.1';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -927,8 +927,22 @@ function splitTiles(geo, tile) {   // non-indexed triangle soup -> one geometry 
     }
     const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g0.setIndex(idx); g0.computeVertexNormals();
     const g = g0.toNonIndexed(); g0.dispose(); const uv = []; for (let i = 0; i < g.attributes.position.count; i++) { const x = g.attributes.position.getX(i), z = g.attributes.position.getZ(i); uv.push(x / T_OUT * 0.5 + 0.5, z / T_OUT * 0.5 + 0.5); } g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const cmat = mat.clone(); cmat.polygonOffset = true; cmat.polygonOffsetFactor = -1; cmat.polygonOffsetUnits = -4;   // same program, just a depth bias so bank overlap with the 120 m ring does not flicker
-    const tm = new THREE.Mesh(g, cmat); tm.userData.noCast = true; tm.userData.lm = cmat; tm.userData.ring = true; tm.frustumCulled = false; scene.add(tm); TERR_M.push(tm); RVC.mesh = tm;
+    const cmat = mat.clone(); cmat.polygonOffset = true; cmat.polygonOffsetFactor = -1; cmat.polygonOffsetUnits = -4;
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    const tm = new THREE.Mesh(g, cmat); tm.userData.noCast = true; tm.userData.lm = cmat; tm.userData.ring = true; tm.frustumCulled = true; scene.add(tm); TERR_M.push(tm); RVC.mesh = tm;   // v1.23.1 one mesh, culled when out of view or far (rvCullCam)
+    { const ppos = [], pidx = [], pcol = [], PTs = [-140, -70, 0, 70, 140], pdz = 80, nP = PTs.length; let pprev = null;   // v1.23.1 cheap plug for the punched hole when the detail corridor is hidden
+      for (let z = z0; z >= z1; z -= pdz) {
+        const p = [RV_X(z + 6), z + 6], q = [RV_X(z - 6), z - 6], dx = q[0] - p[0], dzz = q[1] - p[1], L = Math.hypot(dx, dzz) || 1, tx = dx / L, tz = dzz / L, row = [];
+        for (let k = 0; k < nP; k++) { const t = PTs[k], x = RV_X(z) - tz * t, zz = z + tx * t, y = rawHeight(x, zz); row.push(ppos.length / 3); ppos.push(x, y, zz); }
+        if (pprev) for (let k = 0; k < nP - 1; k++) { const a0 = pprev[k], a1 = pprev[k + 1], b0 = row[k], b1 = row[k + 1]; pidx.push(a0, a1, b0, a1, b1, b0); }
+        pprev = row;
+      }
+      for (let i = 0; i < ppos.length; i += 3) { const x = ppos[i], h = ppos[i + 1], z = ppos[i + 2], j = 0.92 + 0.08 * hash2(Math.floor(x / 7), Math.floor(z / 7)); if (!rvBedCol(x, z, h, cc, j)) cc.setHSL(0.22, 0.32, 0.30 * j); pcol.push(cc.r, cc.g, cc.b); }
+      const pg0 = new THREE.BufferGeometry(); pg0.setAttribute('position', new THREE.Float32BufferAttribute(ppos, 3)); pg0.setAttribute('color', new THREE.Float32BufferAttribute(pcol, 3)); pg0.setIndex(pidx); pg0.computeVertexNormals();
+      const pg = pg0.toNonIndexed(); pg0.dispose(); const puv = []; for (let i = 0; i < pg.attributes.position.count; i++) { const x = pg.attributes.position.getX(i), z = pg.attributes.position.getZ(i); puv.push(x / T_OUT * 0.5 + 0.5, z / T_OUT * 0.5 + 0.5); } pg.setAttribute('uv', new THREE.Float32BufferAttribute(puv, 2));
+      pg.computeBoundingBox(); pg.computeBoundingSphere();
+      const pm = new THREE.Mesh(pg, cmat); pm.userData.noCast = true; pm.userData.lm = cmat; pm.userData.ring = true; pm.frustumCulled = true; scene.add(pm); TERR_M.push(pm); RVC.plug = pm;
+    }
   }
 }
 // v1.18.0 the road surface (fragment-only maths on the road's own material): k = how much detail this pixel can show (fades with its world size)
@@ -13501,7 +13515,13 @@ function ultPrewarm() {   // v1.09.1 staged: 4 compile jobs (one panel-glow / la
   WARM.jobs.push(() => { ULT.warmMs = performance.now() - t0; });
   warmUI();
 }
+function rvCullCam() {   // v1.23.1 detail corridor within 2 km; the cheap plug only when far, so they do not z-fight
+  const m = RVC.mesh, p = RVC.plug, x = camera.position.x, z = camera.position.z, zc = z < -5900 ? -5900 : (z > -2920 ? -2920 : z), dx = x + 60, dz = z - zc;
+  const near = (dx * dx + dz * dz) < 2000 * 2000;
+  if (m) m.visible = near; if (p) p.visible = !near;
+}
 function gfxShadowFollow(dt) {
+  rvCullCam();
   if (!GFX.shadows) return;
   camera.getWorldPosition(_gsF); const t = GQ.shTex || 0.05, half = GQ.shR * 0.55;
   if (mode === 'plane') { plane.getWorldPosition(_gsF); const dx = _gsF.x - _gsPx, dy = _gsF.y - _gsPy, dz = _gsF.z - _gsPz; if (dx * dx + dy * dy + dz * dz > 4 * t * t) { _gsPx = _gsF.x; _gsPy = _gsF.y; _gsPz = _gsF.z; _gsNeed = 1; } }
@@ -17967,7 +17987,7 @@ renderer.setAnimationLoop(() => {
   if ((chunkT += dt) > 0.2) { chunkT = 0; updateChunks(); }
   hxTick(dt);                                // v0.24 haptics (engine / buffet / gear + queued pulses)
   if (xr || HANDS.force) { wtTick(dt); updateHands(dt); setpTick(); jbPoke(); ecoPoke(); upgPoke(); emgPoke(); shxPoke(); }
-  bodyTick(dt); vlTick(); batchTick(); cvlApply(); packTick(dt, xr || HANDS.force); gdTick(dt, xr || HANDS.force); survTick(dt, xr || HANDS.force); cabTick(dt, xr || HANDS.force); if (GFX.shadows && FT.n % (mode !== 'plane' ? DYN.sh : (_gsNeed ? 1 : Math.max(2, DYN.sh))) === 0) { renderer.shadowMap.needsUpdate = true; _gsNeed = 0; }   // v1.23.0 in the Cub: only when the focus has moved ~2 shadow texels (auto quality still thins it on foot / parked)
+  bodyTick(dt); vlTick(); batchTick(); cvlApply(); rvCullCam(); packTick(dt, xr || HANDS.force); gdTick(dt, xr || HANDS.force); survTick(dt, xr || HANDS.force); cabTick(dt, xr || HANDS.force); if (GFX.shadows && FT.n % (mode !== 'plane' ? DYN.sh : (_gsNeed ? 1 : Math.max(2, DYN.sh))) === 0) { renderer.shadowMap.needsUpdate = true; _gsNeed = 0; }   // v1.23.0 in the Cub: only when the focus has moved ~2 shadow texels (auto quality still thins it on foot / parked)
   if (DIRTY_TEX.size) { DIRTY_TEX.forEach(texInit); DIRTY_TEX.clear(); } if (WARM.done && !WARM.jobs.length) binoRender(); if (WARM.done && !WARM.jobs.length) h2Render();   // v0.53 the 7x view (only while raised); v0.81 the textures upload first
   if (xr || HANDS.force) wtApply(); BOOTF.pre = performance.now(); BOOTF.wl = xr && BOOTF.lite > 0; if (BOOTF.wl && BOOTF.lite === 2) warmStart('Entering VR');
   const _wr = warmTick() && !(xr && BOOTF.lite > 0); if (xr && BOOTF.lite > 0) BOOTF.lite--; if (_wr && !BOOTF.real) bootLog('first scene frame: drawing (first draw can still link a few programs)');

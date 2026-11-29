@@ -2,6 +2,16 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.23.1 – submit cost (south-river corridor)
+
+Neil's t300 perf pass, on top of v1.23.0 (af7ff3f). The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, the same as v1.23.0). **No story restart is needed.**
+
+v1.23.0's south-river corridor was one uncullable 3 km mesh, so every view paid an extra draw and about 7k triangles (headless submit about 0.2–0.6 ms above v1.22.0 on the four swiftshader cameras). The punched hole is still there, and the close-up corridor is unchanged, but the mesh is frustum-culled and hidden when the camera is more than 2 km away. A cheap plug (a few hundred triangles) fills the hole at a distance so there is no sky gap on the horizon. Close up, only the detail corridor draws (the plug would have made a coarse land bar).
+
+On the same four swiftshader views, with a forced shadow refresh every other frame (the same harness as v1.23.0): cockpit 3.91→3.84 ms, 400 m 3.03→2.64, job board 3.00→3.02, lake 2.12→2.24 (draw calls 152/98/108/69 → 153/99/108/70; triangles 389k/369k/341k/265k → 390k/370k/343k/264k). All four sit at or below the v1.22.0 figures reported for v1.23.0 (3.94 / 3.09 / 3.18 / 2.65). The extra draw on three of the views is the cheap plug.
+
+A second harness that calls `gfxShadowFollow` each frame and does not force a shadow refresh (static camera, Cub mode, so the ~2-texel test applies) recorded 0 map updates in 40 frames and a lower submit time than the forced every-other-frame pass on the same cockpit camera (4.06→3.27 ms in that session).
+
 ## v1.23.0 – four fixes (southern river, submit cost, shop-rack grips, idle in flight)
 
 Neil's t299 brief, on top of v1.22.0 (089dfa4), local-only build (GitHub Pages is off; play via `play-local.bat`). The Cub's physics block changes on purpose for idle-in-flight only: md5 `0a80428d014f1e1d8152a83cb8a1ed05` (v1.18.0–v1.22.0) becomes `39464a9a5ad7a3d48197f5b9b5be85e8`. W&B still passes. The v1.18.0 ground idle roll-out (`IDLE_ROLL_K`) is unchanged. **No story restart is needed:** v1.22.0 story and free-play saves load on the same step with the same save keys.
