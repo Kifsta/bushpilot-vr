@@ -162,7 +162,7 @@ v0.44 latches: every window and the door are latched while shut. Squeeze the han
 | PC VR layer (v1.10.5) | On PC (Link) the game draws through the classic XRWebGLLayer (the layers API never got frames on Link); `?xrlayers` restores the layers path. Quest browser unchanged | same |
 | Rod hold + crank (v1.10.7) | VR: the rod hand uses Neil's Pose Lab hold (rodL, mirrored for the right). The crank is on the side away from the rod hand (rod left = crank right), with its knob facing out. The other hand grips the knob and circles to reel in | same |
 | Casting (v1.10.8) | VR: trigger opens the bail and holds the line; flick the rod forward and let go during or just after the flick (the peak of the flick counts; v1.11.2: a little early, or up to about 0.9 s late, still casts, and a back-cast never counts). Reel a lure in under the tip and it lifts out and reels up to the tip. Desktop unchanged | same |
-| Tackle shop price tags + buying (v1.22.0) | Walk up to a shop counter or rod rack: each item has a card with its name and price (green when owned). Grab or poke an item (desktop: look + **E**) to put it on the counter, then the bell to pay |
+| Tackle shop price tags + buying (v1.22.0, grip v1.23.0) | Walk up to a shop counter or rod rack: each item has a card with its name and price (green when owned). In VR, grab an item and it sits in a Pose Lab hand grip (it stays in your hand through the motion); poke it to put it on the counter, then the bell to pay. Desktop: look + **E** still stages it, unchanged |
 | Z-fighting fix (v1.10.10) | Nothing to press: far ice, cloud joins, roads and tree bases no longer flicker; binoculars hide inside 10 cm of the eyes |
 | Local roads (v1.10.11) | Gravel roads to the sawmill, lodge, ranger station, Halvorsen station + East Lake; dirt 2-tracks to farms, cabins, camps and the mines; dashed / dotted on the paper map. Mountain, glacier and story sites stay fly-in |
 | Body (v1.10.12) | Your own arms, torso and legs follow the headset and gloves (IK). Settings > CONTROLS > **Body**: HANDS ONLY / ARMS / FULL (default FULL). Your head is not drawn for you; near your eyes the collar and shoulders fade out. Mirror / third person show it all | same |
@@ -353,7 +353,7 @@ Some board offers are **airdrop jobs** (blue AIRDROP badge): people at a place w
 
 ## Fishing (v0.97)
 
-Buy a rod, reel, line and lures at a tackle shop. The **Cutler** store has the full counter and a rod rack; **Dry Fork** has a small bench. Each item has a paper price tag. In VR, grab or poke an item to put it on the counter, then poke the bell to pay (grab it again to put it back). On desktop, look at an item and press **E**, then **E** on the bell. The rod rides behind your right hip, the net behind your left hip, and the creel on your pack.
+Buy a rod, reel, line and lures at a tackle shop. The **Cutler** store has the full counter and a rod rack; **Dry Fork** has a small bench. Each item has a paper price tag. In VR, grab an item and it sits in a Pose Lab hand grip (it stays in your hand through the motion); poke it to put it on the counter, then poke the bell to pay (grab a staged item to put it back). On desktop, look at an item and press **E**, then **E** on the bell (unchanged). The rod rides behind your right hip, the net behind your left hip, and the creel on your pack.
 
 | | VR (Quest) | Desktop |
 |---|---|---|
@@ -627,7 +627,7 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 
 | Do this | Where / how |
 |---|---|
-| Buy the rifle ($180) or binoculars ($45) (v1.22.0) | Dry Fork hardware: on a free-standing rack on the customer side of the counter, with paper price tags (a box of ammo sits on the same rack). VR: grab or poke an item to put it on the counter, then poke the bell to pay. Desktop: look at it and press **E**, then **E** on the bell. The rifle is then slung on your back (T), the binoculars on your belt (V) |
+| Buy the rifle ($180) or binoculars ($45) (v1.22.0, grip v1.23.0) | Dry Fork hardware: on a free-standing rack on the customer side of the counter, with paper price tags (a box of ammo sits on the same rack). VR: grab an item and it sits in a Pose Lab hand grip (it stays in your hand through the motion); poke it to put it on the counter, then poke the bell to pay. Desktop: look at it and press **E**, then **E** on the bell (unchanged). The rifle is then slung on your back (T), the binoculars on your belt (V) |
 | Reload | Bring a round to the gate and it loads (empty action: it chambers). A / X near the gate still loads too |
 | Wrist watch | Money, MENU, survival gauges. Everything else (jobs, fuel, engine, clock, warnings) is on the clipboard's JOBS page |
 | Bushes | Settings > Graphics: Tree density and 2D density now thin and thicken the 2D bushes too |

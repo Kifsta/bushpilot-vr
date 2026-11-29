@@ -298,10 +298,10 @@ const PD_X = PAD.x, PD_Z = PAD.z, MD_X = MEADOW.x, MD_Z = MEADOW.z, MD_HW = MEAD
 const RV_X = z => -60 + 40 * Math.sin(z * 0.004) + 25 * Math.sin(z * 0.013) - 120 * smooth(clamp((z + 700) / 400, 0, 1));   // v1.22.0 the river's centre line (was RIVER_X below)
 const RVC = { on: false, z0: 2400, z1: -5900, dz: 12, W: null, C: 3.0, w1: 30 };
 const rvSS = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-const rvK = z => Math.min(rvSS((2400 - z) / 150), rvSS((z + 3000) / 500));   // how much of the channel there is at this z (it starts at the spring, ends in the outer ring)
+const rvK = z => Math.min(rvSS((2400 - z) / 150), rvSS((z + 5900) / 400));   // v1.23.0 full channel through the south gorge; ease out in the last 400 m
 function rvTab(T, z) { const u = (RVC.z0 - z) / RVC.dz, i = u < 0 ? 0 : u > T.length - 1.001 ? T.length - 2 : Math.floor(u), f = Math.min(1, Math.max(0, u - i)); return T[i] * (1 - f) + T[i + 1] * f; }
 function rvCarve(x, z, h) {   // the gentle river trough, dipped into the ground heights
-  if (z > 2400 || z < -3000) return h; const lat = Math.abs(x - RV_X(z)); if (lat > RVC.w1) return h;
+  if (z > 2400 || z < -5900) return h; const lat = Math.abs(x - RV_X(z)); if (lat > RVC.w1) return h;
   const m = (RV_X(z - 6) - RV_X(z + 6)) / 12, d = lat / Math.sqrt(1 + m * m); return h - RVC.C * rvK(z) * (1 - rvSS(d / RVC.w1)); }
 function rawHeight(x, z) {   // the smooth height formula (mesh vertices sample this)
   let h = baseHeight(x, z) + mountain(x, z);
@@ -335,6 +335,7 @@ const T_IN = 3000, T_OUT = 6000, T_C1 = 40, T_C2 = 120;
 function vertH(X, Z) {
   const ax = Math.abs(X), az = Math.abs(Z);
   if (ax <= T_IN && az <= T_IN && (ax === T_IN || az === T_IN)) {
+    if (az === T_IN && Z < 0 && Math.abs(X - RV_X(Z)) < 48) return rawHeight(X, Z);   // v1.23.0 the southern river crosses this seam: keep the trough, don't flatten it to the 120 m edge
     if (ax === T_IN && (Z + T_IN) % T_C2) { const z0 = Math.floor((Z + T_IN) / T_C2) * T_C2 - T_IN, t = (Z - z0) / T_C2; return rawHeight(X, z0) * (1 - t) + rawHeight(X, z0 + T_C2) * t; }
     if (az === T_IN && (X + T_IN) % T_C2) { const x0 = Math.floor((X + T_IN) / T_C2) * T_C2 - T_IN, t = (X - x0) / T_C2; return rawHeight(x0, Z) * (1 - t) + rawHeight(x0 + T_C2, Z) * t; }
   }
@@ -356,19 +357,20 @@ function terrainHeight(x, z) {
 function rvInit() {   // the river's water surface table W (every 12 m down the river): level with the lower bank 9 m out, 0.6-3 m over the bed, smoothed, never rising downstream
   const R = RVC, n = Math.round((R.z0 - R.z1) / R.dz) + 1, m0 = new Float64Array(n), r0 = new Float64Array(n), W = new Float64Array(n); R.on = true; VHC_X.fill(-2147483648);
   for (let i = 0; i < n; i++) { const z = R.z0 - i * R.dz, xc = RV_X(z), m = (RV_X(z - 6) - RV_X(z + 6)) / 12, ox = 9 / Math.sqrt(1 + m * m);
-    m0[i] = terrainHeight(xc, z); const bk = Math.min(terrainHeight(xc - ox, z), terrainHeight(xc + ox, z)); r0[i] = Math.min(m0[i] + 3, Math.max(m0[i] + 0.6, bk - 0.03)); }
+    const rvBankH = (x, z) => (z > -T_IN + 24 && Math.abs(z) <= T_IN && Math.abs(x) <= T_IN) ? terrainHeight(x, z) : rawHeight(x, z);   // v1.23.0 south of the 40 m grid, the 120 m ring can't see the 30 m trough
+    m0[i] = rvBankH(xc, z); const bk = Math.min(rvBankH(xc - ox, z), rvBankH(xc + ox, z)); r0[i] = Math.min(m0[i] + 3, Math.max(m0[i] + 0.6, bk - 0.03)); }
   for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { s += r0[j]; c++; } const a = s / c; W[i] = Math.max(m0[i] + 0.2, i ? Math.min(W[i - 1], a) : a); }
   R.W = W; }
 rvInit();
 const rvWy = z => rvTab(RVC.W, z);   // the water surface at the river's centre
 const rvCY = z => { const k = rvK(z); return k > 0 ? rvWy(z) * k + (terrainHeight(RV_X(z), z) + 0.7) * (1 - k) : terrainHeight(RV_X(z), z) + 0.7; };   // the drawn surface on the centre line
 function rvSurf(x, z) {   // the river's water surface here, or null (a point in the water: the real mesh is under it)
-  if (z >= 2400 || z <= -5900) return null; const lat = Math.abs(x - RV_X(z)), k = rvK(z), th = terrainHeight(x, z);
+  if (z >= 2400 || z <= -5900) return null; const lat = Math.abs(x - RV_X(z)), k = rvK(z), th = (z <= -T_IN + 80) ? rawHeight(x, z) : terrainHeight(x, z);   // v1.23.0 the 120 m ring can't see the trough
   if (k < 0.02) return lat < 8.5 ? th + 0.3 : null; const wy = rvWy(z);
   if (k > 0.98) return lat < 12 && th < wy - 0.03 ? wy : null;
   return lat < 8.5 ? wy * k + (th + 0.3) * (1 - k) : null; }
 function rvBedCol(x, z, h, cc, j) {   // v1.22.0 the river bed's sand / gravel under the water and a wet sand rim, as the lakes have
-  if (z > 2400 || z < -3000 || Math.abs(x - RV_X(z)) > 40 || rvK(z) < 0.5) return null; const dep = rvWy(z) - h;
+  if (z > 2400 || z < -5900 || Math.abs(x - RV_X(z)) > 40 || rvK(z) < 0.5) return null; const dep = rvWy(z) - h;
   if (dep > 0.12) { const r = hash2(Math.floor(x / 7), Math.floor(z / 7)); if (dep < 1.0) return cc.setHSL(0.11, 0.3, 0.43 * j); return r < 0.3 ? cc.setHSL(0.08, 0.06, 0.36 * j) : cc.setHSL(0.1, 0.24, 0.33 * j); }
   if (dep > -0.3) return cc.setHSL(0.1, 0.26, (0.27 + 0.06 * clamp((dep + 0.3) / 0.5, 0, 1)) * j); return null; }
 function terrainNormal(x, z) {
@@ -510,8 +512,9 @@ function stepAircraft(a, dt) {
   F[0] += qd * S * C.CY_BETA * beta;
 
   // ---- thrust (falls off with airspeed) ----
-  const T = C.STATIC_THRUST * a.power * (1 - clamp(u, 0, 200) / C.PROP_V0)
-          - C.WINDMILL_DRAG * (1 - a.power) * Math.max(u, 0);
+  const airIdle = (a.out && !a.out.wow) ? clamp(1 - c.throttle / 0.1, 0, 1) : 0;   // v1.23.0 in flight, throttle closed: 10% less residual idle thrust + 70% more windmill drag (~10% quicker level decel); ground roll-out unchanged
+  const T = C.STATIC_THRUST * a.power * (1 - 0.10 * airIdle) * (1 - clamp(u, 0, 200) / C.PROP_V0)
+          - C.WINDMILL_DRAG * (1 + 0.70 * airIdle) * (1 - a.power) * Math.max(u, 0);
   F[2] -= T;
   const qt = qd + C.PROPWASH_TAIL * Math.max(T, 0) / C.PROP_DISK_AREA; // tail sees propwash
 
@@ -669,7 +672,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.22.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.23.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -863,11 +866,12 @@ function splitTiles(geo, tile) {   // non-indexed triangle soup -> one geometry 
     for (let i = 0; i < p.count; i++) p.setY(i, inner ? vertH(Math.round(p.getX(i)), Math.round(p.getZ(i))) : rawHeight(p.getX(i), p.getZ(i)));
     let geo = g.toNonIndexed(); g.dispose();
     let q = geo.attributes.position;
-    if (!inner) {   // drop the hole covered by the fine inner grid
-      const keep = [], uv = geo.attributes.uv, kuv = [];
+    { const keep = [], uv = geo.attributes.uv, kuv = [];   // v1.23.0 also punch inner tris at the south seam: 40 m verts sit on the banks and fill the trough
       for (let i = 0; i < q.count; i += 3) {
-        const x = (q.getX(i) + q.getX(i + 1) + q.getX(i + 2)) / 3, z = (q.getZ(i) + q.getZ(i + 1) + q.getZ(i + 2)) / 3;
-        if (Math.abs(x) < T_IN && Math.abs(z) < T_IN) continue;
+        const x0 = q.getX(i), z0 = q.getZ(i), x1 = q.getX(i + 1), z1 = q.getZ(i + 1), x2 = q.getX(i + 2), z2 = q.getZ(i + 2);
+        const x = (x0 + x1 + x2) / 3, z = (z0 + z1 + z2) / 3;
+        if (!inner && Math.abs(x) < T_IN && Math.abs(z) < T_IN) continue;
+        if (Math.min(z0, z1, z2) <= -T_IN + 80) { const l0 = x0 - RV_X(z0), l1 = x1 - RV_X(z1), l2 = x2 - RV_X(z2); if (Math.abs(l0) < 55 || Math.abs(l1) < 55 || Math.abs(l2) < 55 || (l0 > 0) !== (l1 > 0) || (l1 > 0) !== (l2 > 0)) continue; }
         for (let k = 0; k < 3; k++) { keep.push(q.getX(i + k), q.getY(i + k), q.getZ(i + k)); kuv.push(uv.getX(i + k), uv.getY(i + k)); }
       }
       geo.dispose(); geo = new THREE.BufferGeometry();
@@ -906,6 +910,26 @@ function splitTiles(geo, tile) {   // non-indexed triangle soup -> one geometry 
   };
   terrainMesh = build(2 * T_IN, 2 * T_IN / T_C1, true);
   build(2 * T_OUT, 2 * T_OUT / T_C2, false);
+  { const mat = TERR_M[TERR_M.length - 1].material, pos = [], idx = [], col = [], cc = new THREE.Color();   // v1.23.0 a 20 m corridor along the south river: the 120 m ring can't carry the trough
+    const Ts = [-180, -150, -120, -90, -70, -50, -36, -24, -14, -6, 0, 6, 14, 24, 36, 50, 70, 90, 120, 150, 180], z0 = -T_IN + 80, z1 = -5900, dz = 20, nT = Ts.length;   // starts on a 40 m grid line north of the seam, fills the punched inner + 120 m hole
+    let nr = 0, prev = null;
+    for (let z = z0; z >= z1; z -= dz, nr++) {
+      const p = [RV_X(z + 6), z + 6], q = [RV_X(z - 6), z - 6], dx = q[0] - p[0], dzz = q[1] - p[1], L = Math.hypot(dx, dzz) || 1, tx = dx / L, tz = dzz / L;
+      const row = [], seam = (nr === 0);
+      for (let k = 0; k < nT; k++) { const t = Ts[k], x = RV_X(z) - tz * t, zz = seam ? z0 : z + tx * t, y = seam ? terrainHeight(x, z0) : rawHeight(x, zz); row.push(pos.length / 3); pos.push(x, y, zz); }   // first row sits on the unpunched 40 m surface at z = -T_IN + 80
+      if (prev) for (let k = 0; k < nT - 1; k++) { const a0 = prev[k], a1 = prev[k + 1], b0 = row[k], b1 = row[k + 1]; idx.push(a0, a1, b0, a1, b1, b0); }   // wound to face up
+      prev = row;
+    }
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i], h = pos[i + 1], z = pos[i + 2], j = 0.92 + 0.08 * hash2(Math.floor(x / 7), Math.floor(z / 7));
+      if (!rvBedCol(x, z, h, cc, j)) cc.setHSL(0.22, 0.32, 0.30 * j);
+      col.push(cc.r, cc.g, cc.b);
+    }
+    const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g0.setIndex(idx); g0.computeVertexNormals();
+    const g = g0.toNonIndexed(); g0.dispose(); const uv = []; for (let i = 0; i < g.attributes.position.count; i++) { const x = g.attributes.position.getX(i), z = g.attributes.position.getZ(i); uv.push(x / T_OUT * 0.5 + 0.5, z / T_OUT * 0.5 + 0.5); } g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const cmat = mat.clone(); cmat.polygonOffset = true; cmat.polygonOffsetFactor = -1; cmat.polygonOffsetUnits = -4;   // same program, just a depth bias so bank overlap with the 120 m ring does not flicker
+    const tm = new THREE.Mesh(g, cmat); tm.userData.noCast = true; tm.userData.lm = cmat; tm.userData.ring = true; tm.frustumCulled = false; scene.add(tm); TERR_M.push(tm); RVC.mesh = tm;
+  }
 }
 // v1.18.0 the road surface (fragment-only maths on the road's own material): k = how much detail this pixel can show (fades with its world size)
 const ROAD_FX = { speck: 0.3, mott: 0.12, rut: 0.17, edge: 0.2 };
@@ -2603,7 +2627,7 @@ function handRelease(g) {       // called every frame the grip is up: keep it ch
   const hs = HX.st(g); if (hs.armed) { hs.armed = false; if (MAP.g === g || FUELP.g === g) HX.pulse(g, 0.15, 12, 'release'); }
   upgRelease(g);   // v0.57
   dlvRelease(g);   // v0.50 let go of cargo   // v0.24 let-go tap, once per squeeze
-  mapRelease(g); fuelRelease(g); huntRelease(g); fishRelease(g); storyRelease(g); packRelease(g); gdRelease(g);
+  mapRelease(g); fuelRelease(g); huntRelease(g); fishRelease(g); storyRelease(g); packRelease(g); gdRelease(g); shxRelease(g);
 }
 
 // desktop
@@ -3183,7 +3207,7 @@ function waterDist(x, z) {   // metres to the nearest water edge (<= 0 = in it),
   return best;
 }
 const waterLevel = (x, z) => { const L = inLake(x, z); return L ? L.h - 0.2 : groundY(x, z) + 0.3; };
-WATERS.at = rvSurf;   // v1.22.0 the carved river (its surface is below the banks; far south, the old 0.3 m over the bed)
+WATERS.at = rvSurf;   // v1.23.0 the carved river all the way down the south gorge (surface below the banks)
    // v0.90 floats: the main river (its ribbon: 9 m half width, 0.3 m over the bed)
 // ---- v0.98 water: semi-transparent, depth-coloured rivers + lakes in ONE draw (one ShaderMaterial, no lights, no new program per light state).
 // Lakes: a polar grid over the real (now deeper) lake bed; per-vertex depth = surface - terrain under it, so the shallows are clear (the sand / rock bed shows through),
@@ -3262,7 +3286,7 @@ const WATER = (() => {
       const h0 = groundY(p[0], p[1]), h1 = groundY(q[0], q[1]), slope = Math.max(0, (h0 - h1) / L), sp = (big ? 1.1 : 0.7) + clamp(slope * 30, 0, 2.2), fm = clamp((slope - 0.03) / 0.07, 0, 1) * (big ? 1 : 0.85);
       const wet = inLake(px, pz); if (wet) { prev = null; continue; }
       const kk = big ? rvK(pz) : 0, wyc = kk > 0 ? rvWy(pz) : 0;
-      const row = TT.map(t => { const s = t / w.hw, as = Math.min(1, Math.abs(s)), x = px - tz * t, z = pz + tx * t, g = groundY(x, z), y0 = g + lift, dO = Math.abs(s) > 1 ? -1 : D * (1 - s * s) - 0.12, hm = wyc - g, dm = big && Math.abs(s) > 1.2 ? -1 : hm > 0 ? hm + 0.9 * rvSS(hm / 0.5) : hm;   // (the water looks 0.9 m deeper than it is where it is wet: the bed is a gravel bar, the river reads blue)
+      const row = TT.map(t => { const s = t / w.hw, as = Math.min(1, Math.abs(s)), x = px - tz * t, z = pz + tx * t, g = (big && pz <= -T_IN + 80) ? rawHeight(x, z) : groundY(x, z), y0 = g + lift, dO = Math.abs(s) > 1 ? -1 : D * (1 - s * s) - 0.12, hm = wyc - g, dm = big && Math.abs(s) > 1.2 ? -1 : hm > 0 ? hm + 0.9 * rvSS(hm / 0.5) : hm;   // v1.23.0 southern trough depth from the carved bed; (the water looks 0.9 m deeper than it is where it is wet: the bed is a gravel bar, the river reads blue)
         return vert(x, kk > 0 ? y0 * (1 - kk) + wyc * kk : y0, z, kk > 0 ? dO * (1 - kk) + dm * kk : dO, tx * sp, tz * sp, fm * (1 - 0.6 * as) + (as > 0.6 ? 0.08 : 0), 1); });
       if (prev) for (let k = 0; k < row.length - 1; k++) { const a0 = prev[k], a1 = prev[k + 1], b0 = row[k], b1 = row[k + 1]; if (Math.max(aD[a0], aD[a1], aD[b0], aD[b1]) < -0.3) continue; tri(a0, b0, a1); tri(a1, b0, b1); }
       prev = row; } }
@@ -5714,6 +5738,7 @@ function handTargets(i, g, st) {                 // decide pose + world matrix f
   else if (HOSE.held === g && HOSE.noz.visible) { gripOn(st, 'noz', right ? 1 : -1); st.mode = 'ck'; st.jx = 0.35 * trig; }   // v0.77.7 the nozzle's pistol grip, the index on the lever
   else if (huntHandK(g) || binoHandK(g)) { const hk = huntHandK(g) || binoHandK(g); gripOn(st, hk, right ? 1 : -1); st.mode = 'ck'; st.jx = hk === 'rgrip' ? 0.3 * trig : 0; }   // v0.67 the trigger finger squeezes   // v0.53 rifle grips, v0.65 binoculars
   else if (fishGripK(g)) { gripOn(st, fishGripK(g), right ? 1 : -1); st.mode = 'ck'; }   // v1.10 the rod's cork grip (glove on the controller) / the reel's crank knob
+  else if (SHX.hold && SHX.hold.hg === g) { const L = SHX.hold.lk && POSE_LAB[SHX.hold.lk]; st.tc[0] = st.tc[1] = st.tc[2] = st.tc[3] = 0.6; st.tth = 0.3; st.ttw = 0.5; st.mode = 'hold'; if (L) { st.plJ = L.J || null; if (L.w) st.W.multiply(plW(SHX.hold.lk, _plWM)); } }   // v1.23.0 a shop-rack item in its Pose Lab hold
   else if (FUELP.g === g || huntHold(g) || fishHold(g) || packHold(g) || fLabK(g)) { st.tc[0] = st.tc[1] = st.tc[2] = st.tc[3] = 0.6; st.tth = 0.3; st.ttw = 0.5; st.mode = 'hold';
     const rk = RFL.round.has(g) && !DROP.held.has(g) && BINO.g !== g && BINO.g2 !== g ? plRoundKey(g) : null, L = rk && POSE_LAB[rk];   // v0.87.1 a round in Neil's Pose Lab hold: its per-joint fingers
     if (L) { st.plJ = L.J || null; if (L.w) st.W.multiply(plW(rk, _plWM)); }
@@ -7596,7 +7621,7 @@ function storeHint(p, vrOn) {
 }
 // ---- v1.22.0 SHOPS (SHX): one way to buy in every shop. Items are on racks / benches with paper price tags. VR: grab or poke an item and it hops onto the counter; grab / poke the bell to pay (grab it again to take it back).
 // Desktop: look at an item + E to put it on the counter, E on the bell to pay (E on a counter item takes it back). Cash comes off the wallet, the keeper says the total and thanks you. Nothing is bought until the bell.
-const SHX = { shops: [], items: [], poke: [0, 0], paying: false, hit: null, _a: GV3(0, 0, 0), _b: GV3(0, 0, 0), _c: GV3(0, 0, 0), _q: GV3(0, 0, 0), _e: GV3(0, 0, 0), _d: GV3(0, 0, 0) };
+const SHX = { shops: [], items: [], poke: [0, 0], paying: false, hit: null, hold: null, _a: GV3(0, 0, 0), _b: GV3(0, 0, 0), _c: GV3(0, 0, 0), _q: GV3(0, 0, 0), _e: GV3(0, 0, 0), _d: GV3(0, 0, 0), _m: new THREE.Matrix4(), _s: GV3(1, 1, 1) };
 function shxKeeper(s) { if (s.kk === 'hardware') return SHOPK.HANK; let b = null, bd = 1e9; for (let i = 0; i < SHOPK.length; i++) { const K = SHOPK[i]; if (K.k !== s.kk) continue; const d = hyp(K.f.x - s.near.x, K.f.z - s.near.z); if (d < bd) { bd = d; b = K; } } return b; }
 function shxShop(id, kk, o, near, bell, lane) { const c = Math.cos(o.a), sn = Math.sin(o.a), s = { id, kk, o, near, bell, lane, st: [], nudge: 0, L: (lx, ly, lz) => GV3(o.x + lx * c + lz * sn, o.y + ly, o.z - lx * sn + lz * c) }; SHX.shops.push(s); return s; }
 function shxAdd(s, it) {   // it: { nm, m, pr(), owned(), why(), buy(g), r, ax:[x,y,z], t0, len, stg:[lx,ly,lz,ry,rz] or by lane }
@@ -7608,7 +7633,7 @@ function shxDist(it, p) { if (it.m.visible === false) return 9; shxSeg(it, SHX._
 function shxTotal(s) { let t = 0; for (let i = 0; i < s.st.length; i++) t += s.st[i].pr(); return t; }
 function shxStageAt(it, n) { const s = it.s, g = it.stg || s.lane(it, n), L = s.L(g[0], g[1], g[2]); it.tp.copy(L); it.tr[0] = 0; it.tr[1] = s.o.a + g[3]; it.tr[2] = g[4] || 0; }
 function shxStage(it, g) {
-  const s = it.s; if (it.state !== 0) return true;
+  const s = it.s; if (it.state !== 0 && it.state !== 4) return true; if (it.state === 4) { it.hg = null; if (SHX.hold === it) SHX.hold = null; }
   if (it.owned()) { say(it.why()); if (g) HX.pulse(g, 0.2, 10, 'ui'); return true; }
   if (it.cant && it.cant()) { if (g) HX.pulse(g, 0.2, 10, 'ui'); return true; }
   if (s.st.length >= 4) { say('THE COUNTER\'S FULL - PAY FOR WHAT\'S THERE FIRST (THE BELL)'); if (g) HX.pulse(g, 0.2, 10, 'ui'); return true; }
@@ -7639,10 +7664,31 @@ function shxFind(p, sc, eyeD) {   // what is at the fingertip / hand p (sc scale
   for (let i = 0; i < SHX.items.length; i++) { const it = SHX.items[i]; if (it.state !== 0 && it.state !== 2) continue; if (p.distanceTo(it.s.near) > 9) continue; const d = shxDist(it, p) / (it.r * sc); if (d < 1 && d < bd) { bd = d; best = it; kind = it.state === 2 ? 2 : 3; } }
   SHX.hit = best; return kind; }
 function shxAct(kind, it, s, g) { if (kind === 1) shxPay(SHX.hit, g); else if (kind === 2) { shxHome(it); } else if (kind === 3) shxStage(it, g); }
+function shxPk(it, g) {   // v1.23.0 a Pose Lab key for this shop item in this hand (cached on grab as it.lk)
+    const h = g && g.userData.src && g.userData.src.handedness === 'left' ? 'L' : 'R', nm = it.nm || '', id = it.id, k = id && typeof FTK !== 'undefined' && FTK[id] ? FTK[id][2] : '';
+    const base = /RIFLE/.test(nm) ? 'rifleSup' : /BINOCULAR/.test(nm) ? 'bino' : k === 'rod' ? 'rod' : /BOX|\.44/.test(nm) ? 'pk_beans' : k ? 'pk_tackle' : 'pk_bar';
+    const key = base + h; return (typeof POSE_LAB !== 'undefined' && POSE_LAB[key]) ? key : (POSE_LAB['pk_bar' + h] ? 'pk_bar' + h : null);
+  }
+function shxHold(it, g) {   // VR: pick the item up in a Pose Lab grip (or a pack-item hold if the lab has no entry)
+    if (!it || !g) return false; if (it.state === 4) return it.hg === g;
+    const s = it.s;
+    if (it.state === 0) { if (it.owned()) { say(it.why()); HX.pulse(g, 0.2, 10, 'ui'); return true; } if (it.cant && it.cant()) { HX.pulse(g, 0.2, 10, 'ui'); return true; } if (s.st.length >= 4) { say('THE COUNTER\'S FULL - PAY FOR WHAT\'S THERE FIRST (THE BELL)'); HX.pulse(g, 0.2, 10, 'ui'); return true; } }
+    if (it.state === 2) { const i = s.st.indexOf(it); if (i >= 0) s.st.splice(i, 1); for (let j = 0; j < s.st.length; j++) { const o = s.st[j]; if (o.state === 2) { o.fp.copy(o.m.position); o.fr[0] = o.m.rotation.x; o.fr[1] = o.m.rotation.y; o.fr[2] = o.m.rotation.z; shxStageAt(o, j); o.k = 0; o.state = 1; } } }
+    if (it.state !== 0 && it.state !== 2) return false;
+    it.state = 4; it.hg = g; it.lk = shxPk(it, g); SHX.hold = it; sfx('pick'); HX.pulse(g, 0.35, 16, 'buy');
+    say(it.nm + ' IN YOUR HAND - SET IT ON THE COUNTER, OR LET GO TO PUT IT BACK'); return true;
+  }
+function shxRelease(g) {   // called every frame the grip is up: if this hand was holding a shop item, place it or send it home
+    const it = SHX.hold; if (!it || it.hg !== g) return; const s = it.s; it.hg = null; SHX.hold = null;
+    playerPos(); const d = hyp(PP.x - s.near.x, PP.z - s.near.z);
+    if (d < 6 && mode === 'foot' && s.st.length < 4 && !it.owned() && !(it.cant && it.cant())) { it.state = 0; shxStage(it, g); return; }
+    it.state = 0; shxHome(it);
+  }
 function shxGrab(g, p) {   // VR grip (called from handGrab ahead of the rifle / tackle / ammo grabs)
   if (mode !== 'foot' || !SHX.shops.length) return false;
+  if (SHX.hold && SHX.hold.hg === g) return true;
   for (let si = 0; si < SHX.shops.length; si++) { const s = SHX.shops[si]; if (p.distanceTo(s.near) > 9) continue; if (p.distanceTo(s.bell) < 0.14) { shxPay(s, g); return true; } }
-  const k = shxFind(p, 1); if (!k) return false; const it = SHX.hit; shxAct(k, it, null, g); return true; }
+  const k = shxFind(p, 1); if (!k) return false; const it = SHX.hit; if (k === 1) shxPay(SHX.hit, g); else shxHold(it, g); return true; }
 function shxPoke() {   // VR fingertips: touching an item / the bell (armed once the finger has been away from everything)
   if (mode !== 'foot' || !HANDS.st.length || !SHX.shops.length) return;
   for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (!st || !st.vis) { SHX.poke[i] = 0; continue; }
@@ -7658,11 +7704,15 @@ function shxDesk(z) {   // desktop E (or Z): the thing under the crosshair
   if (!kind) { if (z || SHX._e.distanceTo(sh.near) > 4.5) return false; if (sh.st.length) say('LOOK AT THE BELL AND PRESS E TO PAY ($' + shxTotal(sh) + ')'); else say('LOOK AT AN ITEM AND PRESS E TO PUT IT ON THE COUNTER'); return true; }
   SHX.hit = sh; shxAct(kind, bit, sh, null); return true; }
 function shxTick(dt) {
+  if (SHX.hold) { const it = SHX.hold, g = it.hg, m = it.m; if (!g || mode !== 'foot') { shxRelease(g || it.hg); } else {
+      g.updateWorldMatrix(true, false); const key = it.lk;
+      if (key && POSE_LAB[key]) { SHX._m.multiplyMatrices(g.matrixWorld, HOFF).multiply(plW(key, _plWM)).multiply(plT(key, _plM)); SHX._m.decompose(m.position, m.quaternion, SHX._s); }
+      else { SHX._m.multiplyMatrices(g.matrixWorld, HOFF); m.position.set(0, -0.04, -0.02).applyMatrix4(SHX._m); m.quaternion.setFromRotationMatrix(SHX._m); } } }
   for (let i = 0; i < SHX.items.length; i++) { const it = SHX.items[i]; if (it.state === 1 || it.state === 3) { it.k = Math.min(1, it.k + dt / 0.38); const t = it.k * it.k * (3 - 2 * it.k), m = it.m;
       m.position.lerpVectors(it.fp, it.tp, t); m.position.y += Math.sin(Math.PI * t) * 0.12; m.rotation.set(it.fr[0] + (it.tr[0] - it.fr[0]) * t, it.fr[1] + (it.tr[1] - it.fr[1]) * t, it.fr[2] + (it.tr[2] - it.fr[2]) * t);
       if (it.k >= 1) it.state = it.state === 1 ? 2 : 0; } }
-  for (let si = 0; si < SHX.shops.length; si++) { const s = SHX.shops[si]; if (!s.st.length) continue; playerPos(); const d = hyp(PP.x - s.near.x, PP.z - s.near.z);
-    if (d > 9 || mode !== 'foot') { while (s.st.length) shxHome(s.st[0], true); continue; }
+  for (let si = 0; si < SHX.shops.length; si++) { const s = SHX.shops[si]; if (!s.st.length && !(SHX.hold && SHX.hold.s === s)) continue; playerPos(); const d = hyp(PP.x - s.near.x, PP.z - s.near.z);
+    if (d > 9 || mode !== 'foot') { if (SHX.hold && SHX.hold.s === s) shxRelease(SHX.hold.hg); while (s.st.length) shxHome(s.st[0], true); continue; }
     s.nudge -= dt; if (s.nudge < 0) { s.nudge = 1e9; const K = shxKeeper(s); if (K) shkSay(K, 'READY TO PAY, {P}? BELL\'S ON THE COUNTER.'); } } }
 function shxTag(nm, pr, at, ry, w) {   // a paper price tag (one little plane, the sign material: no new shader)
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const T = { cv, x: cv.getContext('2d'), nm, pr, st: '#' }; T.tex = new THREE.CanvasTexture(cv); T.tex.colorSpace = THREE.SRGBColorSpace;
@@ -13370,7 +13420,7 @@ function gfxShadows() {
   gfxShadowFlags(); scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
   VL.key = ''; vlApply(); if (on) shPrewarm();
 }
-const _gsF = new THREE.Vector3();
+const _gsF = new THREE.Vector3(); let _gsNeed = 0, _gsPx = 1e9, _gsPy = 0, _gsPz = 0;   // v1.23.0 last focus the shadow map was built at
 // ===== v1.09 PC ULTRA =====
 GQ.msaa0 = GFX.msaa;
 function ultApply() {
@@ -13454,7 +13504,7 @@ function ultPrewarm() {   // v1.09.1 staged: 4 compile jobs (one panel-glow / la
 function gfxShadowFollow(dt) {
   if (!GFX.shadows) return;
   camera.getWorldPosition(_gsF); const t = GQ.shTex || 0.05, half = GQ.shR * 0.55;
-  if (mode === 'plane') plane.getWorldPosition(_gsF);
+  if (mode === 'plane') { plane.getWorldPosition(_gsF); const dx = _gsF.x - _gsPx, dy = _gsF.y - _gsPy, dz = _gsF.z - _gsPz; if (dx * dx + dy * dy + dz * dz > 4 * t * t) { _gsPx = _gsF.x; _gsPy = _gsF.y; _gsPz = _gsF.z; _gsNeed = 1; } }
   { const p = sun.target.position, s = sun.position;   // v1.22.0 light-space texel snap, all scalars (Vector3 setters showed up in the garbage sample)
     let dx = s.x - p.x, dy = s.y - p.y, dz = s.z - p.z, inv = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); dx *= inv; dy *= inv; dz *= inv;
     let rx = dz, ry = 0, rz = -dx, rl = Math.sqrt(dz * dz + dx * dx); if (rl < 1e-4) { rx = 1; rz = 0; } else { inv = 1 / rl; rx *= inv; rz *= inv; }
@@ -17917,7 +17967,7 @@ renderer.setAnimationLoop(() => {
   if ((chunkT += dt) > 0.2) { chunkT = 0; updateChunks(); }
   hxTick(dt);                                // v0.24 haptics (engine / buffet / gear + queued pulses)
   if (xr || HANDS.force) { wtTick(dt); updateHands(dt); setpTick(); jbPoke(); ecoPoke(); upgPoke(); emgPoke(); shxPoke(); }
-  bodyTick(dt); vlTick(); batchTick(); cvlApply(); packTick(dt, xr || HANDS.force); gdTick(dt, xr || HANDS.force); survTick(dt, xr || HANDS.force); cabTick(dt, xr || HANDS.force); if (GFX.shadows && FT.n % (mode !== 'plane' ? DYN.sh : ac.vel[0] * ac.vel[0] + ac.vel[1] * ac.vel[1] + ac.vel[2] * ac.vel[2] > 0.1 ? 1 : Math.max(2, DYN.sh)) === 0) renderer.shadowMap.needsUpdate = true;   // v1.22.0 in the Cub, moving: every frame (auto quality only thins it on foot / parked)   // v0.47 static batches; shadow map at half rate   // v0.23 gloves (after the stick / knobs have their final pose); v0.45 wrist SETTINGS board
+  bodyTick(dt); vlTick(); batchTick(); cvlApply(); packTick(dt, xr || HANDS.force); gdTick(dt, xr || HANDS.force); survTick(dt, xr || HANDS.force); cabTick(dt, xr || HANDS.force); if (GFX.shadows && FT.n % (mode !== 'plane' ? DYN.sh : (_gsNeed ? 1 : Math.max(2, DYN.sh))) === 0) { renderer.shadowMap.needsUpdate = true; _gsNeed = 0; }   // v1.23.0 in the Cub: only when the focus has moved ~2 shadow texels (auto quality still thins it on foot / parked)
   if (DIRTY_TEX.size) { DIRTY_TEX.forEach(texInit); DIRTY_TEX.clear(); } if (WARM.done && !WARM.jobs.length) binoRender(); if (WARM.done && !WARM.jobs.length) h2Render();   // v0.53 the 7x view (only while raised); v0.81 the textures upload first
   if (xr || HANDS.force) wtApply(); BOOTF.pre = performance.now(); BOOTF.wl = xr && BOOTF.lite > 0; if (BOOTF.wl && BOOTF.lite === 2) warmStart('Entering VR');
   const _wr = warmTick() && !(xr && BOOTF.lite > 0); if (xr && BOOTF.lite > 0) BOOTF.lite--; if (_wr && !BOOTF.real) bootLog('first scene frame: drawing (first draw can still link a few programs)');
