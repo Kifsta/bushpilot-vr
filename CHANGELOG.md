@@ -4,7 +4,7 @@ Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `no
 
 ## Wildlife branch – Steller's jays at the home hangar
 
-Test placement on the `wildlife` branch (not a main release). A life-size perched Steller's jay sits on a short post and rail at the home hangar's front-left corner (looking out the door), playing its `idle` clip, and a flying jay circles the base (20 m radius, 9 m up, 9 m/s, banking into the turn, flap/glide crossfades). Both can be spotted with the existing binoculars as STELLER'S JAY (the 40 m minimum range is waived for them). Textures on the in-game copies are 1024. The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed:** no new save keys; existing story and free-play saves load as before.
+Test placement on the `wildlife` branch (not a main release). A life-size perched Steller's jay sits on a short post and rail at the home hangar's front-left corner (looking out the door), playing its `idle` clip, and a flying jay circles the base (20 m radius, 9 m up, 9 m/s, banking into the turn, flap/glide crossfades). Both can be spotted with the existing binoculars as STELLER'S JAY (the 40 m minimum range is waived for them). Textures on the in-game copies are 1024. The flyer's `flap` stroke was later increased (upper ±34° → ±60°, tip lag/follow-through, a bit more body bob; loop still 0.30 s; glide unchanged); hangar flap bursts are 2.8 s. The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed:** no new save keys; existing story and free-play saves load as before.
 
 ## v1.24.0 – story playthrough (VD-13)
 
