@@ -4,6 +4,8 @@ Test batch of five low-poly, flat-colour, real-world-size animals for Bush Pilot
 
 **This branch now also places two test Steller's jays at the home hangar** (a perched idle bird on a post by the entrance, and a flyer circling the base) so they can be viewed in the live build via `play-local.bat`. The lab is unchanged. This is not merged to `main`.
 
+**3D LOD forest:** the live build on this branch draws the sprite-forest placements as 3D LODs + impostors (`wildlife/tree3d.js`, assets in `wildlife/glb/*_lod*.glb` and `forest_impostor*.png`). `?tree3d=0` reverts to the previous cones / billboards instantly. The lab is unchanged. This is not merged to `main`.
+
 ## View the lab
 
 From this worktree (or a clone of the `wildlife` branch):

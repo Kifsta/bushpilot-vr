@@ -1146,6 +1146,7 @@ function gtTick() { if (!GT.job) return; if (GT.job.next().done) { GT.job = null
 function gtRun(set) { GT.want = set; GT.job = null; if (!set) { gtNext(); return; } const it = gtJob(set, true); while (!it.next().done); GT.n++; }   // all at once (load time / tests)
 // grass strip, cabin, trees
 const FOREST2 = { n: 0, n2: 0, con: null, u: { sprNear: { value: 380 }, sprL: { value: 2600 }, sprTD: { value: 1 } } };   // v0.78 the sprite forest (count); v0.88 + the 2D-only extras (n2), the v0.7 conifers (con) for 2D ONLY, the sprite shader's uniforms
+const TREE3D = !/[?&]tree3d=0(?:&|$)/.test(location.search); let tree3dApi = null;   // wildlife: 3D LOD forest (same placements as the sprites). ?tree3d=0 reverts instantly
 const sprH = (a, b, k, c) => { const fr = v => v - Math.floor(v), f32 = Math.fround; let x = fr(f32(a * k)), y = fr(f32(b * k)), z = fr(f32(a * k)); const d = x * (y + c) + y * (z + c) + z * (x + c); x = fr(x + d); y = fr(y + d); z = fr(z + d); return fr((x + y) * z); };   // v0.88 the sprite shader's per-tree hash (Hoskins hash12), on the CPU for the superset test
 const TREES = [];   // home-valley trees [x, y, z, scale] (the ambient birdsong listens for them)
 const VEG = { on: false, ok: false, geo: {}, imOldT: null, imOldC: null, sd: 0x11500, placed: 0, LOD: 110 };
@@ -1244,6 +1245,7 @@ function updateChunks(force) {
   const FM = GFX.forest | 0, FD = GFX.fdens | 0, R = CHS.r + 5, U = FOREST2.u;   // v0.88 TREES: 0 = 3D ONLY, 1 = MIXED (v0.78 DENSE), 2 = 2D ONLY. v1.15.1 FD: 2D density 0..3. R: how far you can go before the next rebuild (the sprite superset covers it)
   U.sprNear.value = FM === 1 ? (GQ.ult ? ULT.SPRN : 380) : 0; U.sprTD.value = TD; U.sprL.value = 2600 * LA * D; BSH.u.sprL.value = BSH.L * LA * D;   // the sprites' near ring, density and far thinning are drawn per vertex (continuous with distance: nothing pops at a rebuild)
   for (const k of CHUNKS) { if (k.ult && (!GQ.ult || FM !== 1)) { k.im.count = 0; k.im.visible = false; continue; }   // v1.09 the PC ULTRA near forest (MIXED only)
+    if (TREE3D && tree3dApi && tree3dApi.ready && tree3dApi.enabled && ((k.spr && !k.bsh) || (k.tree && !k.spr))) { k.im.count = 0; k.im.visible = false; continue; }   // wildlife TREE3D: keep bushes, hide cones + tree sprites
     if ((k.spr && !FM && !k.bsh) || (k.tree && !k.spr && FM === 2)) { k.im.count = 0; k.im.visible = false; continue; }   // v1.18.0 2D bushes: every mode   // v0.78 no sprites in 3D ONLY; v0.88 no 3D trees in 2D ONLY
     if (k.spr) { up += sprChunk(k, FM, TD, D, R, FD); continue; }
     const M = k.im.instanceMatrix, Ar = M.array, f = Math.min(k.far, k.tree ? Infinity : k.sz * CH_SZK) * D, f2 = f * f, l = (k.tree ? k.lod * LA : k.lod) * D, l2 = l * l, l4 = 4 * l2; let c = 0, ok = -1; CHB[0] = CHB[1] = CHB[2] = 1e9; CHB[3] = CHB[4] = CHB[5] = -1e9;
@@ -3543,7 +3545,7 @@ await bootYield('strip dressing built');   // v1.10.1 boot stage (v1.09.1 load y
       for (const G0 of GROVES) for (let k = 0; k < 910; k++) { const a = r3() * 6.283, d = 30 + 230 * Math.sqrt(r3()), x = G0.x + Math.cos(a) * d, z = G0.z + Math.sin(a) * d, h = groundY(x, z);
         if (h > 90 || clearOf(x, z, 12) || waterDist(x, z) < 10) continue; const tag = k < 260 ? 3 : k < 520 ? 4 : 5, s = 0.9 + r3() * 0.6; L[r3() < 0.6 ? 2 : 3].push([x, h - 0.2, z, r3() * 3.14, 7.5 * s, 9 * s, 7.5 * s, tag]); }
       FOREST2.nD = L.reduce((t, l) => t + l.filter(o => (o[7] || 0) >= 3).length, 0); }
-    for (let c = 0; c < 4; c++) { const im = instanced(cell(c), sm, L[c], { lod: 2600, tree: 1, near: 380, spr: 1, ro: 1 }); im.userData.noBatch = true; }   // v0.81 ro: the alpha-tested sprites draw after every depth-writing opaque (discard breaks early-Z), before the clouds (2)
+    for (let c = 0; c < 4; c++) { const im = instanced(cell(c), sm, L[c], { lod: 2600, tree: 1, near: 380, spr: 1, ro: 1 }); im.userData.noBatch = true; im.name = 'FOREST2D_' + c; }   // v0.81 ro: the alpha-tested sprites draw after every depth-writing opaque (discard breaks early-Z), before the clouds (2)
     FOREST2.n = n1; FOREST2.n2 = L.reduce((t, l) => t + l.length, 0) - n1; }
 }
 rd2Clear();   // v1.10.11 no tree on the new roads
@@ -14398,6 +14400,14 @@ await bootYield('vistas built');   // v1.10.1 boot stage (v1.09.1 load yield)
 // Tied to the clock (DAY.h / TOD) and the weather (WX.E rain / grey / mist, FR rain fronts); Settings > COMFORT > Ambient life OFF / LOW / FULL;
 // auto quality (DYN.lvl) drops it to LOW at level 2 and OFF at level 4.
 rd2Clear(); bootLog('local roads: ' + ROADS2.length + ' new roads / tracks, ' + RD2.n + ' trees, bushes, posts + wires cleared off them (v1.10.11)');
+if (TREE3D) {   // wildlife: 3D LOD forest from the same sprite placements (after the last road clear)
+  await bootYield('3D tree LODs');
+  try {
+    const _t3 = await import('./wildlife/tree3d.js');
+    tree3dApi = await _t3.init({ scene, camera, renderer, CHUNKS, VL, SWAY, GFX, DYN, CHS, terrainHeight, groundY, bootLog });
+    window.__tree3d = tree3dApi; window.__updateChunks = updateChunks;
+  } catch (e) { bootLog('tree3d failed: ' + (e && e.message || e), true); tree3dApi = null; }
+}
 await bootYield('vistas ' + (BP_SAFE ? 'skipped (?safe)' : 'ready'));
 const LIFE = BP_SAFE ? { tick() { }, wind: 0, on: false, safe: true, n: { crit: 0, fx: 0 } } : (() => {   // v1.10.1 ?safe: no ambient life
   const L = { on: true, tier: 2, t: 0, ms: 0, warmMs: 0, n: { crit: 0, fx: 0 }, wind: -1, frozen: false };
@@ -18028,6 +18038,8 @@ renderer.setAnimationLoop(() => {
   trkTick(dt);   // v1.19.0 the pickup (its own physics)
   catTick(dt); shkTick(dt); shxTick(dt);   // v1.20.0 the hangar catalog, the shopkeepers
   if (mode === 'foot') updateFoot(dt);
+  if (tree3dApi && tree3dApi.qaTick) tree3dApi.qaTick(dt);   // hidden ?treeqa= camera (after foot, so the walk doesn't snap it)
+  if (tree3dApi && tree3dApi.ready) tree3dApi.tick(dt);
   updateGear(dt); updateEngine(dt);
   cross.style.display = !xr && mode === 'foot' && !TITLE.on ? 'block' : 'none';
   wbUpdate();   // v0.25: fuel (and whether you're aboard) -> mass / CG / inertia for this step

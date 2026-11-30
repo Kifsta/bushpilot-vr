@@ -1,0 +1,857 @@
+// 3D LOD forest for the wildlife branch. TREE3D=0 (or ?tree3d=0) reverts to the
+// existing cone / sprite forest instantly. Same placements, density and scale as
+// the billboard forest (sprite CHUNKS after rd2Clear). Far range uses 3D-derived
+// impostors (raw albedo + camera-space normal atlas, lit with the world's VL +
+// height fog). No credit spend; no new save keys.
+//
+// L[0] -> conifer (mix snag/birch), L[1] -> conifer2 (same mix), L[2]+L[3] ->
+// birch/snag. Bushes stay on the 2D path. Only in-range LODs are packed.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const SPECIES = ['conifer', 'conifer2', 'birch', 'snag'];
+const N_LOD = 5;
+const COLS = 16, ROWS = 8, N_YAW = 8, N_VIEWS = 17;
+const HYST = 10;
+const CELL = 256;
+const BASE_OUT = [
+  [22, 40],
+  [62, 95],
+  [115, 170],
+  [185, 255],
+  [270, 370],
+];
+// Global per-LOD instance caps (shared across species). Keep near-ground worst
+// case well under ~300k tree tris (fade overlap included).
+const CAP = [36, 80, 120, 200, 320];
+const TRI_BUDGET = 240000;
+const UNIT_H = [10.5, 10.5, 9.0, 10.0];
+
+const api = {
+  ready: false,
+  n: 0,
+  draws: 0,
+  tris: 0,
+  packed: {},
+  hotspot: null,
+  qa: null,
+  qaTick: null,
+  tick,
+  pack,
+  stats,
+  setEnabled,
+};
+
+let ctx = null;
+let enabled = true;
+let trees = null; // SoA
+let meshes = {};  // `${s}_${lod}` or 'imp'
+let mats = {};
+let meta = null;
+let triPer = {};
+let lastCp = new THREE.Vector3(1e9, 1e9, 1e9);
+let packAcc = 0;
+const _cp = new THREE.Vector3();
+const _look = new THREE.Vector3();
+
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+function hash01(x, z) {
+  const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return h - Math.floor(h);
+}
+
+function mixSpecies(list, x, z) {
+  const u = hash01(x, z);
+  if (list <= 1) {
+    if (u < 0.03) return 2; // birch
+    if (u < 0.08) return 3; // snag
+    return list;            // conifer / conifer2
+  }
+  return u < 0.04 ? 3 : 2;  // L2+L3: 96% birch, 4% snag
+}
+
+function scaledBands(agl, D, LA) {
+  const u = clamp((agl - 15) / 260, 0, 1);
+  const wS = 1 + 0.40 * u;
+  const midS = 1 - 0.22 * u;
+  const sc = D;
+  const bands = BASE_OUT.map(([a, b]) => {
+    const mid = 0.5 * (a + b) * midS * sc;
+    const w = (b - a) * wS * sc;
+    return { outS: Math.max(8, mid - 0.5 * w), outE: mid + 0.5 * w };
+  });
+  const far = 2600 * LA * D;
+  bands.push({ outS: far * (2200 / 2600), outE: far * (2800 / 2600) });
+  return bands;
+}
+
+function pickPair(d, bands, prevNear) {
+  if (prevNear >= 0 && prevNear <= 4) {
+    const b = bands[prevNear];
+    if (d >= b.outS - HYST && d <= b.outE + HYST) return [prevNear, prevNear + 1];
+  }
+  if (d < bands[0].outS) return [0, -1];
+  if (d >= bands[4].outE) return [5, -1];
+  for (let i = 0; i < 5; i++) {
+    const b = bands[i];
+    if (d >= b.outS && d < b.outE) return [i, i + 1];
+    const nextS = (i < 4) ? bands[i + 1].outS : 1e9;
+    if (d >= b.outE && d < nextS) return [i + 1, -1];
+  }
+  return [5, -1];
+}
+
+function writeTRS(arr, i, x, y, z, yaw, sx, sy, sz) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), o = i * 16;
+  arr[o] = c * sx; arr[o + 1] = 0; arr[o + 2] = -s * sx; arr[o + 3] = 0;
+  arr[o + 4] = 0; arr[o + 5] = sy; arr[o + 6] = 0; arr[o + 7] = 0;
+  arr[o + 8] = s * sz; arr[o + 9] = 0; arr[o + 10] = c * sz; arr[o + 11] = 0;
+  arr[o + 12] = x; arr[o + 13] = y; arr[o + 14] = z; arr[o + 15] = 1;
+}
+
+function makeMeshMaterial() {
+  const G = ctx.GFX, S = ctx.SWAY;
+  const mat = new THREE.ShaderMaterial({
+    lights: false,
+    fog: true,
+    vertexColors: true,
+    uniforms: {
+      vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
+      uOutS: { value: 0 }, uOutE: { value: 1 },
+      uSwT: S.t, uSwK: S.k,
+      uSwH: { value: 10.5 }, uSwA: { value: 0.09 }, uSwB: { value: 0 }, uSwF: { value: 1.25 },
+      toneMappingExposure: { value: 1 },
+      fogColor: { value: new THREE.Color() },
+      fogNear: { value: 1 },
+      fogFar: { value: 8000 },
+      fogDensity: { value: 0 },
+    },
+    vertexShader: /* glsl */`
+      uniform float uOutS, uOutE;
+      uniform float uSwT, uSwK, uSwH, uSwA, uSwB, uSwF;
+      uniform vec3 vlS, vlG, vlC, vlD;
+      varying vec3 vColor;
+      varying vec3 vN;
+      varying vec3 vWorldPos;
+      varying float vFade;
+      #include <common>
+      #include <fog_pars_vertex>
+      void main() {
+        vColor = color;
+        vec3 pos = position;
+        #ifdef USE_INSTANCING
+          {
+            vec3 swP = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            float swW = clamp((position.y - uSwB) / uSwH, 0.0, 1.0); swW *= swW;
+            float swT = uSwT * uSwF + swP.x * 0.043 + swP.z * 0.061;
+            float swG = 0.55 + 0.45 * sin(uSwT * 0.23 + swP.x * 0.0041 - swP.z * 0.0027);
+            pos.xz += vec2(sin(swT) + 0.35 * sin(swT * 2.7 + 1.3), 0.55 * cos(swT * 0.83 + 0.4)) * (uSwA * uSwK * swG * swW);
+          }
+        #endif
+        vec3 n = normal;
+        vec4 wp = vec4(pos, 1.0);
+        #ifdef USE_INSTANCING
+          n = mat3(instanceMatrix) * n;
+          wp = instanceMatrix * wp;
+        #endif
+        n = mat3(modelMatrix) * n;
+        wp = modelMatrix * wp;
+        vWorldPos = wp.xyz;
+        vN = normalize(n);
+        vec3 origin = wp.xyz;
+        #ifdef USE_INSTANCING
+          origin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #endif
+        float d = distance(origin, cameraPosition);
+        vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform vec3 vlS, vlG, vlC, vlD;
+      varying vec3 vColor;
+      varying vec3 vN;
+      varying vec3 vWorldPos;
+      varying float vFade;
+      vec3 toLinear(vec3 c) {
+        bvec3 cutoff = lessThanEqual(c, vec3(0.04045));
+        vec3 lo = c / 12.92;
+        vec3 hi = pow(max(c + vec3(0.055), vec3(0.0)) / 1.055, vec3(2.4));
+        return mix(hi, lo, vec3(cutoff));
+      }
+      float worldDither(vec3 p) {
+        vec2 f = floor(vec2(p.x, p.z) / 0.32 + p.y * 0.7);
+        int x = int(mod(f.x, 8.0));
+        int y = int(mod(f.y, 8.0));
+        int v = 0;
+        int xx = x, yy = y;
+        int bit = 1;
+        for (int k = 0; k < 3; k++) {
+          v += ((xx & 1) ^ (yy & 1)) * (bit << 1);
+          v += (xx & 1) * bit;
+          xx >>= 1; yy >>= 1; bit <<= 2;
+        }
+        return (float(v) + 0.5) / 64.0;
+      }
+      void main() {
+        if (vFade < 0.02) discard;
+        if (vFade < 0.999 && vFade < worldDither(vWorldPos)) discard;
+        vec3 n = normalize(vN);
+        vec3 albedo = toLinear(vColor);
+        vec3 lit = albedo * (mix(vlG, vlS, 0.5 + 0.5 * n.y) + vlC * max(dot(n, vlD), 0.0)) * 0.3183099;
+        gl_FragColor = vec4(lit, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }
+    `,
+    side: THREE.DoubleSide,
+    transparent: false,
+    depthWrite: true,
+  });
+  return mat;
+}
+
+function makeImpostorMaterial(tex, ntex) {
+  for (const tx of [tex, ntex]) {
+    tx.colorSpace = THREE.NoColorSpace;
+    tx.flipY = true;
+    tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;
+    tx.magFilter = THREE.LinearFilter;
+    tx.minFilter = THREE.LinearMipmapLinearFilter;
+    tx.generateMipmaps = true;
+    tx.anisotropy = 4;
+  }
+  const mat = new THREE.ShaderMaterial({
+    lights: false,
+    fog: true,
+    uniforms: {
+      vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
+      uMap: { value: tex }, uNMap: { value: ntex },
+      uOutS: { value: 0 }, uOutE: { value: 1 },
+      uCols: { value: COLS }, uRows: { value: ROWS },
+      uNViews: { value: N_VIEWS }, uNYaw: { value: N_YAW },
+      toneMappingExposure: { value: 1 },
+      fogColor: { value: new THREE.Color() },
+      fogNear: { value: 1 },
+      fogFar: { value: 8000 },
+      fogDensity: { value: 0 },
+    },
+    vertexShader: /* glsl */`
+      attribute float aSpecies;
+      uniform float uOutS, uOutE;
+      varying float vSpecies;
+      varying float vFade;
+      varying vec3 vTreeCenter;
+      varying vec2 vQuad;
+      varying vec3 vCamRight;
+      varying vec3 vCamUp;
+      varying vec3 vCamFwd;
+      #include <common>
+      #include <fog_pars_vertex>
+      void main() {
+        vSpecies = aSpecies;
+        vec3 instPos = vec3(0.0);
+        float instScale = 1.0;
+        #ifdef USE_INSTANCING
+          instPos = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          instScale = length(instanceMatrix[0].xyz);
+        #endif
+        vTreeCenter = (modelMatrix * vec4(instPos, 1.0)).xyz;
+        vCamRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vCamUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vCamFwd   = vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]);
+        vQuad = position.xy;
+        vec3 worldPos = vTreeCenter + (position.x * vCamRight + position.y * vCamUp) * instScale;
+        float d = distance(vTreeCenter, cameraPosition);
+        vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
+        vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform vec3 vlS, vlG, vlC, vlD;
+      uniform sampler2D uMap;
+      uniform sampler2D uNMap;
+      uniform float uCols, uRows, uNViews, uNYaw;
+      varying float vSpecies;
+      varying float vFade;
+      varying vec3 vTreeCenter;
+      varying vec2 vQuad;
+      varying vec3 vCamRight;
+      varying vec3 vCamUp;
+      varying vec3 vCamFwd;
+      vec3 toLinear(vec3 c) {
+        bvec3 cutoff = lessThanEqual(c, vec3(0.04045));
+        vec3 lo = c / 12.92;
+        vec3 hi = pow(max(c + vec3(0.055), vec3(0.0)) / 1.055, vec3(2.4));
+        return mix(hi, lo, vec3(cutoff));
+      }
+      float worldDither(vec3 p) {
+        vec2 f = floor(vec2(p.x, p.z) / 0.32 + p.y * 0.7);
+        int xx = int(mod(f.x, 8.0));
+        int yy = int(mod(f.y, 8.0));
+        int v = 0; int bit = 1;
+        for (int k = 0; k < 3; k++) {
+          v += ((xx & 1) ^ (yy & 1)) * (bit << 1);
+          v += (xx & 1) * bit;
+          xx >>= 1; yy >>= 1; bit <<= 2;
+        }
+        return (float(v) + 0.5) / 64.0;
+      }
+      vec2 cellUv(int viewIndex, vec2 local) {
+        int base = int(vSpecies + 0.5) * int(uNViews + 0.5) + viewIndex;
+        int col = base % int(uCols + 0.5);
+        int row = base / int(uCols + 0.5);
+        vec2 inset = vec2(0.5 / (uCols * 256.0), 0.5 / (uRows * 256.0));
+        return (vec2(float(col), float(row)) + clamp(local, inset * vec2(uCols, uRows), vec2(1.0) - inset * vec2(uCols, uRows))) / vec2(uCols, uRows);
+      }
+      vec4 sampleView(int viewIndex, vec2 local) { return texture2D(uMap, cellUv(viewIndex, local)); }
+      vec3 sampleN(int viewIndex, vec2 local) { return texture2D(uNMap, cellUv(viewIndex, local)).rgb * 2.0 - 1.0; }
+      void main() {
+        vec2 local = vQuad + 0.5;
+        vec3 dir = normalize(cameraPosition - vTreeCenter);
+        float elev = asin(clamp(dir.y, 0.0, 1.0));
+        float yaw = atan(dir.x, dir.z);
+        if (yaw < 0.0) yaw += 6.28318530718;
+        float yawF = yaw / 6.28318530718 * uNYaw;
+        int y0 = int(floor(yawF));
+        if (y0 < 0) y0 += int(uNYaw);
+        y0 = y0 % int(uNYaw);
+        int y1 = (y0 + 1) % int(uNYaw);
+        float yt = fract(yawF);
+        float e8 = 0.13962634;
+        float e45 = 0.78539816;
+        float e90 = 1.57079633;
+        float w = 0.105;
+        float mid845 = 0.5 * (e8 + e45);
+        float mid4590 = 0.5 * (e45 + e90);
+        float ecoord;
+        if (elev < mid4590) ecoord = smoothstep(mid845 - w, mid845 + w, elev);
+        else ecoord = 1.0 + smoothstep(mid4590 - w, mid4590 + w, elev);
+        int e0 = int(floor(ecoord));
+        if (e0 > 1) e0 = 1;
+        int e1 = e0 + 1;
+        if (e1 > 2) e1 = 2;
+        float et = clamp(ecoord - float(e0), 0.0, 1.0);
+        vec2 topLocal = local;
+        if (e0 == 1 || e1 == 2) {
+          vec2 upXZ = normalize(vec2(vCamUp.x, vCamUp.z) + 1e-5);
+          float ang = atan(upXZ.x, -upXZ.y);
+          float c = cos(ang), s = sin(ang);
+          vec2 p = local - 0.5;
+          topLocal = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
+        }
+        int vA0, vA1, vB0, vB1;
+        vec2 lA = local, lB = local;
+        if (e0 == 0) { vA0 = y0; vA1 = y1; } else if (e0 == 1) { vA0 = 8 + y0; vA1 = 8 + y1; } else { vA0 = 16; vA1 = 16; lA = topLocal; }
+        if (e1 == 0) { vB0 = y0; vB1 = y1; } else if (e1 == 1) { vB0 = 8 + y0; vB1 = 8 + y1; } else { vB0 = 16; vB1 = 16; lB = topLocal; }
+        vec4 tex = mix(mix(sampleView(vA0, lA), sampleView(vA1, lA), yt), mix(sampleView(vB0, lB), sampleView(vB1, lB), yt), et);
+        vec3 nc = mix(mix(sampleN(vA0, lA), sampleN(vA1, lA), yt), mix(sampleN(vB0, lB), sampleN(vB1, lB), yt), et);
+        float a = clamp((tex.a - 0.38) / max(fwidth(tex.a), 1e-4) + 0.5, 0.0, 1.0);
+        if (vFade < 0.999) a *= step(worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vFade);
+        if (a < 0.5) discard;
+        vec3 albedo = toLinear(tex.rgb);
+        vec3 nWorld = normalize(-nc.x * vCamRight - nc.y * vCamUp + nc.z * (-vCamFwd));
+        vec3 lit = albedo * (mix(vlG, vlS, 0.5 + 0.5 * nWorld.y) + vlC * max(dot(nWorld, vlD), 0.0)) * 0.3183099;
+        gl_FragColor = vec4(lit, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }
+    `,
+    side: THREE.DoubleSide,
+    transparent: false,
+    depthWrite: true,
+    alphaToCoverage: !!(ctx.GFX && ctx.GFX.msaa),
+  });
+  return mat;
+}
+
+function geoFrom(gltf) {
+  let g = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse(o => { if (o.isMesh && !g) g = o.geometry; });
+  if (!g) throw new Error('tree3d: empty glb');
+  if (!g.attributes.color && g.attributes.color_0) g.setAttribute('color', g.attributes.color_0);
+  return g;
+}
+
+function collectPlacements() {
+  const chunks = ctx.CHUNKS.filter(k => k.spr && !k.bsh);
+  const rec = [];
+  for (const k of chunks) {
+    let list = -1;
+    const nm = (k.im && k.im.name) || '';
+    const m = /^FOREST2D_(\d)/.exec(nm);
+    if (m) list = +m[1];
+    if (list < 0) continue;
+    const F = k.full, xz = k.xz, tag = k.tag;
+    for (let i = 0; i < k.n; i++) {
+      const o = i * 16;
+      if (!F[o + 15]) continue; // rd2Clear
+      const x = xz[i * 3], y = xz[i * 3 + 1], z = xz[i * 3 + 2];
+      const sx = Math.hypot(F[o], F[o + 1], F[o + 2]) || 1;
+      const sy = Math.hypot(F[o + 4], F[o + 5], F[o + 6]) || 1;
+      const yaw = Math.atan2(F[o + 2] / sx, F[o] / sx);
+      const sp = mixSpecies(list, x, z);
+      const sc = sy / UNIT_H[sp];
+      rec.push({ x, y, z, yaw, sc, sp, tag: tag ? (tag[i] || 0) : 0 });
+    }
+  }
+  return rec;
+}
+
+function buildSoA(rec) {
+  const n = rec.length;
+  const T = {
+    n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
+    yaw: new Float32Array(n), sc: new Float32Array(n), midY: new Float32Array(n),
+    sp: new Uint8Array(n), tag: new Uint8Array(n), near: new Int8Array(n),
+    cells: new Map(),
+  };
+  T.near.fill(-1);
+  const counts = new Map();
+  for (let i = 0; i < n; i++) {
+    const r = rec[i];
+    T.x[i] = r.x; T.y[i] = r.y; T.z[i] = r.z;
+    T.yaw[i] = r.yaw; T.sc[i] = r.sc; T.sp[i] = r.sp; T.tag[i] = r.tag;
+    const cy = (meta.species[SPECIES[r.sp]] && meta.species[SPECIES[r.sp]].center_y) || (UNIT_H[r.sp] * 0.5);
+    T.midY[i] = r.y + cy * r.sc;
+    const cx = Math.floor(r.x / CELL), cz = Math.floor(r.z / CELL);
+    const key = cx + ',' + cz;
+    let arr = T.cells.get(key);
+    if (!arr) T.cells.set(key, arr = []);
+    arr.push(i);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  // densest cell (for low flyover QA) — skip the home-strip neighbourhood
+  let best = 0, bk = null;
+  for (const [k, c] of counts) {
+    const [cx, cz] = k.split(',').map(Number);
+    const x = (cx + 0.5) * CELL, z = (cz + 0.5) * CELL;
+    if (Math.abs(x) < 200 && z > -800 && z < 400) continue;
+    if (c > best) { best = c; bk = k; }
+  }
+  if (bk) {
+    const [cx, cz] = bk.split(',').map(Number);
+    api.hotspot = { x: (cx + 0.5) * CELL, z: (cz + 0.5) * CELL, n: best, cell: bk };
+  }
+  // freeze cell lists as Int32Array
+  for (const [k, arr] of T.cells) T.cells.set(k, Int32Array.from(arr));
+  T._idx = new Int32Array(n);
+  T._d = new Float32Array(n);
+  T._lodA = new Int8Array(n);
+  T._lodB = new Int8Array(n);
+  T._bucket = [[], [], [], [], [], []];
+  return T;
+}
+
+async function loadAssets() {
+  const loader = new GLTFLoader();
+  const texL = new THREE.TextureLoader();
+  const base = 'wildlife/glb/';
+  const jobs = [];
+  for (const sp of SPECIES) {
+    for (let l = 0; l < N_LOD; l++) {
+      jobs.push(new Promise((res, rej) => loader.load(base + sp + '_lod' + l + '.glb', res, undefined, rej)));
+    }
+  }
+  jobs.push(fetch(base + 'forest_impostor_meta.json').then(r => r.json()));
+  jobs.push(new Promise((res, rej) => texL.load(base + 'forest_impostor.png', res, undefined, rej)));
+  jobs.push(new Promise((res, rej) => texL.load(base + 'forest_impostor_n.png', res, undefined, rej)));
+  const out = await Promise.all(jobs);
+  const glbs = out.slice(0, SPECIES.length * N_LOD);
+  meta = out[SPECIES.length * N_LOD];
+  const alb = out[SPECIES.length * N_LOD + 1];
+  const nrm = out[SPECIES.length * N_LOD + 2];
+  return { glbs, alb, nrm };
+}
+
+function makeMeshes(glbs, alb, nrm) {
+  const scene = ctx.scene;
+  // one material per LOD (shared), sway height set to a mid unit so all species breathe a little
+  for (let l = 0; l < N_LOD; l++) {
+    const m = makeMeshMaterial();
+    m.uniforms.uSwH.value = 10.5;
+    m.uniforms.uSwA.value = 0.09;
+    mats['lod' + l] = m;
+  }
+  mats.imp = makeImpostorMaterial(alb, nrm);
+
+  for (let s = 0; s < 4; s++) {
+    for (let l = 0; l < N_LOD; l++) {
+      const g = geoFrom(glbs[s * N_LOD + l]);
+      const idx = g.index;
+      const tris = idx ? (idx.count / 3) : (g.attributes.position.count / 3);
+      triPer[s + '_' + l] = tris;
+      const cap = CAP[l] * 2 + 8; // headroom: one species can take the whole cap + fade
+      const im = new THREE.InstancedMesh(g, mats['lod' + l], cap);
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.count = 0;
+      im.visible = false;
+      im.castShadow = false;
+      im.receiveShadow = false;
+      im.matrixAutoUpdate = false;
+      im.updateMatrix();
+      im.userData.noCast = true;
+      im.userData.noBatch = true;
+      im.name = 'TREE3D_' + SPECIES[s] + '_LOD' + l;
+      scene.add(im);
+      meshes[s + '_' + l] = im;
+    }
+  }
+  const nImp = Math.min(trees.n, 24576);
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const aSp = new THREE.InstancedBufferAttribute(new Float32Array(nImp), 1);
+  aSp.setUsage(THREE.DynamicDrawUsage);
+  quad.setAttribute('aSpecies', aSp);
+  const im = new THREE.InstancedMesh(quad, mats.imp, nImp);
+  im.frustumCulled = false;
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.count = 0;
+  im.visible = false;
+  im.castShadow = false;
+  im.receiveShadow = false;
+  im.matrixAutoUpdate = false;
+  im.updateMatrix();
+  im.userData.noCast = true;
+  im.userData.noBatch = true;
+  im.name = 'TREE3D_IMPOSTOR';
+  scene.add(im);
+  meshes.imp = im;
+  triPer.imp = 2;
+}
+
+function hideLegacy(hide) {
+  for (const k of ctx.CHUNKS) {
+    if (k.bsh) continue;
+    if ((k.spr && !k.bsh) || (k.tree && !k.spr)) {
+      if (hide) { k.im.count = 0; k.im.visible = false; }
+    }
+  }
+}
+
+function setEnabled(on) {
+  enabled = !!on;
+  api.enabled = enabled;
+  if (!api.ready) return;
+  if (!enabled) {
+    for (const k in meshes) { meshes[k].count = 0; meshes[k].visible = false; }
+  } else {
+    pack();
+    hideLegacy(true);
+  }
+}
+
+function gatherCandidates(cx, cy, cz, maxD) {
+  const T = trees;
+  const maxC = Math.ceil(maxD / CELL) + 1;
+  const c0x = Math.floor(cx / CELL), c0z = Math.floor(cz / CELL);
+  let n = 0;
+  const idx = T._idx, dArr = T._d;
+  const maxD2 = maxD * maxD;
+  for (let iz = -maxC; iz <= maxC; iz++) {
+    for (let ix = -maxC; ix <= maxC; ix++) {
+      const arr = T.cells.get((c0x + ix) + ',' + (c0z + iz));
+      if (!arr) continue;
+      for (let j = 0; j < arr.length; j++) {
+        const i = arr[j];
+        const dx = T.x[i] - cx, dy = T.midY[i] - cy, dz = T.z[i] - cz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > maxD2) continue;
+        idx[n] = i;
+        dArr[i] = Math.sqrt(d2);
+        n++;
+      }
+    }
+  }
+  return n;
+}
+
+function pack() {
+  if (!api.ready || !enabled || !trees) return;
+  const GFX = ctx.GFX, DYN = ctx.DYN, CHS = ctx.CHS;
+  ctx.camera.getWorldPosition(_cp);
+  const th = ctx.terrainHeight || ctx.groundY;
+  const agl = Math.max(0, _cp.y - th(_cp.x, _cp.z));
+  const D = GFX.dist, TD = GFX.trees * (DYN && DYN.tk != null ? DYN.tk : 1);
+  const FD = GFX.fdens | 0, FM = GFX.forest | 0;
+  const A = clamp((agl - 200) / 1000, 0, 1);
+  const LA = (1 - 0.45 * A) * (DYN && DYN.lk != null ? DYN.lk : 1);
+  const bands = scaledBands(agl, D, LA);
+  const maxD = bands[5].outE + 40;
+  const nC = gatherCandidates(_cp.x, _cp.y, _cp.z, maxD);
+  const T = trees, idx = T._idx, dArr = T._d;
+  const lodA = T._lodA, lodB = T._lodB;
+  lodA.fill(-1); lodB.fill(-1);
+  const buckets = T._bucket;
+  for (let b = 0; b < 6; b++) buckets[b].length = 0;
+
+  if (TD > 0) {
+    for (let k = 0; k < nC; k++) {
+      const i = idx[k];
+      const tg = T.tag[i];
+      if ((tg === 1 || tg === 2) && FM !== 2) continue;
+      if (tg === 3 && FD < 1) continue;
+      if (tg === 4 && FD < 2) continue;
+      if (tg === 5 && FD < 3) continue;
+      if (TD < 1) {
+        const h = hash01(T.x[i], T.z[i]);
+        if (h >= TD) continue;
+      }
+      const d = dArr[i];
+      const pair = pickPair(d, bands, T.near[i]);
+      T.near[i] = pair[0] <= 4 ? pair[0] : (pair[0] === 5 && pair[1] < 0 ? -1 : T.near[i]);
+      lodA[i] = pair[0];
+      lodB[i] = pair[1];
+      buckets[pair[0]].push(i);
+      if (pair[1] >= 0) buckets[pair[1]].push(i);
+    }
+  }
+
+  // Cap: keep nearest, demote the rest to the next lod (no holes).
+  for (let lod = 0; lod < 5; lod++) {
+    const B = buckets[lod];
+    if (B.length <= CAP[lod]) continue;
+    B.sort((a, b) => dArr[a] - dArr[b]);
+    const drop = B.splice(CAP[lod]);
+    for (const i of drop) {
+      if (lodA[i] === lod) lodA[i] = lod + 1;
+      if (lodB[i] === lod) lodB[i] = -1;
+      if (lodA[i] === lodB[i]) lodB[i] = -1;
+      buckets[lod + 1].push(i);
+    }
+  }
+
+  // Hard tri budget: demote from the high-tri end if we still overflow.
+  const countOf = () => {
+    let t = 0;
+    for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) {
+      // recount later; estimate from buckets * mean tris
+    }
+    // estimate using per-tree
+    let tris = 0, draws = 0;
+    const seen = new Set();
+    for (let lod = 0; lod < 5; lod++) {
+      for (const i of buckets[lod]) {
+        const key = T.sp[i] + '_' + lod;
+        if (!seen.has(key)) { seen.add(key); }
+        tris += triPer[key] || 0;
+      }
+    }
+    tris += buckets[5].length * 2;
+    return tris;
+  };
+  let guard = 0;
+  while (countOf() > TRI_BUDGET && guard++ < 8) {
+    let moved = false;
+    for (let lod = 0; lod < 5 && countOf() > TRI_BUDGET; lod++) {
+      const B = buckets[lod];
+      if (B.length < 8) continue;
+      B.sort((a, b) => dArr[a] - dArr[b]);
+      const nDrop = Math.max(4, (B.length * 0.15) | 0);
+      const drop = B.splice(B.length - nDrop);
+      for (const i of drop) {
+        if (lodA[i] === lod) lodA[i] = lod + 1;
+        if (lodB[i] === lod) lodB[i] = -1;
+        if (lodA[i] === lodB[i]) lodB[i] = -1;
+        buckets[lod + 1].push(i);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+
+  // Write instances.
+  const packed = {};
+  for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) packed[s + '_' + l] = 0;
+  packed.imp = 0;
+  const quad = meta.quad;
+  const cy = SPECIES.map(sp => (meta.species[sp] && meta.species[sp].center_y) || (UNIT_H[SPECIES.indexOf(sp)] * 0.5));
+
+  const writeMesh = (s, l, i) => {
+    const k = s + '_' + l;
+    const im = meshes[k];
+    const slot = packed[k];
+    if (slot >= im.instanceMatrix.count) return;
+    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.y[i], T.z[i], T.yaw[i], T.sc[i], T.sc[i], T.sc[i]);
+    packed[k] = slot + 1;
+  };
+  const writeImp = (i) => {
+    const im = meshes.imp;
+    const slot = packed.imp;
+    if (slot >= im.instanceMatrix.count) return;
+    const s = T.sc[i] * quad;
+    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.midY[i], T.z[i], 0, s, s, s);
+    im.geometry.attributes.aSpecies.setX(slot, T.sp[i]);
+    packed.imp = slot + 1;
+  };
+
+  // Unique write (a tree may be in two buckets, or twice in the same after demote)
+  const written = new Set();
+  const mark = (i, lod) => {
+    const key = (i << 4) | lod;
+    if (written.has(key)) return false;
+    written.add(key);
+    return true;
+  };
+  for (let lod = 0; lod < 5; lod++) {
+    for (const i of buckets[lod]) {
+      if (!mark(i, lod)) continue;
+      writeMesh(T.sp[i], lod, i);
+    }
+  }
+  for (const i of buckets[5]) {
+    if (!mark(i, 5)) continue;
+    writeImp(i);
+  }
+
+  let draws = 0, tris = 0;
+  for (let s = 0; s < 4; s++) {
+    for (let l = 0; l < 5; l++) {
+      const k = s + '_' + l, im = meshes[k], c = packed[k];
+      im.count = c;
+      im.visible = c > 0;
+      if (c) {
+        const M = im.instanceMatrix;
+        if (M.addUpdateRange) { M.clearUpdateRanges(); M.addUpdateRange(0, c * 16); }
+        M.needsUpdate = true;
+        draws++;
+        tris += c * (triPer[k] || 0);
+      }
+      mats['lod' + l].uniforms.uOutS.value = bands[l].outS;
+      mats['lod' + l].uniforms.uOutE.value = bands[l].outE;
+    }
+  }
+  {
+    const im = meshes.imp, c = packed.imp;
+    im.count = c;
+    im.visible = c > 0;
+    if (c) {
+      const M = im.instanceMatrix;
+      if (M.addUpdateRange) { M.clearUpdateRanges(); M.addUpdateRange(0, c * 16); }
+      M.needsUpdate = true;
+      im.geometry.attributes.aSpecies.needsUpdate = true;
+      draws++;
+      tris += c * 2;
+    }
+    mats.imp.uniforms.uOutS.value = bands[5].outS;
+    mats.imp.uniforms.uOutE.value = bands[5].outE;
+  }
+  api.draws = draws;
+  api.tris = tris;
+  api.packed = packed;
+  lastCp.copy(_cp);
+}
+
+function tick(dt) {
+  if (!api.ready) return;
+  if (!enabled) return;
+  ctx.camera.getWorldPosition(_cp);
+  packAcc += dt || 0;
+  const moved = _cp.distanceToSquared(lastCp) > 8 * 8;
+  if (moved || packAcc > 0.15) {
+    packAcc = 0;
+    pack();
+  }
+}
+
+function stats() {
+  const r = ctx.renderer && ctx.renderer.info && ctx.renderer.info.render;
+  return {
+    ready: api.ready,
+    enabled,
+    n: api.n,
+    treeDraws: api.draws,
+    treeTris: api.tris,
+    packed: Object.assign({}, api.packed),
+    hotspot: api.hotspot,
+    sceneDraws: r ? r.calls : 0,
+    sceneTris: r ? r.triangles : 0,
+  };
+}
+
+function setQA(mode, t0) {
+  if (!mode) { api.qa = null; api.qaTick = null; return; }
+  api.qa = { mode, t: t0 || 0, path: null };
+  api.qaTick = function qaTick(dt) {
+    const cam = ctx.camera;
+    if (cam.parent) cam.parent.remove(cam);
+    ctx.scene.add(cam);
+    const gy = ctx.groundY || ctx.terrainHeight;
+    const hs = api.hotspot || { x: 400, z: -200, n: 0 };
+    const mode = api.qa.mode;
+    if (mode === 'ground') {
+      const x = 85, z = 20;
+      const y = gy(x, z) + 1.7;
+      cam.position.set(x, y, z);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(200, gy(200, 80) + 8, 80);
+    } else if (mode === 'low' || mode === 'high' || mode === 'fly') {
+      const agl = (mode === 'high') ? 400 : 120;
+      const speed = 60;
+      if (!api.qa.path) {
+        const x0 = hs.x - 360, z0 = hs.z - 80;
+        api.qa.path = { x0, z0, hx: hs.x, hz: hs.z, heading: Math.atan2(80, 360) };
+      }
+      api.qa.t += dt || 0;
+      const t = api.qa.t;
+      const p = api.qa.path;
+      const bank = Math.sin(t * 0.35) * 0.18;
+      const head = p.heading + Math.sin(t * 0.25) * 0.12;
+      const dist = speed * t;
+      const x = p.x0 + Math.cos(head) * dist;
+      const z = p.z0 + Math.sin(head) * dist;
+      const y = gy(x, z) + agl;
+      cam.position.set(x, y, z);
+      const ax = x + Math.cos(head) * 340;
+      const az = z + Math.sin(head) * 340;
+      _look.set(ax, gy(ax, az) + agl * 0.15, az);
+      cam.up.set(Math.sin(bank) * Math.sin(head), Math.cos(bank), -Math.sin(bank) * Math.cos(head));
+      cam.lookAt(_look);
+    } else {
+      return;
+    }
+    cam.updateMatrixWorld(true);
+  };
+  api.qaTick(0);
+}
+
+function setupQA() {
+  const q = (typeof location !== 'undefined' && location.search) || '';
+  const m = /[?&]treeqa=([a-z0-9]+)/.exec(q);
+  if (m) setQA(m[1], 0);
+}
+
+export async function init(c) {
+  ctx = c;
+  enabled = true;
+  api.enabled = true;
+  const rec = collectPlacements();
+  api.n = rec.length;
+  if (ctx.bootLog) ctx.bootLog('tree3d: ' + rec.length + ' placements from sprite chunks');
+  const { glbs, alb, nrm } = await loadAssets();
+  trees = buildSoA(rec);
+  makeMeshes(glbs, alb, nrm);
+  api.ready = true;
+  pack();
+  hideLegacy(true);
+  setupQA();
+  if (ctx.bootLog) ctx.bootLog('tree3d ready: ' + api.n + ' trees, hotspot ' + (api.hotspot ? api.hotspot.n + ' in cell @' + Math.round(api.hotspot.x) + ',' + Math.round(api.hotspot.z) : 'none') + ', first pack ' + api.draws + ' draws / ' + api.tris + ' tris');
+  return api;
+}
+
+export { api as tree3d, tick, pack, stats, setEnabled, setQA };
+api.setQA = setQA;
+export default api;
