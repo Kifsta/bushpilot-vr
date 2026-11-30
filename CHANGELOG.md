@@ -2,6 +2,19 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.27.0 – new board job types
+
+Six genuinely new job types on the valley boards, in the story once the relevant strips are unlocked and in free play. Each has its own loop, board card, fair pay and a clear fail. The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, the same as v1.26.0). **No story restart is needed:** old saves load cleanly. New fields live on the job offers (`ms`); no new top-level save keys. The v1.26.0 ordinary-cargo reserve still holds, so hunt, airdrop, special cargo and these missions cannot fill every slot. New jobs do not need a visible person at the home board or hangar (Old Pete and Gus stay hidden). No gameplay wind. No new desktop controls.
+
+- **Medevac:** pick up a patient at a remote strip and fly them to Dry Fork within the time limit. Hard landings and high g cut their condition and the pay; if the clock runs out or they become critical, the job fails with no pay.
+- **Aerial survey / photo:** fly a marked route at a posted altitude band. Points log automatically when you pass them in band.
+- **Supply drop:** drop a bundle on a marked camp from low and slow. In VR, pull the red drop handle by the right cabin door (the existing door-throw airdrops are unchanged). Paid by distance; a miss or a missed deadline fails.
+- **SAR spotting:** search a marked box for a downed party or signal. Look at them, or use binoculars if you own them, then land back at the posting strip to file the report.
+- **Tourist charter:** a scenic loop over landmarks with a passenger on the rear seat. Keep bank and g easy for a tip; a rough ride can abort the job.
+- **Fuel run:** haul several heavy drums to a remote cache. The weight is real and will change the take-off roll and climb.
+
+Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8` unchanged, W&B pass, lint 25, favicon-only 404. tjobs1270 7/7 (board reserve and inbound trust still hold). tms1270 42/42 (accept, complete, fail, pay and board text for all six types, in story and free play). tperf2 submit vs v1.23.1 (same cameras, forced every-other-frame shadow, world batch settled at 406 draws / 37 groups on both): cockpit 3.96→4.00 ms, 400 m 3.32→3.27, job board 3.65→3.49, lake 2.75→2.89 (draws 153/99/108/70 → 159/105/113/78, triangles 390k/370k/343k/264k → 532k/514k/485k/414k). All four views are under the same-harness v1.23.1 + 0.5 ms budget (4.46 / 3.82 / 4.15 / 3.25). g1240 default PCVR paths under 32 B/frame (0.01 / 15.40 / 25.02 / 12.84 / 14.01 / 12.85); optional grass LOW 49.65 B is the same known fail as v1.23.1. handsexact EXACT `348cc2f00f0127fc393fb0bc0b5e6bc1` 5/5. t91 4/1 (known keys.length; all 64 holds max skin-matrix diff 0; live rifleSupL / roundL / binoL 0.00000). t911 4/0. After WARM.done, 329 shader programs on v1.23.1 and 331 on v1.27.0, none after that. tsave1270 7/7, no new top-level save keys (mission state lives on the job offers).
+
 ## v1.26.0 – missions and jobs (VD-14)
 
 Neil's t302 / VD-14 brief, on top of v1.25.0 (c7668e3), plus the hangar-catalog spine clip from t308u. Every job board always keeps at least one ordinary cargo offer, and in the story a town you are winning over always has ordinary inbound cargo on some board. The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, the same as v1.25.0). **No story restart is needed:** game-save keys are unchanged. A save whose boards happened to be all hunt, airdrop or special cargo will have an ordinary delivery filled in on load.

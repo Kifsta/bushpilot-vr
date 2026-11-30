@@ -672,7 +672,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.26.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.27.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 1, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2775,6 +2775,7 @@ function xrInput(dt) {
     _p.copy(g.position).applyQuaternion(xrOffset.quaternion);   // hand position in cockpit axes
     if (mapCockpit(g, squeeze, mine || oh)) { letGo(); if (vr.flapG === g) vr.flapG = null; if (TRIM.g === g) TRIM.g = null; continue; }
     if (huntPlaneGrab(g, squeeze, sqE && !(mine || oh))) { letGo(); continue; }   // v0.53 binoculars from their holder
+    if (msHandleGrab(g, squeeze, sqE && !(mine || oh))) { letGo(); continue; }   // v1.27.0 supply-drop handle
     if (dropPlaneGrab(g, squeeze, sqE && !(mine || oh))) { letGo(); continue; }   // v0.54 an airdrop bundle: reach back, hand it out of the door
     const onOH = !mine && ohHand(g, squeeze, sqE);   // v0.42 overhead flap handle / trim crank
     let busy = onOH;
@@ -4414,7 +4415,7 @@ MAP.canvas = document.createElement('canvas'); MAP.canvas.width = MAP_W; MAP.can
   box(0.06, 0.02, 0.012, mat(0x777777), 0, 0.095, -0.004, MAP.clip);                                                                             // the clip
 }
 function mapJobs() {   // v0.51.1: job boards (gold square) + every active job's destination (its colour, ringed, numbered, a dashed line from the origin)
-  const A = dlvActive(), k = A.map(j => j.id + j.to + j.from + (j.hunt ? 'h' + j.hunt.got : '') + (j.drop ? 'd' + j.drop.res.length : '') + (j.emg ? 'e' + j.emg.seen + j.emg.got : '')).join() + '|' + DLV_STRIPS.map(S => S.found || S.lock ? (S.lock ? 2 : 1) : 0).join('') + fogKey() + '|' + (MH ? MH.mk : ''); if (k === MAP.key) return; MAP.key = k;
+  const A = dlvActive(), k = A.map(j => j.id + j.to + j.from + (j.hunt ? 'h' + j.hunt.got : '') + (j.drop ? 'd' + j.drop.res.length : '') + (j.emg ? 'e' + j.emg.seen + j.emg.got : '') + (j.ms ? 'm' + j.ms.t + (j.ms.k || 0) + (j.ms.seen ? 1 : 0) : '')).join() + '|' + DLV_STRIPS.map(S => S.found || S.lock ? (S.lock ? 2 : 1) : 0).join('') + fogKey() + '|' + (MH ? MH.mk : ''); if (k === MAP.key) return; MAP.key = k;
   const x = MAP.cx, X = wx => (wx + MAP_X) * MAP_PX, Z = wz => (wz + MAP_Z) * MAP_PX, F = "'Segoe Print','Bradley Hand','Comic Sans MS','Comic Neue',cursive";
   x.drawImage(fogBase(), 0, 0); x.textBaseline = 'middle'; x.textAlign = 'center';   // v1.03 story: the map as far as you've seen it
   for (const S of DLV_STRIPS) { if (!S.site || !S.found) continue; const B = S.B, sa = Math.sin(B.a), ca = Math.cos(B.a), p0x = X(B.x - sa * B.hl), p0y = Z(B.z - ca * B.hl), p1x = X(B.x + sa * B.hl), p1y = Z(B.z + ca * B.hl);   // v0.52
@@ -4434,8 +4435,8 @@ function mapJobs() {   // v0.51.1: job boards (gold square) + every active job's
     x.strokeStyle = '#e05a10'; x.lineWidth = 4; x.beginPath(); x.moveTo(dx - 7, dy - 7); x.lineTo(dx + 7, dy + 7); x.moveTo(dx + 7, dy - 7); x.lineTo(dx - 7, dy + 7); x.stroke();
     x.fillStyle = 'rgba(150,150,150,0.55)'; for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(dx + 9 + k * 3, dy - 12 - k * 7, 4 + k * 1.5, 0, 6.283); x.fill(); }
     x.fillStyle = col; x.font = 'bold 15px ' + F; x.fillText('DROP: ' + D.who.toLowerCase(), dx, dy + 18); x.font = '12px ' + F; x.fillText(D.name.toLowerCase() + ' - no strip', dx, dy + 32); }
-  emgMap(x, X, Z, F); mhMap(x, X, Z, F);   // v0.58 (v1.17.0 + Dr Kane's next stop)
-  A.filter(j => !j.drop && !j.emg).forEach((j, n) => { const S = dlvS(j.from), T = dlvS(j.to), col = '#' + DLV_COL[j.id % DLV_COL.length].toString(16).padStart(6, '0'), ax = X(S.pad[0]), ay = Z(S.pad[1]), hid = T.site && !T.found, bx = X(hid ? T.B.hx : T.pad[0]), by = Z(hid ? T.B.hz : T.pad[1]);
+  emgMap(x, X, Z, F); mhMap(x, X, Z, F); msMap(x, X, Z, F);   // v0.58 (v1.17.0 + Dr Kane's next stop); v1.27.0 board missions
+  A.filter(j => !j.drop && !j.emg && !(j.ms && (j.ms.t === 'survey' || j.ms.t === 'sar' || j.ms.t === 'supdrop' || j.ms.t === 'tour'))).forEach((j, n) => { const S = dlvS(j.from), T = dlvS(j.to), col = '#' + DLV_COL[j.id % DLV_COL.length].toString(16).padStart(6, '0'), ax = X(S.pad[0]), ay = Z(S.pad[1]), hid = T.site && !T.found, bx = X(hid ? T.B.hx : T.pad[0]), by = Z(hid ? T.B.hz : T.pad[1]);
     if (hid) { x.strokeStyle = col; x.lineWidth = 2; x.setLineDash([4, 5]); x.beginPath(); x.arc(bx, by, 320 * MAP_PX, 0, 6.283); x.stroke(); x.setLineDash([]); x.fillStyle = col; x.font = 'bold 22px ' + F; x.fillText('?', bx, by); }   // v0.52 search area
     x.strokeStyle = col; x.lineWidth = 2.5; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); x.setLineDash([]);
     const o = n * 7; x.lineWidth = 3.5; x.beginPath(); x.arc(bx, by, 15 + o, 0, 6.283); x.stroke();
@@ -6035,9 +6036,334 @@ function dropGen(id, from, r) {
   return { id, from, to: from, title: D.title, items, pay: Math.round((90 + lb + 40 * km) * (dl ? 1.25 : 1)), dl, due: 0, st: 'offer', wc: 'L', drop: { s, n, res: [] } };
 }
 const dropKm = (j, S) => hyp(DROPS[j.drop.s].cx - S.pad[0], DROPS[j.drop.s].cz - S.pad[1]) / 1000;
+// ================= v1.27.0 NEW BOARD JOB TYPES: medevac, survey, supply drop, SAR, charter, fuel run =================
+const MS_P = 0.22;
+CARGO_K.pax = { n: 'PASSENGER', sz: [0.44, 0.56, 0.42], lb: [140, 180] };
+const MS_TYPES = ['medevac', 'survey', 'supdrop', 'sar', 'tour', 'fuel'];
+const MS_CACHE = [
+  { id: 'FC_SPUR', name: 'EAST SPUR CACHE', x: 3180, z: -1260 },
+  { id: 'FC_DEEP', name: 'DEEP WOODS CACHE', x: -480, z: -960 },
+  { id: 'FC_BURN', name: 'BURNT HILL CACHE', x: 2580, z: 1020 },
+  { id: 'FC_NORTH', name: 'NW LAKE CACHE', x: -820, z: 2380 }
+];
+const MS_SURVEY = [
+  { id: 'LAKE', title: 'AERIAL SURVEY - EAST LAKE', pts: [[1200, -1400], [1600, -1500], [2000, -1400], [1600, -1700]], lo: 180, hi: 380 },
+  { id: 'HOLLOW', title: 'PHOTO RUN - HOLLOW TIMBER', pts: [[-700, 40], [-490, 70], [-280, 40], [-490, -140]], lo: 150, hi: 340 },
+  { id: 'RIDGE', title: 'AERIAL SURVEY - THE MEADOW', pts: [[400, -200], [800, -400], [1100, -200], [800, 0]], lo: 200, hi: 400 }
+];
+const MS_TOUR = [
+  { id: 'LAKES', title: 'CHARTER - LAKE AND LODGE', pts: [[400, -400], [1600, -1500], [800, -900], [0, -145]], lo: 120, hi: 450 },
+  { id: 'NORTH', title: 'CHARTER - NORTH WOODS', pts: [[-400, 400], [-1000, 2000], [-1190, 2600], [0, -145]], lo: 150, hi: 480 }
+];
+const MS_SAR = [
+  { id: 'HOLLOW', name: 'HOLLOW TIMBER', x: -490, z: 70, r: 420, who: 'OVERDUE HIKER' },
+  { id: 'CEDAR', name: 'CEDAR GLADE', x: -290, z: -1410, r: 400, who: 'DOWNED PARTY' },
+  { id: 'EAST', name: 'EAST WOODS', x: 2390, z: 1470, r: 450, who: 'LOST HUNTER' },
+  { id: 'BURNT', name: 'BURNT HILL', x: 2580, z: 1020, r: 400, who: 'SMOKE SIGNAL' }
+];
+const MS = { H: null, hv: 0, hand: null, z0: 0, v0: 0, air: false, mk: null, say: 0 };
+function msClinic() { const S = dlvS('DRYFORK') || dlvS('HOME'); return S && !S.lock ? S : dlvS('HOME'); }
+function msSite(id) {
+  const C = MS_CACHE.find(c => c.id === id); if (!C) return undefined;
+  if (!C._S) C._S = { id: C.id, name: C.name, pad: [C.x, C.z], padY: groundY(C.x, C.z), ry: 0, msR: 6 };
+  return C._S;
+}
+function msPadAt(x, z) { for (const C of MS_CACHE) { const S = msSite(C.id); if (msInDest(S, x, z)) return S; } return null; }
+function msInDest(S, x, z) { if (!S || !S.pad) return false; if (S.msR) return hyp(x - S.pad[0], z - S.pad[1]) < S.msR; return dlvInPad(S, x, z); }
+function msOpen() { try { return !STORY.on || STORY.act >= 0; } catch (e) { return true; } }
+function msOk(t, from) {
+  const S = dlvS(from); if (!S || S.lock || !msOpen()) return false;
+  if (t === 'medevac') { const C = msClinic(); return !!(C && C.id !== from && !C.lock); }
+  if (t === 'survey' || t === 'sar' || t === 'supdrop') return true;
+  if (t === 'tour') return true;
+  if (t === 'fuel') return MS_CACHE.some(c => c.id !== from);
+  return false;
+}
+function msPick(from, r) {
+  const L = MS_TYPES.filter(t => msOk(t, from)); if (!L.length) return null; return L[Math.floor(r() * L.length)];
+}
+function msKm(x0, z0, x1, z1) { return hyp(x1 - x0, z1 - z0) / 1000; }
+function msGen(id, from, r, typ) {
+  const t = typ || msPick(from, r); if (!t || !msOk(t, from)) return null;
+  const S = dlvS(from);
+  if (t === 'medevac') {
+    const C = msClinic(), km = dlvKm(S, C), dl = Math.ceil(18 + km * 2.2);
+    const lb = Math.round(150 + r() * 40);
+    return { id, from, to: C.id, title: 'MEDEVAC TO ' + C.name, items: [{ k: 'patient', lb }], pay: Math.round(280 + 55 * km), dl, due: 0, st: 'offer', wc: 'L', sp: 'med', life: Math.ceil(28 + 2 * km), fresh: 1, stress: 0, ms: { t, soft: 1, land: 0 } };
+  }
+  if (t === 'survey') {
+    const R = MS_SURVEY[Math.floor(r() * MS_SURVEY.length)], pts = R.pts, km = pts.reduce((s, p, i) => s + (i ? msKm(pts[i - 1][0], pts[i - 1][1], p[0], p[1]) : msKm(S.pad[0], S.pad[1], p[0], p[1])), 0);
+    const dl = Math.ceil(22 + km * 2);
+    return { id, from, to: from, title: R.title, items: [], pay: Math.round(180 + 28 * km), dl, due: 0, st: 'offer', wc: 'L', ms: { t, rid: R.id, pts: pts.map(p => [p[0], p[1]]), lo: R.lo, hi: R.hi, log: pts.map(() => 0), k: 0, band: 0, n: 0 } };
+  }
+  if (t === 'supdrop') {
+    const C = DROPS.map((D, i) => [i, hyp(D.cx - S.pad[0], D.cz - S.pad[1])]).filter(c => c[1] < 8000).sort((a, b) => a[1] - b[1]);
+    if (!C.length) return null;
+    const [s, dist] = C[Math.floor(r() * Math.min(3, C.length))], D = DROPS[s], km = dist / 1000, dl = Math.ceil(14 + km * 2.2);
+    return { id, from, to: from, title: 'SUPPLY DROP - ' + D.name, items: [{ k: 'bundle', lb: Math.round(18 + r() * 16) }], pay: Math.round(150 + 36 * km), dl, due: 0, st: 'offer', wc: 'L', ms: { t, s, res: -1, low: 0, slow: 0, d: 0 } };
+  }
+  if (t === 'sar') {
+    const A = MS_SAR[Math.floor(r() * MS_SAR.length)], ang = r() * 6.283, rad = 40 + r() * Math.max(80, A.r * 0.7);
+    const mx = A.x + Math.cos(ang) * rad, mz = A.z + Math.sin(ang) * rad, km = msKm(S.pad[0], S.pad[1], A.x, A.z), dl = Math.ceil(28 + km * 3);
+    return { id, from, to: from, title: 'SAR - ' + A.who, items: [], pay: Math.round(260 + 40 * km), dl, due: 0, st: 'offer', wc: 'L', ms: { t, a: A.id, who: A.who, name: A.name, cx: A.x, cz: A.z, cr: A.r, mx, mz, seen: 0, bino: 0, how: '' } };
+  }
+  if (t === 'tour') {
+    const R0 = MS_TOUR.filter(R => msKm(S.pad[0], S.pad[1], R.pts[0][0], R.pts[0][1]) < 8)[0] || MS_TOUR[Math.floor(r() * MS_TOUR.length)];
+    const pts = R0.pts.slice(), last = pts[pts.length - 1];
+    if (hyp(last[0] - S.pad[0], last[1] - S.pad[1]) > 80) pts.push([S.pad[0], S.pad[1]]);
+    const km = pts.reduce((s, p, i) => s + (i ? msKm(pts[i - 1][0], pts[i - 1][1], p[0], p[1]) : 0), 0), dl = Math.ceil(24 + km * 2);
+    const lb = Math.round(150 + r() * 30);
+    return { id, from, to: from, title: R0.title, items: [{ k: 'pax', lb }], pay: Math.round(200 + 22 * km), dl, due: 0, st: 'offer', wc: 'L', ms: { t, rid: R0.id, pts: pts.map(p => [p[0], p[1]]), lo: R0.lo, hi: R0.hi, log: pts.map(() => 0), k: 0, com: 1, tip: 0 } };
+  }
+  if (t === 'fuel') {
+    const C = MS_CACHE[Math.floor(r() * MS_CACHE.length)], n = 4 + Math.floor(r() * 2), items = [];
+    for (let i = 0; i < n; i++) items.push({ k: 'fuel', lb: Math.round(34 + r() * 4) });
+    const km = msKm(S.pad[0], S.pad[1], C.x, C.z), lb = items.reduce((s, i) => s + i.lb, 0), dl = Math.ceil(18 + km * 2.4);
+    return { id, from, to: C.id, title: 'FUEL RUN - ' + C.name, items, pay: Math.round(160 + 0.4 * lb + 30 * km), dl, due: 0, st: 'offer', wc: 'H', ms: { t, c: C.id } };
+  }
+  return null;
+}
+function msJobs() { const L = []; for (const j of dlvActiveR()) if (j.ms && j.st === 'active') L.push(j); return L; }
+function msBank() { const q = plane.quaternion, x = q.x, y = q.y, z = q.z, w = q.w; return Math.abs(Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))); }
+function msAgl() { return ac.pos[1] - groundY(ac.pos[0], ac.pos[2]); }
+function msKt() { return hyp(ac.vel[0], ac.vel[2]) * 1.94384; }
+function msSink() { return -ac.vel[1]; }
+function msReplace(j) {
+  const L = DLV.offers[j.from], i = L ? L.indexOf(j) : -1; j.st = 'done';
+  if (i >= 0) { L[i] = dlvGen(j.from, !L.some((q, k) => k !== i && dlvFrt(q))); dlvEnsure(dlvS(j.from)); dlvTrustFill(); }
+  for (const S of DLV_STRIPS) S.key = ''; MAP.key = '';
+}
+function msClear(j) { for (const it of DLV.items.filter(o => o.job === j.id)) dlvRemove(it); }
+function msPay(j, pay, why) {
+  if (j.st !== 'active') return 0;
+  pay = Math.max(0, Math.round(pay)); DLV.cash += pay; DLV.paid += pay; DLV.done++;
+  msClear(j); msReplace(j);
+  sfx('cash'); sayAdd((why || 'DONE') + ': ' + j.title + ' +$' + pay + ' - WALLET $' + DLV.cash); saveGame('ms-done'); return pay;
+}
+function msFail(j, why) {
+  if (j.st !== 'active') return 0;
+  msClear(j); msReplace(j);
+  sfx('tick'); say((why || 'FAILED') + ': ' + j.title + ' - NO PAY'); saveGame('ms-fail'); return 0;
+}
+function msLateFail(j) { if (!j.ms || j.st !== 'active') return false; if (!j.dl || DLV.gt <= j.due) return false; msFail(j, 'TIME EXPIRED'); return true; }
+function msLogPts(j, dt) {
+  const M = j.ms, x = ac.pos[0], z = ac.pos[2], agl = msAgl(); if (!M.pts) return;
+  for (let i = 0; i < M.pts.length; i++) {
+    if (M.log[i]) continue;
+    const dx = x - M.pts[i][0], dz = z - M.pts[i][1]; if (dx * dx + dz * dz > 90 * 90) continue;
+    const ok = agl >= M.lo && agl <= M.hi;
+    if (ok) { M.log[i] = 1; M.k = M.log.reduce((s, v) => s + (v ? 1 : 0), 0); say(j.title + ': POINT ' + M.k + '/' + M.pts.length + ' LOGGED' + (ok ? '' : '')); sfx('tick'); }
+  }
+  if (agl >= M.lo && agl <= M.hi) { M.n = (M.n || 0) + dt; M.band = (M.band || 0) + dt; }
+  else M.n = (M.n || 0) + dt;
+}
+function msTourCom(j, dt) {
+  const M = j.ms, pax = DLV.items.some(it => it.job === j.id && it.st === 'cargo'); if (!pax && mode !== 'plane') return;
+  const bank = msBank(), ag = DLV.ag || 0, over = Math.max(0, bank - 0.52) * 0.8 + Math.max(0, ag - 0.35) * 1.2;
+  if (over > 0) M.com = Math.max(0, M.com - over * dt * 0.35);
+  else M.com = Math.min(1, M.com + dt * 0.02);
+  if (M.com < 0.45 && !M.said) { M.said = 1; say('PASSENGERS ARE UNCOMFORTABLE - EASE THE TURNS'); }
+  if (M.com <= 0 && !M.quit) { M.quit = 1; msFail(j, 'CHARTER ABORTED - ROUGH RIDE'); }
+}
+function msMedG(j, dt, land) {
+  if (j.sp !== 'med' && !(j.ms && j.ms.t === 'medevac')) return;
+  const aboard = DLV.items.some(it => it.job === j.id && it.st === 'cargo'); if (!aboard) return;
+  const ag = DLV.ag || 0;
+  if (ag > 0.35) j.fresh = Math.max(0, j.fresh - (ag - 0.35) * dt * 0.15);
+  if (land) { const s = msSink(); if (s > 1.8) { j.fresh = Math.max(0, j.fresh - Math.min(0.5, (s - 1.8) * 0.12)); j.ms.land = (j.ms.land || 0) + 1; say('HARD LANDING - PATIENT ' + Math.round(100 * j.fresh) + '%'); } }
+  if (j.fresh <= 0) msFail(j, 'PATIENT CRITICAL');
+}
+function msOnPad(j, id) {
+  const S = dlvS(id); if (!S) return false;
+  const on = mode === 'plane' && ac.gs && ac.gs.some(g => g.Fn > 0) && msInDest(S, ac.pos[0], ac.pos[2]);
+  const foot = mode === 'foot' && S.board && hyp(PP.x - S.board[0], PP.z - S.board[1]) < 8;
+  return on || foot;
+}
+function msLookOne(j, bino) {
+  const M = j.ms; if (!M || M.t !== 'sar' || M.seen) return;
+  camera.getWorldPosition(_bv); camera.getWorldDirection(_bd);
+  const y = groundY(M.mx, M.mz) + 1, dx = M.mx - _bv.x, dy = y - _bv.y, dz = M.mz - _bv.z, L = hyp(dx, dy, dz);
+  if (L < 30) { msSpot(j, 'OVERHEAD, ' + Math.round(L) + ' M'); return; }
+  const maxR = bino ? 2500 : 520, lim = bino ? 0.04 : 0.12;
+  if (L > maxR) return;
+  const a = Math.acos(clamp((dx * _bd.x + dy * _bd.y + dz * _bd.z) / L, -1, 1));
+  if (a < lim) msSpot(j, (bino ? 'BINOCULARS, ' : 'VISUAL, ') + (L < 1000 ? Math.round(L / 10) * 10 + ' M' : (L / 1000).toFixed(1) + ' KM'));
+}
+function msSpot(j, how) {
+  const M = j.ms; if (M.seen) return; M.seen = 1; M.how = how || ''; if (/BINO/.test(how)) M.bino = 1;
+  say('SPOTTED: ' + (M.who || 'THE PARTY') + ' AT ' + M.name + ' - ' + how + ' - RETURN TO ' + dlvS(j.from).name + ' TO REPORT'); sfx('clack'); MAP.key = '';
+}
+function msBino(look) { for (const j of msJobs()) if (j.ms.t === 'sar' && !j.ms.seen) look(j.ms.mx, groundY(j.ms.mx, j.ms.mz) + 1, j.ms.mz, { msSar: j }); }
+function msTry(j) {
+  const M = j.ms, late = j.dl && DLV.gt > j.due;
+  if (M.t === 'survey' && M.k >= M.pts.length) {
+    const q = M.n > 0 ? M.band / M.n : 1, k = (0.7 + 0.3 * q) * (late ? 0.5 : 1);
+    return msPay(j, j.pay * k, late ? 'SURVEY LATE' : 'SURVEY COMPLETE');
+  }
+  if (M.t === 'tour' && M.k >= M.pts.length && msOnPad(j, j.from)) {
+    const tip = Math.round(j.pay * 0.35 * M.com); M.tip = tip;
+    return msPay(j, (late ? j.pay * 0.5 : j.pay) + tip, tip > 0 ? 'CHARTER + $' + tip + ' TIP' : 'CHARTER COMPLETE');
+  }
+  if (M.t === 'sar' && M.seen && msOnPad(j, j.from)) {
+    const k = (M.bino ? 1.12 : 1) * (late ? 0.5 : 1);
+    return msPay(j, j.pay * k, 'SAR REPORT FILED');
+  }
+  return 0;
+}
+function msDropLand(it, L) {
+  const j = dlvJob(it.job), M = j && j.ms; if (!M || M.t !== 'supdrop') return false;
+  const D = DROPS[M.s], d = hyp(L.p.x - D.cx, L.p.z - D.cz); M.d = d; M.res = d;
+  const acc = d <= DROP_OK ? 1 : d >= DROP_ZERO ? 0 : 1 - (d - DROP_OK) / (DROP_ZERO - DROP_OK);
+  const low = M.low ? 1 : 0.65, slow = M.slow ? 1 : 0.7, late = j.dl && DLV.gt > j.due;
+  const k = acc * low * slow * (late ? 0.5 : 1);
+  it.mesh.removeFromParent(); const ix = DLV.items.indexOf(it); if (ix >= 0) DLV.items.splice(ix, 1);
+  if (d > DROP_LOST || acc <= 0) { msFail(j, 'DROP MISSED (' + Math.round(d) + ' M)'); return true; }
+  msPay(j, j.pay * k, 'DROP ' + Math.round(d) + ' M FROM THE MARK' + (M.low && M.slow ? '' : ' (NOT LOW AND SLOW)'));
+  return true;
+}
+function msPull() {   // VR drop-handle release (tests call this too); no desktop key
+  const j = msJobs().find(q => q.ms.t === 'supdrop'); if (!j) return false;
+  const it = DLV.items.find(o => o.job === j.id && o.k === 'bundle' && (o.st === 'cargo' || o.st === 'held')); if (!it) { say('NO SUPPLY BUNDLE LOADED'); return false; }
+  if (mode !== 'plane') { say('DROP HANDLE: USE IT IN THE CUB'); return false; }
+  if (typeof dropDoor === 'function' && !dropDoor()) { say('OPEN THE DOOR (BOTH HALVES) TO DROP'); return false; }
+  const agl = msAgl(), kt = msKt(); j.ms.low = agl > 8 && agl <= 85 ? 1 : 0; j.ms.slow = kt < 55 ? 1 : 0;
+  const P = it.mesh.getWorldPosition(new THREE.Vector3()), v = new THREE.Vector3(ac.vel[0], ac.vel[1], ac.vel[2]);
+  if (it.st === 'held') { for (const [g, h] of (DROP.held || new Map())) if (h === it) DROP.held.delete(g); }
+  it.cz = null; dropLaunch(it, P, v); sfx('clack');
+  say('BUNDLE AWAY' + (j.ms.low && j.ms.slow ? ' - LOW AND SLOW' : agl > 85 ? ' - TOO HIGH' : kt >= 55 ? ' - TOO FAST' : ' - WATCH THE MARK'));
+  return true;
+}
+function msHandleInit() {
+  if (MS.H || typeof plane === 'undefined' || typeof box !== 'function') return;
+  const G = new THREE.Group(), dk = mat(0x2a2a2c), rd = mat(0x8a1a14);
+  box(0.012, 0.12, 0.012, dk, 0, -0.06, 0, G); box(0.09, 0.016, 0.016, rd, 0, 0.01, 0, G);
+  G.position.set(0.335, (CK && CK.y || 0) + 0.18, (CK && CK.z || 0) + 0.62);
+  G.rotation.set(0, 0, 0.15); plane.add(G); G.userData.noBatch = true; MS.H = G;
+}
+function msHandleGrab(g, sq, edge) {
+  if (!MS.H) msHandleInit(); if (!MS.H || mode !== 'plane') return false;
+  const p = g.getWorldPosition(_dv);
+  if (MS.hand === g) {
+    if (sq) { MS.H.worldToLocal(_dq.copy(p)); const x = clamp(MS.v0 + (MS.z0 - _dq.y) / 0.08, 0, 1); MS.hv = x; MS.H.position.y = ((CK && CK.y || 0) + 0.18) - x * 0.08; if (x > 0.8 && !MS.fired) { MS.fired = 1; msPull(); } return true; }
+    MS.hand = null; MS.hv = 0; MS.fired = 0; MS.H.position.y = (CK && CK.y || 0) + 0.18; return true;
+  }
+  if (!edge || !sq) return false;
+  if (MS.H.getWorldPosition(_dq).distanceTo(p) > 0.16) return false;
+  MS.hand = g; MS.H.worldToLocal(_dq.copy(p)); MS.z0 = _dq.y; MS.v0 = MS.hv; MS.fired = 0; sfx('click'); say('DROP HANDLE'); return true;
+}
+function msTick(dt) {
+  if (!MS.H && msJobs().some(j => j.ms.t === 'supdrop')) msHandleInit();
+  const air = mode === 'plane' && !(ac.gs && ac.gs.some(g => g.Fn > 0)), land = MS.air && !air; MS.air = air;
+  const bino = !!(typeof BINO !== 'undefined' && BINO.on);
+  for (const j of msJobs()) {
+    const M = j.ms;
+    if (M.t === 'medevac') { msMedG(j, dt, land); if (j.st !== 'active') continue; }
+    if (M.t === 'survey' || M.t === 'tour') { if (mode === 'plane') msLogPts(j, dt); }
+    if (M.t === 'tour' && j.st === 'active') msTourCom(j, dt);
+    if (M.t === 'sar' && !M.seen) msLookOne(j, bino);
+    if (j.st === 'active') msTry(j);
+    if (j.st === 'active' && msLateFail(j)) continue;
+  }
+  msMarkVis();
+}
+function msMarkVis() {
+  // cheap world cue for the active supply / SAR / survey point: one recycled marker
+  const j = msJobs()[0]; if (!j) { if (MS.mk) MS.mk.visible = false; return; }
+  if (!MS.mk) { const G = new THREE.Group(); box(0.4, 0.05, 0.4, mat(0xd04020), 0, 0.03, 0, G); box(0.06, 2.2, 0.06, mat(0xd8d8d0), 0, 1.1, 0, G); scene.add(G); MS.mk = G; }
+  const M = j.ms; let x, z;
+  if (M.t === 'supdrop' && DROPS[M.s]) { x = DROPS[M.s].cx; z = DROPS[M.s].cz; }
+  else if (M.t === 'sar') { x = M.seen ? M.mx : M.cx; z = M.seen ? M.mz : M.cz; }
+  else if ((M.t === 'survey' || M.t === 'tour') && M.pts) { const i = M.log.findIndex(v => !v); const p = M.pts[i < 0 ? M.pts.length - 1 : i]; x = p[0]; z = p[1]; }
+  else if (M.t === 'fuel') { const S = msSite(j.to); if (S) { x = S.pad[0]; z = S.pad[1]; } }
+  else { MS.mk.visible = false; return; }
+  if (x == null) { MS.mk.visible = false; return; }
+  const d = hyp(ac.pos[0] - x, ac.pos[2] - z);
+  MS.mk.visible = d < 2200; if (!MS.mk.visible) return;
+  MS.mk.position.set(x, groundY(x, z), z);
+}
+function msMap(x, X, Z, F) {
+  for (const j of dlvActive()) {
+    if (!j.ms) continue; const M = j.ms, col = '#' + DLV_COL[j.id % DLV_COL.length].toString(16).padStart(6, '0'), S = dlvS(j.from);
+    if (M.t === 'survey' || M.t === 'tour') {
+      x.strokeStyle = col; x.lineWidth = 2.5; x.setLineDash([7, 5]); x.beginPath();
+      x.moveTo(X(S.pad[0]), Z(S.pad[1])); for (const p of M.pts) x.lineTo(X(p[0]), Z(p[1])); x.stroke(); x.setLineDash([]);
+      M.pts.forEach((p, i) => { const px = X(p[0]), py = Z(p[1]); x.fillStyle = M.log[i] ? '#2a8a3a' : col; x.beginPath(); x.arc(px, py, 6, 0, 6.283); x.fill(); x.strokeStyle = '#1e1810'; x.lineWidth = 1; x.stroke(); });
+      x.fillStyle = col; x.font = 'bold 13px ' + F; x.fillText((M.t === 'tour' ? 'CHARTER' : 'SURVEY') + ' ' + M.k + '/' + M.pts.length, X(M.pts[0][0]), Z(M.pts[0][1]) + 16);
+    } else if (M.t === 'sar') {
+      x.fillStyle = 'rgba(200,80,20,0.14)'; x.strokeStyle = '#c05010'; x.lineWidth = 2.5; x.setLineDash([6, 4]);
+      x.beginPath(); x.arc(X(M.cx), Z(M.cz), M.cr * MAP_PX, 0, 6.283); x.fill(); x.stroke(); x.setLineDash([]);
+      if (M.seen) { x.fillStyle = '#c03010'; x.beginPath(); x.arc(X(M.mx), Z(M.mz), 5, 0, 6.283); x.fill(); }
+      x.fillStyle = '#8a2a08'; x.font = 'bold 13px ' + F; x.fillText('SAR - ' + (M.who || '').toLowerCase(), X(M.cx), Z(M.cz) + M.cr * MAP_PX + 12);
+    } else if (M.t === 'supdrop' && DROPS[M.s]) {
+      const D = DROPS[M.s], dx = X(D.cx), dy = Z(D.cz);
+      x.strokeStyle = col; x.lineWidth = 2.5; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(X(S.pad[0]), Z(S.pad[1])); x.lineTo(dx, dy); x.stroke(); x.setLineDash([]);
+      x.strokeStyle = '#e05a10'; x.lineWidth = 4; x.beginPath(); x.moveTo(dx - 7, dy - 7); x.lineTo(dx + 7, dy + 7); x.moveTo(dx + 7, dy - 7); x.lineTo(dx - 7, dy + 7); x.stroke();
+      x.fillStyle = col; x.font = 'bold 13px ' + F; x.fillText('SUPPLY DROP - pull the handle', dx, dy + 18);
+    }
+  }
+}
+function msBadge(j) { return { medevac: 'MEDEVAC', survey: 'SURVEY', supdrop: 'SUPPLY', sar: 'SAR', tour: 'CHARTER', fuel: 'FUEL RUN' }[j.ms.t] || 'JOB'; }
+function msBadgeCol(j) { return { medevac: '#a02020', survey: '#1a7a8a', supdrop: '#3a4a9a', sar: '#b05010', tour: '#6a3a8a', fuel: '#7a2a1a' }[j.ms.t] || '#555'; }
+function msCard(j, S, T, st) {
+  const M = j.ms;
+  if (M.t === 'medevac') return ['PICK UP THE PATIENT HERE, FLY SMOOTH TO ' + T.name + ' IN ' + j.dl + ' MIN - HARD LANDINGS AND HIGH G CUT PAY' + st, 'MEDEVAC TO ' + T.name + ' IN ' + j.dl + ' MIN - FLY SMOOTH' + st];
+  if (M.t === 'survey') return ['FLY THE MARKED ROUTE AT ' + M.lo + '-' + M.hi + ' M AGL - POINTS LOG AUTOMATICALLY' + st, 'SURVEY ROUTE AT ' + M.lo + '-' + M.hi + ' M AGL' + st];
+  if (M.t === 'supdrop') { const D = DROPS[M.s]; return ['DROP THE BUNDLE ON THE ' + D.name + ' CAMP FROM LOW AND SLOW - PULL THE CABIN DROP HANDLE (VR)' + st, 'SUPPLY DROP AT ' + D.name + ' - PULL THE DROP HANDLE' + st]; }
+  if (M.t === 'sar') return ['SEARCH THE MARKED BOX FOR ' + M.who + ' AT ' + M.name + ' - LOOK AT THEM OR USE BINOCULARS, THEN REPORT BACK HERE' + st, 'SAR AT ' + M.name + ' - SPOT, THEN REPORT HERE' + st];
+  if (M.t === 'tour') return ['SCENIC LOOP OVER THE MARKED LANDMARKS - KEEP BANK AND G EASY FOR A TIP' + st, 'CHARTER LOOP - SMOOTH FLYING EARNS A TIP' + st];
+  if (M.t === 'fuel') return ['HAUL ' + j.items.length + ' FUEL DRUMS (' + dlvLb(j) + ' LB) TO ' + T.name + ' - WEIGHT WILL TELL IN THE CLIMB' + st, 'FUEL RUN TO ' + T.name + ' - ' + dlvLb(j) + ' LB' + st];
+  return ['JOB' + st];
+}
+function msSub(j) {
+  const M = j.ms;
+  if (M.t === 'medevac') return 'TIME LIMIT ' + j.dl + ' MIN - FLY SMOOTH, EASY LANDINGS';
+  if (M.t === 'survey') return 'ALTITUDE BAND ' + M.lo + '-' + M.hi + ' M AGL - ' + j.dl + ' MIN';
+  if (M.t === 'supdrop') return 'LOW AND SLOW, PULL THE DROP HANDLE - ' + (j.dl ? j.dl + ' MIN' : '');
+  if (M.t === 'sar') return 'SPOT (LOOK / BINOCULARS), REPORT BACK - ' + j.dl + ' MIN';
+  if (M.t === 'tour') return 'SMOOTH RIDE EARNS A TIP - ' + j.dl + ' MIN';
+  if (M.t === 'fuel') return 'HEAVY DRUMS TO THE CACHE' + (j.dl ? ' - ' + j.dl + ' MIN' : '');
+  return '';
+}
+function msStatus(j) {
+  const M = j.ms, left = dlvLeft(j), t = left === Infinity ? '' : left < 0 ? ' - LATE' : ' - DUE IN ' + Math.ceil(left) + ' MIN';
+  if (M.t === 'medevac') { const its = DLV.items.filter(it => it.job === j.id), aboard = its.some(it => it.st === 'cargo'), onPad = its.every(it => it.st === 'ground' && dlvInPad(dlvS(j.from), it.mesh.position.x, it.mesh.position.z)); return [onPad ? 'PATIENT ON THE PAD' : aboard ? 'PATIENT ABOARD - FLY SMOOTH TO ' + dlvS(j.to).name : 'ON THE MOVE', t + ' - CONDITION ' + Math.round(100 * j.fresh) + '%', onPad]; }
+  if (M.t === 'survey') return ['SURVEY ' + M.k + '/' + M.pts.length + ' POINTS LOGGED', t, M.k === 0];
+  if (M.t === 'supdrop') { const its = DLV.items.filter(it => it.job === j.id), onPad = !DROP.air.some(o => o.job === j.id) && its.every(it => it.st === 'ground' && dlvInPad(dlvS(j.from), it.mesh.position.x, it.mesh.position.z)); return [onPad ? 'BUNDLE ON THE PAD - LOAD IT, PULL THE HANDLE' : (DROP.air.some(o => o.job === j.id) ? 'BUNDLE AWAY' : 'IN THE CUB - PULL THE DROP HANDLE OVER THE CAMP'), t, onPad]; }
+  if (M.t === 'sar') return [M.seen ? 'SPOTTED - RETURN TO ' + dlvS(j.from).name + ' TO REPORT' : 'SEARCHING ' + M.name, t, !M.seen];
+  if (M.t === 'tour') return ['CHARTER ' + M.k + '/' + M.pts.length + ' - COMFORT ' + Math.round(100 * M.com) + '%', t, M.k === 0];
+  if (M.t === 'fuel') { const its = DLV.items.filter(it => it.job === j.id), T = dlvS(j.to), at = its.filter(it => it.st === 'ground' && T && msInDest(T, it.mesh.position.x, it.mesh.position.z)).length, onPad = its.every(it => it.st === 'ground' && dlvInPad(dlvS(j.from), it.mesh.position.x, it.mesh.position.z)); return [onPad ? 'DRUMS ON THE PAD - LOAD THEM' : at ? at + '/' + its.length + ' AT THE CACHE' : 'IN THE CUB', t, onPad]; }
+  return ['ON THE JOB', t, false];
+}
+function msAcceptSay(j) {
+  const M = j.ms, T = dlvS(j.to), S = dlvS(j.from);
+  if (M.t === 'medevac') return 'ACCEPTED: MEDEVAC - LOAD THE PATIENT, FLY SMOOTH TO ' + T.name + ' IN ' + j.dl + ' MIN';
+  if (M.t === 'survey') return 'ACCEPTED: ' + j.title + ' - FLY THE MARKED LEGS AT ' + M.lo + '-' + M.hi + ' M AGL (ON YOUR MAP)';
+  if (M.t === 'supdrop') return 'ACCEPTED: ' + j.title + ' - LOAD THE BUNDLE, FLY LOW AND SLOW, PULL THE DROP HANDLE BY THE RIGHT DOOR';
+  if (M.t === 'sar') return 'ACCEPTED: ' + j.title + ' - SEARCH THE BOX ON YOUR MAP, LOOK AT THE PARTY (BINOCULARS HELP), THEN REPORT BACK TO ' + S.name;
+  if (M.t === 'tour') return 'ACCEPTED: ' + j.title + ' - LOAD YOUR PASSENGER, FLY THE LOOP SMOOTHLY, LAND BACK HERE FOR A TIP';
+  if (M.t === 'fuel') return 'ACCEPTED: ' + j.title + ' - ' + dlvLb(j) + ' LB OF DRUMS, WEIGHT WILL CHANGE THE CLIMB';
+  return 'ACCEPTED: ' + j.title;
+}
+function msCanCancel(j) {
+  const M = j.ms; if (!M) return true;
+  if (M.t === 'survey' || M.t === 'tour') return (M.k || 0) === 0;
+  if (M.t === 'sar') return !M.seen;
+  if (M.t === 'supdrop') return M.res < 0 && !(DROP.air && DROP.air.some(it => it.job === j.id));
+  return true;
+}
+// test helpers (also used by the board accept path)
+MS.force = function (t, from) {
+  from = from || 'HOME'; const id = DLV.seq++, r = dlvRng(id * 104395303 + 17);
+  const j = msGen(id, from, r, t); if (!j) return null;
+  const L = DLV.offers[from] || (DLV.offers[from] = []);
+  let i = L.findIndex(q => q && q.st === 'offer' && !dlvOrd(q) && !q.ch); if (i < 0) i = L.findIndex(q => q && q.st === 'offer' && !q.ch); if (i < 0) i = 0;
+  L[i] = j; return j;   // tests place the job; board reserve is covered separately
+};
+MS.pull = msPull; MS.pay = msPay; MS.fail = msFail; MS.spot = msSpot; MS.tick = msTick; MS.types = MS_TYPES;
+
 const DLV_LMAX = 80, DLV_LMIN = 20, DLV_HP = 0.45;   // light jobs' total weight; the share of plain (not special) jobs that are heavy freight
 const dlvWc = j => j.wc || (j.items.reduce((s, i) => s + i.lb, 0) > 120 ? 'H' : 'L'), dlvFrt = j => dlvWc(j) === 'H' && !j.hunt;   // v0.53 heavy freight (a hunt isn't)
-const dlvOrd = j => j && !j.hunt && !j.drop && !j.emg && !j.sp && !j.ch;   // v1.26.0 ordinary cargo (light or heavy), not hunt / airdrop / special / Moosehide
+const dlvOrd = j => j && !j.hunt && !j.drop && !j.emg && !j.sp && !j.ch && !j.ms;   // v1.26.0 ordinary cargo; v1.27.0 also not the new board missions
 function dlvCapL(items) {   // a light job: scale its pieces into 20-80 lb
   const t = items.reduce((s, i) => s + i.lb, 0), k = t > DLV_LMAX ? DLV_LMAX / t : t < DLV_LMIN ? DLV_LMIN / t : 1;
   if (k !== 1) for (const i of items) i.lb = Math.max(4, Math.round(i.lb * k));
@@ -6407,10 +6733,10 @@ function bushFind(S, quiet) {   // a bush site goes on the map
 function bushTick() {   // flown over low (within ~400 m, under ~250 m above it) or walked up to: found
   for (const S of DLV_STRIPS) if (S.site && !S.found && !(S.id === 'MOOSE' && !MH.on) && hyp(PP.x - S.x, PP.z - S.z) < 400 && PP.y - groundY(S.x, S.z) < 250) bushFind(S);
 }
-const dlvS = id => DLV_STRIPS.find(S => S.id === id) || (id === 'NSHELF' ? ST_SITE : typeof id === 'string' && id.startsWith('EP:') ? emgSite(id) : undefined);   // v1.13.0 + a procedural medevac meadow ('EP:x:z:axis')   // v1.05 + the story cache's site (a var, below)
+const dlvS = id => DLV_STRIPS.find(S => S.id === id) || (id === 'NSHELF' ? ST_SITE : typeof id === 'string' && id.startsWith('EP:') ? emgSite(id) : msSite(id));   // v1.27.0 + fuel caches   // v1.13.0 + a procedural medevac meadow ('EP:x:z:axis')   // v1.05 + the story cache's site (a var, below)
 const dlvKm = (a, b) => hyp(a.x - b.x, a.z - b.z) / 1000;
 function dlvInPad(S, x, z) { const dx = x - S.pad[0], dz = z - S.pad[1], c = Math.cos(S.ry), s = Math.sin(S.ry), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < DLV_PAD && Math.abs(lz) < DLV_PAD; }
-function dlvPadAt(x, z) { for (const S of DLV_STRIPS) if (dlvInPad(S, x, z)) return S; return null; }
+function dlvPadAt(x, z) { for (const S of DLV_STRIPS) if (dlvInPad(S, x, z)) return S; return msPadAt(x, z); }   // v1.27.0 fuel caches
 await bootYield('jobs + cargo built');   // v1.10.1 boot stage (v1.09.1 load yield)
 // ---- boards + pads (posts / frame / pad are plain Lambert: the static batcher merges them; the paper is one canvas each) ----
 const JB_W = 512, JB_H = 352, JB_PW = 1.28, JB_PH = 0.88, JB_Y = 1.45;
@@ -6561,6 +6887,7 @@ function dlvTrustTo(id, fS, to) {   // v1.16.3 story: lean new offers toward the
 function dlvGen0(from, forceH, forceO, forceTo) {   // one offer from this strip (seeded by the running job number, so a save reloads the same board); forceH: heavy freight; v1.26.0 forceO ordinary cargo, forceTo dest id
   const id = DLV.seq++; { const rh = dlvRng(id * 49979687 + 11); if (!forceH && !forceO && rh() < HUNT_P) return huntGen(id, from, rh); }   // v0.53
   { const ra = dlvRng(id * 86028121 + 5); if (!forceH && !forceO && ra() < DROP_P) return dropGen(id, from, ra); }   // v0.54 airdrops
+  { const rm = dlvRng(id * 104395303 + 17); if (!forceH && !forceO && rm() < MS_P) { const mj = msGen(id, from, rm); if (mj) return mj; } }   // v1.27.0 board missions
   const r = dlvRng(id * 7919 + 13), fS = dlvS(from), others = DLV_STRIPS.filter(S => S.id !== from && !S.lock && !(S.id === 'MOOSE' && !(MH && MH.on)) && !(S.B && S.B.kit && !(UPG.kown && UPG.kown[S.B.kit]))), bush = others.filter(S => S.site), main = others.filter(S => !S.site);
   const pool = bush.length && r() < (fS && fS.site ? 0.25 : 0.5) ? bush : main; let to = dlvTrustTo(id, fS, pool[Math.floor(r() * pool.length)]); if (forceTo) { const T = dlvS(forceTo); if (T && T !== fS && !T.lock) to = T; } const bx = to.site || (fS && fS.site) ? 1.2 + 0.2 * Math.max(to.B?.diff || 0, fS?.B?.diff || 0) : 1;   // v0.52 bush sites (v0.77 + the tricky ones' difficulty)
   const pick = DLV_T[Math.floor(r() * DLV_T.length)], hk = to.B && to.B.hook, fj = !hk && floatJob(id, fS, to), [title, kinds] = hk ? [hk.t, hk.k] : fj || pick, items = dlvCapL(kinds.map(k => { const [a, b] = CARGO_K[k].lb; return { k, lb: Math.round(a + r() * (b - a)) }; }));
@@ -6622,6 +6949,8 @@ const LBL_WU = [2 / LBL.W, 1 - 6 / LBL.H];   // uv of the white strip
 const LBL_WD = 1 - 12 / LBL.H;   // v0.60 the same strip, one row lower: marks a piece's tape / tag / trim parts
 function lblDest(job, T) {   // v1.11.7 where the piece is going: an airdrop's site, a search's area (they were labelled with the strip they left from)
   if (job.drop && DROPS[job.drop.s]) return DROPS[job.drop.s].name;
+  if (job.ms && job.ms.t === 'supdrop' && DROPS[job.ms.s]) return DROPS[job.ms.s].name;
+  if (job.ms && job.ms.t === 'sar') return job.ms.name;
   if (job.emg && job.emg.t === 'sar' && sarA(job)) return sarA(job).name;
   return T.name.replace(' STRIP', ''); }
 function lblDraw(slot, job, lb) {   // destination in big letters, the job colour, the weight, the special-cargo icon
@@ -6648,7 +6977,7 @@ function lblQuad(slot, w, h, px, py, pz, rx, ry) {   // a label quad in the piec
 }
 const LBL_AT = {   // front label: [y, z offset past d/2, back face?]; top label: y offset past h/2 (null = no top label)
   cement: [0, 0.006, 0, 0.006], feed: [0, 0.006, 0, 0.008], nails: [0.02, 0.006, 0, 0.006], fuel: [0, 0.006, 0, null], outboard: [0, 0.006, 0, 0.006], generator: [-0.05, 0.006, 0, -0.033],   // v0.60 6 mm+ clear of the face and any tape / tag (2-3 mm z-fought)
-  parcel: [-0.01, 0.006, 0, 0.0075], sack: [-0.03, 0.008, 0, null], crate: [0, 0.006, 0, 0.006], fbox: [-0.035, 0.009, 0, 0.006], cooler: [-0.05, 0.006, 0, 0.014], medkit: [-0.035, 0.006, 0, 0.0075], dog: [0.02, 0.006, 1, 0.006], hens: [0.1, 0.006, 0, 0.008], deer: [0.02, 0.012, 1, 0.014], bundle: [0, 0.006, 0, 0.014],
+  pax: [0.05, 0.12, 0, null], parcel: [-0.01, 0.006, 0, 0.0075], sack: [-0.03, 0.008, 0, null], crate: [0, 0.006, 0, 0.006], fbox: [-0.035, 0.009, 0, 0.006], cooler: [-0.05, 0.006, 0, 0.014], medkit: [-0.035, 0.006, 0, 0.0075], dog: [0.02, 0.006, 1, 0.006], hens: [0.1, 0.006, 0, 0.008], deer: [0.02, 0.012, 1, 0.014], bundle: [0, 0.006, 0, 0.014],
 };
 function dlvItemGeo(k, col, slot) {
   const base = dlvGeo(k, col); if (slot < 0) return base;
@@ -6658,7 +6987,7 @@ function dlvItemGeo(k, col, slot) {
   return mergeGeometries(gs);
 }
 function dlvGeo(k, col) {
-  const key = k + ':' + col + (k === 'patient' ? JSON.stringify(folkPatLook()) + (FOLK.sk ? 'S' : '') : ''); let g = DLV_GEO.get(key); if (g) return g;
+  const key = k + ':' + col + (k === 'patient' || k === 'pax' ? JSON.stringify(folkPatLook()) + (FOLK.sk ? 'S' : '') : ''); let g = DLV_GEO.get(key); if (g) return g;
   const [w, h, d] = CARGO_K[k].sz, P = [];
   if (k === 'parcel') P.push(['b', w, h, d, 0, 0, 0, 0xb08552], ['b', 0.05, 0.004, d + 0.004, 0, h / 2, 0, 0xd9c79a], ['b', 0.05, h + 0.004, 0.004, 0, 0, d / 2, 0xd9c79a], ['b', 0.05, h + 0.004, 0.004, 0, 0, -d / 2, 0xd9c79a],
     ['b', 0.08, 0.005, 0.055, w / 4, h / 2, -d / 5, 0xf2f0e6]);
@@ -6697,7 +7026,7 @@ function dlvGeo(k, col) {
     for (const z of [d * 0.29, d * 0.37, -d * 0.33, -d * 0.41]) P.push(['c', 0.022, 0.32, 6, 0.25, y0 + 0.035, z, Dk, 0, 0, Math.PI / 2], ['b', 0.045, 0.04, 0.04, 0.43, y0 + 0.03, z, Hf]);   // legs out straight, hooves
     P.push(['b', 0.02, 0.03, d * 0.12, 0.36, y0 + 0.04, d * 0.33, Rp], ['b', 0.02, 0.03, d * 0.12, 0.36, y0 + 0.04, -d * 0.37, Rp]);   // the legs tied in pairs
     for (const z of [-d * 0.2, d * 0.12]) P.push(['b', 0.32, 0.27, 0.02, -0.06, y0 + 0.13, z, Rp]); }   // rope round the body
-  else if (k === 'patient') P.push(...folkSeatP(w, h, d));   // v0.58
+  else if (k === 'patient' || k === 'pax') P.push(...folkSeatP(w, h, d));   // v0.58; v1.27.0 charter
   else { P.push(['b', w, h * 0.72, d, 0, -h * 0.14, 0, 0xc9b48a], ['b', w - 0.05, h * 0.3, d - 0.05, 0, h * 0.35, 0, 0xc2ad82], ['b', w + 0.004, 0.035, d + 0.004, 0, -h * 0.12, 0, 0x9a3a2a],
     ['c', 0.025, 0.07, 6, w / 2 - 0.02, h * 0.38, 0, 0xb09a6e, 0, 0, Math.PI / 2]); }
   const top = k === 'sack' ? h / 2 : k === 'hens' ? h / 2 + 0.002 : k === 'cooler' ? h / 2 + 0.009 : k === 'generator' ? h / 2 - 0.037 : k === 'feed' ? h / 2 + 0.006 : k === 'nails' ? h / 2 + 0.006 : h / 2 + 0.003;
@@ -6719,7 +7048,7 @@ function dlvMake(job, k, lb, n) {
   const sz = CARGO_K[k].sz, m = new THREE.Mesh(dlvItemGeo(k, DLV_COL[job.id % DLV_COL.length], slot), CARGO_M); m.userData.noBatch = true; m.castShadow = true; m.receiveShadow = true;
   const it = { id: DLV.iseq++, job: job.id, k, lb, n, sz, h: sz[1], mesh: m, st: 'ground', cz: null, cv: new THREE.Vector3(), vy: 0, g: null, dmg: 0, slot };
   if (k === 'dog' || k === 'hens') { it.pet = new THREE.Mesh(dlvPetGeo(k), ITEM_VM); it.pet.userData.noBatch = true; it.pet.position.y = k === 'dog' ? -sz[1] / 2 + 0.03 : -sz[1] / 2 + 0.02; m.add(it.pet); it.ph = Math.random() * 6; }   // v0.51 the animals (one extra mesh, animated)
-  if (k === 'patient') folkSeatAdd(it);   // v1.13.0
+  if (k === 'patient' || k === 'pax') folkSeatAdd(it);   // v1.13.0 medevac; v1.27.0 charter passenger
   DLV.items.push(it); return it;
 }
 function folkSeatAdd(it) {   // v1.13.0 the medevac patient: the skinned figure on the rear seat (sitC), facing forward, mixer ticked while you're near (FOLK.seat)
@@ -6746,10 +7075,12 @@ function jbAccept(S, i) {
     j.st = 'active'; j.due = j.dl ? DLV.gt + j.dl : 0; dlvSpawn(j); sfx('clack'); saveSoon();
     if (j.hunt) { const H = DEER_HERDS[j.hunt.h]; say('ACCEPTED: ' + j.title + ' - HUNT 1 DEER AT ' + H.name + ' (ON YOUR MAP), DELIVER TO ' + dlvS(j.to).name + (j.dl ? ' IN ' + j.dl + ' MIN' : '') + (!OWN.r ? ' - YOU NEED A RIFLE: THE DRY FORK HARDWARE COUNTER' : RFL.place === 'cabin' ? ' - RIFLE ON THE CABIN RACK' : '')); MAP.key = ''; S.key = ''; return; }   // v0.53
     if (j.drop) { const D = DROPS[j.drop.s]; say('ACCEPTED: ' + j.title + ' - AIRDROP ' + j.drop.n + ' BUNDLES (' + dlvLb(j) + ' LB) TO THE ' + D.who + ' AT ' + D.name + ' (NO STRIP - ON YOUR MAP)' + (j.dl ? ' IN ' + j.dl + ' MIN' : '') + ' - LOAD THEM, OPEN THE DOOR IN FLIGHT, PUSH THEM OUT ON THE SMOKE'); MAP.key = ''; S.key = ''; return; }   // v0.54
+    if (j.ms) { say(msAcceptSay(j)); MAP.key = ''; S.key = ''; return; }   // v1.27.0
     say('ACCEPTED: ' + j.title + ' TO ' + dlvS(j.to).name + ' - ' + dlvLb(j) + ' LB ' + (dlvWc(j) === 'H' ? 'HEAVY ' : '') + 'ON THE PAD' + (j.dl ? ' - ' + j.dl + ' MIN' : '') + (dlvLb(j) > dlvRoom() ? ' - OVER PAYLOAD AT THIS FUEL (MAX ' + Math.max(0, dlvRoom()) + ' LB)' : ''));
   } else if (j.st === 'active') {   // cancel: only while every piece still sits on this pad
     const its = DLV.items.filter(it => it.job === j.id);
     if (j.drop && (j.drop.res.length || DROP.air.some(it => it.job === j.id))) { say('CANCEL: BUNDLES ALREADY DROPPED - FINISH THE AIRDROP'); sfx('tick'); return; }   // v0.54
+    if (j.ms && !msCanCancel(j)) { say('CANCEL: THIS JOB IS ALREADY UNDER WAY'); sfx('tick'); return; }   // v1.27.0
     if (its.some(it => it.st !== 'ground' || !dlvInPad(S, it.mesh.position.x, it.mesh.position.z))) { say('CANCEL: PUT ALL OF IT BACK ON THIS PAD FIRST'); sfx('tick'); return; }
     if (j.hunt && j.hunt.got) { say('CANCEL: THE VENISON IS DRESSED - DELIVER IT'); sfx('tick'); return; }   // v0.53
     for (const it of its) dlvRemove(it); j.st = 'offer'; j.due = 0; sfx('click'); say('JOB CANCELLED - ' + j.title + repSay(repAdd(repKey(j), -2))); saveSoon();
@@ -6772,6 +7103,7 @@ function dlvSpPay(j) {   // v0.51: what the special cargo's condition leaves of 
   return 1;
 }
 function jbStatus(j) {
+  if (j.ms) return msStatus(j);   // v1.27.0
   if (j.hunt && !j.hunt.got) { const l = dlvLeft(j); return ['HUNTING AT ' + DEER_HERDS[j.hunt.h].name, l === Infinity ? '' : l < 0 ? ' - LATE: HALF PAY' : ' - DUE IN ' + Math.ceil(l) + ' MIN', true]; }   // v0.53 (cancel allowed till you've dressed one)
   const its = DLV.items.filter(it => it.job === j.id), S = dlvS(j.from), T = dlvS(j.to), left = dlvLeft(j);
   if (j.drop) { const onP = !j.drop.res.length && its.every(it => it.st === 'ground' && dlvInPad(S, it.mesh.position.x, it.mesh.position.z)), t = left === Infinity ? '' : left < 0 ? ' - LATE: HALF PAY' : ' - DUE IN ' + Math.ceil(left) + ' MIN';   // v0.54
@@ -6801,11 +7133,11 @@ function jbDraw(S) {
     jbPin(x, 21, Y + 6, '#' + DLV_COL[j.id % DLV_COL.length].toString(16).padStart(6, '0')); jbPin(x, JB_W - 24, Y + 6);
     x.fillStyle = '#222'; x.font = 'bold 19px sans-serif'; x.fillText((i + 1) + '. ' + j.title, 34, Y + 24);
     x.textAlign = 'right'; x.fillStyle = '#1e6a2a'; x.fillText('$' + j.pay, JB_W - 26, Y + 24); x.textAlign = 'left';
-    { const H = dlvWc(j) === 'H', pw = x.measureText('$' + j.pay).width, t = j.ch ? 'DR KANE ' + j.ch + '/5' : j.req ? 'REQUEST' : j.hunt ? 'HUNT' : j.drop ? 'AIRDROP' : H ? 'HEAVY' : 'LIGHT'; x.font = 'bold 12px sans-serif'; const bw = x.measureText(t).width + 10, b0 = JB_W - 26 - pw - 10 - bw;   // v0.52 weight class
-      x.fillStyle = j.ch ? '#2a6a5a' : j.req ? '#b08010' : j.hunt ? '#c06010' : j.drop ? '#2a5aa0' : H ? '#8a2a1a' : '#5a7a5a'; x.fillRect(b0, Y + 9, bw, 19); x.fillStyle = '#fff'; x.fillText(t, b0 + 5, Y + 23); }
+    { const H = dlvWc(j) === 'H', pw = x.measureText('$' + j.pay).width, t = j.ms ? msBadge(j) : j.ch ? 'DR KANE ' + j.ch + '/5' : j.req ? 'REQUEST' : j.hunt ? 'HUNT' : j.drop ? 'AIRDROP' : H ? 'HEAVY' : 'LIGHT'; x.font = 'bold 12px sans-serif'; const bw = x.measureText(t).width + 10, b0 = JB_W - 26 - pw - 10 - bw;   // v0.52 weight class, v1.27.0 missions
+      x.fillStyle = j.ms ? msBadgeCol(j) : j.ch ? '#2a6a5a' : j.req ? '#b08010' : j.hunt ? '#c06010' : j.drop ? '#2a5aa0' : H ? '#8a2a1a' : '#5a7a5a'; x.fillRect(b0, Y + 9, bw, 19); x.fillStyle = '#fff'; x.fillText(t, b0 + 5, Y + 23); }
     const T = dlvS(j.to), n = {}; for (const it of j.items) n[it.k] = (n[it.k] || 0) + 1;
     { const st = '  ' + repStars(repOf(repKey(j))), fd = T.site && !T.found ? ' (FIND IT)' : '', lb = dlvLb(j) + ' LB'; x.fillStyle = '#333'; x.font = '15px sans-serif';
-      fitText(x, j.drop ? ['AIRDROP TO THE ' + DROPS[j.drop.s].who + ' AT ' + DROPS[j.drop.s].name + ' (NO STRIP) ' + dropKm(j, S).toFixed(1) + ' KM ' + jbDirXZ(S, DROPS[j.drop.s].cx, DROPS[j.drop.s].cz) + ' ' + jbFt(DROPS[j.drop.s].cx, DROPS[j.drop.s].cz).toLocaleString('en-US') + ' FT - ' + j.drop.n + ' BUNDLES ' + lb + st, 'AIRDROP: ' + DROPS[j.drop.s].who + ' AT ' + DROPS[j.drop.s].name + ' - ' + dropKm(j, S).toFixed(1) + ' KM ' + jbDirXZ(S, DROPS[j.drop.s].cx, DROPS[j.drop.s].cz) + ' ' + jbFt(DROPS[j.drop.s].cx, DROPS[j.drop.s].cz).toLocaleString('en-US') + ' FT - ' + j.drop.n + ' BUNDLES' + st]
+      fitText(x, j.ms ? msCard(j, S, T, st) : j.drop ? ['AIRDROP TO THE ' + DROPS[j.drop.s].who + ' AT ' + DROPS[j.drop.s].name + ' (NO STRIP) ' + dropKm(j, S).toFixed(1) + ' KM ' + jbDirXZ(S, DROPS[j.drop.s].cx, DROPS[j.drop.s].cz) + ' ' + jbFt(DROPS[j.drop.s].cx, DROPS[j.drop.s].cz).toLocaleString('en-US') + ' FT - ' + j.drop.n + ' BUNDLES ' + lb + st, 'AIRDROP: ' + DROPS[j.drop.s].who + ' AT ' + DROPS[j.drop.s].name + ' - ' + dropKm(j, S).toFixed(1) + ' KM ' + jbDirXZ(S, DROPS[j.drop.s].cx, DROPS[j.drop.s].cz) + ' ' + jbFt(DROPS[j.drop.s].cx, DROPS[j.drop.s].cz).toLocaleString('en-US') + ' FT - ' + j.drop.n + ' BUNDLES' + st]
         : j.hunt ? ['TO ' + T.name + fd + ' ' + jbDir(S, T) + ' - 1 DEER (~100-150 LB) - HUNT AREA ON THE MAP: ' + DEER_HERDS[j.hunt.h].name + st, 'TO ' + T.name + fd + ' - 1 DEER (~100-150 LB) - HUNT AREA: ' + DEER_HERDS[j.hunt.h].name + st, 'TO ' + T.name + fd + ' - 1 DEER - HUNT AREA: ' + DEER_HERDS[j.hunt.h].name + st]
         : ['TO ' + T.name + fd + ' ' + dlvKm(S, T).toFixed(1) + ' KM ' + jbDir(S, T) + ' - ' + lb + ' (' + Object.entries(n).map(([k, c]) => c + ' ' + CARGO_K[k].n + (c > 1 ? 'S' : '')).join(', ') + ')' + st, 'TO ' + T.name + fd + ' ' + dlvKm(S, T).toFixed(1) + ' KM ' + jbDir(S, T) + ' - ' + lb + ' - ' + j.items.length + (j.items.length > 1 ? ' PIECES' : ' PIECE') + st], 34, Y + 46, JB_W - 56); }   // v0.59.1 shorter line before squeezing
     if (mine) { const [a, t, onPad] = jbStatus(j); x.fillStyle = t.includes('LATE') ? '#b8301e' : '#2a5a22'; x.font = 'bold 14px sans-serif'; x.fillText((j.sp ? '' : 'ACCEPTED - ') + a + t, 34, Y + 68);
@@ -6813,7 +7145,7 @@ function jbDraw(S) {
     else if (!j.hunt && dlvLb(j) > dlvRoom()) { x.fillStyle = '#b8301e'; x.font = 'bold 14px sans-serif'; x.fillText('OVER PAYLOAD AT ' + Math.round(WBS.fuelGal) + ' GAL: MAX ' + Math.max(0, dlvRoom()) + ' LB', 34, Y + 68, JB_W - 170);   // v0.52
       x.fillStyle = act >= DLV_MAX ? '#9a9a90' : '#2a7a2a'; jbStub(x, Y); x.font = 'bold 15px sans-serif'; x.textAlign = 'center'; x.fillText('ACCEPT', JB_W - 76, Y + 68); x.textAlign = 'left'; }
     else { x.fillStyle = j.req ? '#8a6008' : j.sp ? '#8a1a6a' : j.dl ? '#9a4a10' : '#555'; x.font = (j.sp || j.req ? 'bold ' : '') + '14px sans-serif';
-      fitText(x, j.ch ? [mhSub(j), mhSub(j, 1)] : [j.req ? '"ASK FOR ' + PILOT + '" - ' + (REP_NAME[repKey(j)] || repWho(repKey(j))) + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.drop ? 'DROP ON THE SMOKE - PAID BY AIM + CONDITION' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.hunt ? 'HUNTING JOB - ' + (j.dl ? 'DEADLINE ' + j.dl + ' MIN' : 'NO DEADLINE') + ' - KEEPS ' + j.life + ' MIN DRESSED' : (T.site ? BUSH_T[T.B.type] + ' ' + T.B.len + ' M - ' : '') + (j.sp === 'fragile' ? 'FRAGILE - KNOCKS + G DOCK PAY (+30%)' : j.sp === 'perish' ? 'PERISHABLE - FRESH ' + j.life + ' MIN (+25%)' : j.sp === 'live' ? 'LIVE ANIMALS - FLY SMOOTH (+35%)' : j.dl ? 'DEADLINE ' + j.dl + ' MIN (+40% PAY)' : 'NO DEADLINE'), j.req ? '"ASK FOR ' + PILOT + '"' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.drop ? 'DROP ON THE SMOKE' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.hunt ? (j.dl ? 'HUNT - ' + j.dl + ' MIN' : 'HUNT - NO DEADLINE') + ' - KEEPS ' + j.life + ' MIN' : (T.site ? BUSH_T[T.B.type] + ' ' + T.B.len + ' M - ' : '') + (j.sp === 'fragile' ? 'FRAGILE (+30%)' : j.sp === 'perish' ? 'PERISHABLE ' + j.life + ' MIN (+25%)' : j.sp === 'live' ? 'LIVE ANIMALS (+35%)' : j.dl ? 'DEADLINE ' + j.dl + ' MIN (+40%)' : 'NO DEADLINE')], 34, Y + 68, JB_W - 170);
+      fitText(x, j.ch ? [mhSub(j), mhSub(j, 1)] : j.ms ? [msSub(j), msSub(j)] : [j.req ? '"ASK FOR ' + PILOT + '" - ' + (REP_NAME[repKey(j)] || repWho(repKey(j))) + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.drop ? 'DROP ON THE SMOKE - PAID BY AIM + CONDITION' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.hunt ? 'HUNTING JOB - ' + (j.dl ? 'DEADLINE ' + j.dl + ' MIN' : 'NO DEADLINE') + ' - KEEPS ' + j.life + ' MIN DRESSED' : (T.site ? BUSH_T[T.B.type] + ' ' + T.B.len + ' M - ' : '') + (j.sp === 'fragile' ? 'FRAGILE - KNOCKS + G DOCK PAY (+30%)' : j.sp === 'perish' ? 'PERISHABLE - FRESH ' + j.life + ' MIN (+25%)' : j.sp === 'live' ? 'LIVE ANIMALS - FLY SMOOTH (+35%)' : j.dl ? 'DEADLINE ' + j.dl + ' MIN (+40% PAY)' : 'NO DEADLINE'), j.req ? '"ASK FOR ' + PILOT + '"' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.drop ? 'DROP ON THE SMOKE' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.hunt ? (j.dl ? 'HUNT - ' + j.dl + ' MIN' : 'HUNT - NO DEADLINE') + ' - KEEPS ' + j.life + ' MIN' : (T.site ? BUSH_T[T.B.type] + ' ' + T.B.len + ' M - ' : '') + (j.sp === 'fragile' ? 'FRAGILE (+30%)' : j.sp === 'perish' ? 'PERISHABLE ' + j.life + ' MIN (+25%)' : j.sp === 'live' ? 'LIVE ANIMALS (+35%)' : j.dl ? 'DEADLINE ' + j.dl + ' MIN (+40%)' : 'NO DEADLINE')], 34, Y + 68, JB_W - 170);
       x.fillStyle = act >= DLV_MAX ? '#9a9a90' : '#2a7a2a'; jbStub(x, Y); x.font = 'bold 15px sans-serif'; x.textAlign = 'center'; x.fillText('ACCEPT', JB_W - 76, Y + 68); x.textAlign = 'left'; } }
   const inb = dlvActive().filter(j => j.to === S.id && !j.drop && !j.emg);
   { const v = repOf(S.id), T = repTier(v); x.fillStyle = T[2]; x.font = 'bold 14px sans-serif'; x.fillText('REP: ' + repWho(S.id) + '  ' + repStars(v) + '  ' + T[1] + ' (' + v + ')' + (repPayX(v) >= 1.01 ? ' - PAY +' + Math.round((repPayX(v) - 1) * 100) + '%' : ''), 20, JB_H - 30, JB_W - 40); }   // v0.56
@@ -6995,7 +7327,7 @@ function cargoUpdate(dt) {
 const _dg = new THREE.Vector3(), _dl = new THREE.Vector3(), _dp = new THREE.Vector3();
 function dlvDist(it, w) { it.mesh.worldToLocal(_dl.copy(w)); const s = it.sz; return hyp(Math.max(0, Math.abs(_dl.x) - s[0] / 2), Math.max(0, Math.abs(_dl.y) - s[1] / 2), Math.max(0, Math.abs(_dl.z) - s[2] / 2)); }
 function dlvTake(it, quiet) {   // out of the Cub / off the ground into a hand: false if it's strapped in
-  if (it.k === 'patient') { if (!quiet) say('THE PATIENT STAYS PUT - THE CLINIC NURSE HELPS THEM OUT'); return false; }   // v0.58
+  if ((it.k === 'patient' || it.k === 'pax') && it.st === 'cargo') { if (!quiet) say(it.k === 'pax' ? 'YOUR PASSENGER STAYS SEATED UNTIL YOU LAND' : 'THE PATIENT STAYS PUT - THE CLINIC NURSE HELPS THEM OUT'); return false; }   // v0.58; v1.27.0 load from the pad, then they stay seated
   if (it.st === 'cargo' && it.cz !== 'pod' && cgSecured(it)) { if (!quiet) say('UNDO THE ' + (it.cz === 'rear' ? 'SEAT BELT' : 'CARGO NET') + ' FIRST'); return false; }
   const was = it.st; it.st = 'held'; it.cz = null; it.cv.set(0, 0, 0); if (was === 'cargo') { cgStraps(); wbUpdate(); }
   if (was === 'ground') for (const o of DLV.items) if (o.st === 'ground' && o !== it && dlvOver(o, it) && o.mesh.position.y > it.mesh.position.y) { o.st = 'fall'; o.vy = 0; }   // v0.88.1 a pile on the ground: what sat on it drops
@@ -7070,8 +7402,9 @@ function dlvFallTick(dt) {
 }
 function dlvCheck(it) {   // a piece came to rest on the ground: is its whole job on the destination pad?
   const j = dlvJob(it.job); if (!j || j.st !== 'active' || j.drop || j.emg) return;   // (v0.58 an emergency ends its own way) (v0.54 airdrop bundles are scored where they land from the air)
-  const T = dlvS(j.to), its = DLV.items.filter(o => o.job === j.id), on = its.filter(o => o.st === 'ground' && dlvInPad(T, o.mesh.position.x, o.mesh.position.z)).length;
-  if (!dlvInPad(T, it.mesh.position.x, it.mesh.position.z)) return;
+  if (j.ms && (j.ms.t === 'survey' || j.ms.t === 'sar' || j.ms.t === 'supdrop' || j.ms.t === 'tour')) return;   // v1.27.0 those end in msTick / the drop handle
+  const T = dlvS(j.to), onPad = (o) => o.st === 'ground' && T && (T.msR ? msInDest(T, o.mesh.position.x, o.mesh.position.z) : dlvInPad(T, o.mesh.position.x, o.mesh.position.z)), its = DLV.items.filter(o => o.job === j.id), on = its.filter(onPad).length;
+  if (!onPad(it)) return;
   if (on < its.length) { say(j.title + ': ' + on + '/' + its.length + ' ON THE PAD'); return; }
   const late = j.dl && DLV.gt > j.due, k = dlvSpPay(j), pay = Math.round((late ? j.pay / 2 : j.pay) * k);
   const why = j.sp === 'fragile' ? ' (DAMAGE ' + Math.round(100 * dlvDmg(j, its)) + '%)' : j.sp === 'perish' ? (j.fresh > 0 ? ' (FRESH ' + Math.ceil(100 * j.fresh) + '%)' : ' (SPOILED)') : j.sp === 'live' ? ' (CALM ' + Math.round(100 * (1 - j.stress)) + '%)' : '';
@@ -7140,7 +7473,7 @@ function dlvPet(it, j, dt) {   // the dog looks about and jumps when it barks; t
 // ---- every frame (after the physics step): game clock, falling pieces, loose cargo, the nearest board ----
 function dlvTick(dt) {
   const t0 = performance.now();
-  DLV.gt += dt / 60; dlvFallTick(dt); cargoUpdate(dt); dlvSpecTick(dt); dlvTwoTick();
+  DLV.gt += dt / 60; dlvFallTick(dt); cargoUpdate(dt); dlvSpecTick(dt); msTick(dt); dlvTwoTick();   // v1.27.0
   playerPos(); let nb = null, nd = 1e9; for (const S of DLV_STRIPS) { const d = hyp(PP.x - S.board[0], PP.z - S.board[1]); if (d < nd) { nd = d; nb = S; } }
   DLV.nearS = nd < 60 ? nb : null; DLV.nearD = nd;
   if ((DLV.jbT -= dt) <= 0) { DLV.jbT = 0.5; bushTick(); mapJobs(); if (mode === 'plane' || KB.desk || KB.g) kbDraw();   // v1.18.0 + held on foot (its header has the watch's old lines)   // v0.51.1 job marks on the paper map, the kneeboard
@@ -7158,7 +7491,7 @@ function dlvSave() {
     if (it.st === 'cargo') { o.s = 'c'; o.zn = it.cz; o.p = [r3(it.mesh.position.x), r3(it.mesh.position.y), r3(it.mesh.position.z)]; }
     else { it.mesh.getWorldPosition(_dg); o.s = 'g'; o.p = [r3(_dg.x), r3(_dg.z)]; o.ry = r3(it.st === 'ground' ? it.mesh.rotation.y : 0); }
     items.push(o); }
-  const offers = {}; for (const S of DLV_STRIPS) offers[S.id] = DLV.offers[S.id].map(j => ({ id: j.id, from: j.from, to: j.to, title: j.title, items: j.items, pay: j.pay, dl: j.dl, due: r3(j.due), st: j.st, wc: dlvWc(j), ...(j.hunt ? { hunt: { h: j.hunt.h, got: j.hunt.got ? 1 : 0 } } : {}), ...(j.drop ? { drop: { s: j.drop.s, n: j.drop.n, res: dropSaveRes(j) } } : {}), ...(j.req ? { req: 1 } : {}), ...(j.ch ? { ch: j.ch } : {}), ...(j.sp ? { sp: j.sp, life: j.life, fresh: r3(j.fresh), stress: r3(j.stress) } : {}) }));   // v0.51 special cargo state
+  const offers = {}; for (const S of DLV_STRIPS) offers[S.id] = DLV.offers[S.id].map(j => ({ id: j.id, from: j.from, to: j.to, title: j.title, items: j.items, pay: j.pay, dl: j.dl, due: r3(j.due), st: j.st, wc: dlvWc(j), ...(j.hunt ? { hunt: { h: j.hunt.h, got: j.hunt.got ? 1 : 0 } } : {}), ...(j.drop ? { drop: { s: j.drop.s, n: j.drop.n, res: dropSaveRes(j) } } : {}), ...(j.req ? { req: 1 } : {}), ...(j.ch ? { ch: j.ch } : {}), ...(j.sp ? { sp: j.sp, life: j.life, fresh: r3(j.fresh), stress: r3(j.stress) } : {}), ...(j.ms ? { ms: j.ms } : {}) }));   // v0.51 special cargo state; v1.27.0 board missions
   return { cash: DLV.cash, gt: r3(DLV.gt), seq: DLV.seq, paid: DLV.paid, done: DLV.done, offers, items, straps: [DLV.belt, DLV.net], rep: { ...DLV.rep }, unl: DLV_STRIPS.filter(S => S.lock === false).map(S => S.id), found: DLV_STRIPS.filter(S => S.site && S.found).map(S => S.id), mh: mhSave() };   // v0.52 + found sites
 }
 function dlvLoad(d) {
@@ -8813,11 +9146,12 @@ function binoSpot() {   // what's in the middle of the view: deer (count + range
   const look = (x, y, z, f) => { const dx = x - _bv.x, dy = y - _bv.y, dz = z - _bv.z, L = hyp(dx, dy, dz); if (L < 40 || L > 4000) return; const a = Math.acos(clamp((dx * _bd.x + dy * _bd.y + dz * _bd.z) / L, -1, 1)); if (a < ba) { ba = a; best = [f, L]; } };
   for (const a of DEER.list) if (a.state !== 'gone' && a.cd < DEER.FAR) look(a.x, a.y + 0.9, a.z, { deer: a });
   for (const S of DLV_STRIPS) look(S.x, groundY(S.x, S.z) + 2, S.z, { S });
-  emgBino(look);   // v0.58 an overdue party
+  emgBino(look); msBino(look);   // v0.58 an overdue party; v1.27.0 board SAR
   if (!best) { BINO.last = ''; return; }
   const [f, L] = best, rng = L < 1000 ? Math.round(L / 10) * 10 + ' M' : (L / 1000).toFixed(1) + ' KM';
   let t, key;
   if (f.sar) { emgSpot(f.sar, 'BINOCULARS, ' + rng); BINO.last = 'sar'; return; }   // v0.58
+  if (f.msSar) { msSpot(f.msSar, 'BINOCULARS, ' + rng); BINO.last = 'mssar'; return; }   // v1.27.0
   if (f.deer) { const H = DEER_HERDS[f.deer.h], n = DEER.list.filter(a => a.h === f.deer.h && a.state !== 'gone' && a.state !== 'dead').length, st = DEER.list.some(a => a.h === f.deer.h && a.sp === 'stag' && a.state !== 'gone' && a.state !== 'dead');
     key = 'd' + f.deer.h + n; t = 'BINOCULARS: ' + (f.deer.state === 'dead' ? 'YOUR ' + DSP[f.deer.sp].name + ', DOWN' : n + ' DEER' + (st ? ' (A STAG)' : '') + (f.deer.state === 'flee' ? ', RUNNING' : f.deer.head < -1 ? ', GRAZING' : '')) + ' - ' + rng + ' - ' + H.name; }
   else { const S = f.S; key = 's' + S.id + S.found; if (S.site && !S.found && L < 1500) { bushFind(S); return; }
@@ -9843,6 +10177,7 @@ function dropResult(it, L, quiet) {   // landed: how far from the X, what state 
 }
 const dropF = q => q.lost ? 0 : (0.35 + 0.65 * (q.d <= DROP_OK ? 1 : Math.max(0, 1 - (q.d - DROP_OK) / (DROP_ZERO - DROP_OK)))) * (0.5 + 0.5 * q.c);   // one bundle's share of the pay
 function dropLand(it, L) {
+  { const j0 = dlvJob(it.job); if (j0 && j0.ms && j0.ms.t === 'supdrop') { const i0 = DROP.air.indexOf(it); if (i0 >= 0) DROP.air.splice(i0, 1); msDropLand(it, L); return; } }   // v1.27.0
   const j = dlvJob(it.job), q = dropResult(it, L); const i = DROP.air.indexOf(it); if (i >= 0) DROP.air.splice(i, 1);
   sfx('thud', L.p);
   { const m = new THREE.Mesh(dlvGeo('bundle', DLV_COL[it.job % DLV_COL.length]), CARGO_M); m.userData.noBatch = true; m.castShadow = true; m.position.copy(L.p); m.position.y = q.lost === 'water' ? L.p.y - 0.2 : groundY(L.p.x, L.p.z) + it.h / 2; m.rotation.set(0, Math.atan2(it.av.x, it.av.z), 0.3 * (Math.random() - 0.5)); scene.add(m);
@@ -9905,6 +10240,7 @@ function dropPlaneGrab(g, sq, edge) {   // VR in the seat
   if (!edge) return false; g.getWorldPosition(_dv); let bi = null, bd = 0.26;
   for (const o of DLV.items) { if (o.k !== 'bundle' || o.st !== 'cargo') continue; const d = o.mesh.getWorldPosition(_dq).distanceTo(_dv); if (d < bd) { bd = d; bi = o; } }
   if (!bi) return false;
+  { const jh = dlvJob(bi.job); if (jh && jh.ms && jh.ms.t === 'supdrop') { say('SUPPLY DROP: PULL THE RED DROP HANDLE BY THE RIGHT DOOR'); return false; } }
   bi.st = 'held'; bi.cz = null; bi.cv.set(0, 0, 0); cgStraps(); wbUpdate(); g.attach(bi.mesh); DROP.held.set(g, bi); bi.hv = []; sfx('pick'); HX.pulse(g, 0.4, 25, 'cargo');
   say('BUNDLE ' + bi.lb + ' LB - ' + (dropDoor() ? 'HAND OUT THROUGH THE DOOR AND LET GO' : 'OPEN THE DOOR TO DROP IT')); return true;
 }
