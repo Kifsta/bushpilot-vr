@@ -258,17 +258,18 @@ function makeImpostorMaterial(tex, ntex) {
       void main() {
         vSpecies = aSpecies;
         vec3 instPos = vec3(0.0);
-        float instScale = 1.0;
+        float instSX = 1.0, instSY = 1.0;
         #ifdef USE_INSTANCING
           instPos = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-          instScale = length(instanceMatrix[0].xyz);
+          instSX = length(instanceMatrix[0].xyz);
+          instSY = length(instanceMatrix[1].xyz);
         #endif
         vTreeCenter = (modelMatrix * vec4(instPos, 1.0)).xyz;
         vCamRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vCamUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vCamFwd   = vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]);
         vQuad = position.xy;
-        vec3 worldPos = vTreeCenter + (position.x * vCamRight + position.y * vCamUp) * instScale;
+        vec3 worldPos = vTreeCenter + position.x * vCamRight * instSX + position.y * vCamUp * instSY;
         float d = distance(vTreeCenter, cameraPosition);
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
         vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
@@ -402,10 +403,10 @@ function collectPlacements() {
       const x = xz[i * 3], y = xz[i * 3 + 1], z = xz[i * 3 + 2];
       const sx = Math.hypot(F[o], F[o + 1], F[o + 2]) || 1;
       const sy = Math.hypot(F[o + 4], F[o + 5], F[o + 6]) || 1;
+      const sz = Math.hypot(F[o + 8], F[o + 9], F[o + 10]) || 1;
       const yaw = Math.atan2(F[o + 2] / sx, F[o] / sx);
       const sp = mixSpecies(list, x, z);
-      const sc = sy / UNIT_H[sp];
-      rec.push({ x, y, z, yaw, sc, sp, tag: tag ? (tag[i] || 0) : 0 });
+      rec.push({ x, y, z, yaw, sx, sy, sz, sp, tag: tag ? (tag[i] || 0) : 0 });
     }
   }
   return rec;
@@ -415,36 +416,65 @@ function buildSoA(rec) {
   const n = rec.length;
   const T = {
     n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
-    yaw: new Float32Array(n), sc: new Float32Array(n), midY: new Float32Array(n),
+    yaw: new Float32Array(n), scX: new Float32Array(n), scY: new Float32Array(n), scZ: new Float32Array(n), midY: new Float32Array(n),
     sp: new Uint8Array(n), tag: new Uint8Array(n), near: new Int8Array(n),
     cells: new Map(),
   };
   T.near.fill(-1);
-  const counts = new Map();
+  const counts = new Map(); // all
+  const conCounts = new Map(); // conifer only (L0/L1 species 0/1), for flyover
   for (let i = 0; i < n; i++) {
     const r = rec[i];
     T.x[i] = r.x; T.y[i] = r.y; T.z[i] = r.z;
-    T.yaw[i] = r.yaw; T.sc[i] = r.sc; T.sp[i] = r.sp; T.tag[i] = r.tag;
-    const cy = (meta.species[SPECIES[r.sp]] && meta.species[SPECIES[r.sp]].center_y) || (UNIT_H[r.sp] * 0.5);
-    T.midY[i] = r.y + cy * r.sc;
+    T.yaw[i] = r.yaw; T.sp[i] = r.sp; T.tag[i] = r.tag;
+    const spn = meta.species[SPECIES[r.sp]] || {};
+    const sm = spn.size_m || [4.6, 4.6, UNIT_H[r.sp]];
+    T.scX[i] = r.sx / (sm[0] || 4.6);
+    T.scY[i] = r.sy / (sm[2] || UNIT_H[r.sp]);
+    T.scZ[i] = r.sz / (sm[1] || 4.6);
+    const cy = spn.center_y || (UNIT_H[r.sp] * 0.5);
+    T.midY[i] = r.y + cy * T.scY[i];
     const cx = Math.floor(r.x / CELL), cz = Math.floor(r.z / CELL);
     const key = cx + ',' + cz;
     let arr = T.cells.get(key);
     if (!arr) T.cells.set(key, arr = []);
     arr.push(i);
     counts.set(key, (counts.get(key) || 0) + 1);
+    if (r.sp <= 1 && (r.tag || 0) < 3) conCounts.set(key, (conCounts.get(key) || 0) + 1);
   }
-  // densest cell (for low flyover QA) — skip the home-strip neighbourhood
+  // densest CONIFER cell (skip the home-strip neighbourhood) — match the 2D mountain forest, not a valley grove
   let best = 0, bk = null;
-  for (const [k, c] of counts) {
+  for (const [k, c] of conCounts) {
     const [cx, cz] = k.split(',').map(Number);
     const x = (cx + 0.5) * CELL, z = (cz + 0.5) * CELL;
-    if (Math.abs(x) < 200 && z > -800 && z < 400) continue;
+    if (Math.abs(x) < 250 && z > -800 && z < 400) continue;
     if (c > best) { best = c; bk = k; }
   }
   if (bk) {
     const [cx, cz] = bk.split(',').map(Number);
-    api.hotspot = { x: (cx + 0.5) * CELL, z: (cz + 0.5) * CELL, n: best, cell: bk };
+    api.hotspot = { x: (cx + 0.5) * CELL, z: (cz + 0.5) * CELL, n: best, cell: bk, kind: 'conifer' };
+  }
+  // ground camera: on the home strip, looking at the nearest conifer forest edge (the 2D billboard edge)
+  {
+    let sx = 0, sy = 0, sz = 0, sn = 0;
+    for (let i = 0; i < n; i++) {
+      if (T.sp[i] > 1 || (T.tag[i] || 0) >= 3) continue;
+      const x = T.x[i], z = T.z[i];
+      if (Math.abs(x) < 70 && z > -700 && z < 300) continue; // on the strip
+      const d = Math.hypot(x - (-25), z - (-9)); // hangar
+      if (d < 90 || d > 280) continue;
+      sx += x; sy += T.y[i]; sz += z; sn++;
+    }
+    if (sn > 8) {
+      const lx = sx / sn, lz = sz / sn, ly = sy / sn;
+      // stand on the strip, 25 m inside the clear, looking at the cluster
+      const dx = lx - (-25.5), dz = lz - (-9);
+      const len = Math.hypot(dx, dz) || 1;
+      const cx = -25.5 + dx / len * 45, cz = -9 + dz / len * 45;
+      api.groundView = { x: cx, z: cz, lx, lz, ly, n: sn };
+    } else {
+      api.groundView = { x: 40, z: 40, lx: 160, lz: 80, ly: 20, n: 0 };
+    }
   }
   // freeze cell lists as Int32Array
   for (const [k, arr] of T.cells) T.cells.set(k, Int32Array.from(arr));
@@ -602,7 +632,7 @@ function pack() {
     for (let k = 0; k < nC; k++) {
       const i = idx[k];
       const tg = T.tag[i];
-      if ((tg === 1 || tg === 2) && FM !== 2) continue;
+      // TREE3D matches the 2D ONLY billboard set (tag 1/2 included). fdens tags still follow GFX.fdens.
       if (tg === 3 && FD < 1) continue;
       if (tg === 4 && FD < 2) continue;
       if (tg === 5 && FD < 3) continue;
@@ -685,15 +715,16 @@ function pack() {
     const im = meshes[k];
     const slot = packed[k];
     if (slot >= im.instanceMatrix.count) return;
-    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.y[i], T.z[i], T.yaw[i], T.sc[i], T.sc[i], T.sc[i]);
+    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.y[i], T.z[i], T.yaw[i], T.scX[i], T.scY[i], T.scZ[i]);
     packed[k] = slot + 1;
   };
   const writeImp = (i) => {
     const im = meshes.imp;
     const slot = packed.imp;
     if (slot >= im.instanceMatrix.count) return;
-    const s = T.sc[i] * quad;
-    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.midY[i], T.z[i], 0, s, s, s);
+    const sx = quad * 0.5 * (T.scX[i] + T.scZ[i]);
+    const sy = quad * T.scY[i];
+    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.midY[i], T.z[i], 0, sx, sy, sx);
     im.geometry.attributes.aSpecies.setX(slot, T.sp[i]);
     packed.imp = slot + 1;
   };
@@ -793,11 +824,12 @@ function setQA(mode, t0) {
     const hs = api.hotspot || { x: 400, z: -200, n: 0 };
     const mode = api.qa.mode;
     if (mode === 'ground') {
-      const x = 85, z = 20;
+      const gv = api.groundView || { x: 40, z: 40, lx: 160, lz: 80, ly: 20 };
+      const x = gv.x, z = gv.z;
       const y = gy(x, z) + 1.7;
       cam.position.set(x, y, z);
       cam.up.set(0, 1, 0);
-      cam.lookAt(200, gy(200, 80) + 8, 80);
+      cam.lookAt(gv.lx, (gv.ly || gy(gv.lx, gv.lz)) + 8, gv.lz);
     } else if (mode === 'low' || mode === 'high' || mode === 'fly') {
       const agl = (mode === 'high') ? 400 : 120;
       const speed = 60;
