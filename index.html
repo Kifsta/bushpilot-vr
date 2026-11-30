@@ -672,15 +672,16 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.24.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.25.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
-const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
+const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 1, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
 const BP_SAFE = /[?&]safe(=|&|$)/.test(location.search);   // v1.09.1 ?safe: defaults (BALANCED), saved graphics settings ignored
 try { const o = BP_SAFE ? {} : JSON.parse(localStorage.getItem('bp_gfx') || '{}'); if ((o.v || 0) < 48) { if (o.scale === 1) delete o.scale; if (o.hz === 0) delete o.hz; }   // v0.48: saved copies of the old defaults (100 %, AUTO Hz) move to the new ones once
   if ((o.v || 0) < 49 && o.stk === 0) delete o.stk;
   if ((o.v || 0) < 93) { if (o.scale === 0.9) delete o.scale; if (o.hz === 72) delete o.hz; }   // v0.93: saved copies of the old BALANCED (90 %, 72 Hz) move to 100 % / 90 Hz once (auto quality now holds 90 by thinning detail first)   // v0.49.1: a saved CENTRES (the old default) switches to STAYS once; CENTRES chosen after this sticks
   if ((o.v || 0) < 121 && o.shadows === 0 && o.terr === 1 && (o.grass || 0) === 0 && o.cvl === 1) { delete o.shadows; delete o.terr; delete o.grass; delete o.cvl; }   // v1.21.0 PCVR: a saved copy of the old Quest-era BALANCED moves to the new one once (shadows LOW, terrain FULL, per-pixel light); anything you changed sticks
+  if ((o.v || 0) < 125 && (o.forest === 0 || o.forest === undefined) && !(o.fdens)) { delete o.forest; delete o.fdens; }   // v1.25.0: a saved copy of the old default (3D ONLY + NORMAL 2D density) moves to MIXED + NORMAL once; anything you changed sticks
   if (o.ultra && localStorage.getItem('bp_ultboot')) { o.ultra = 0; o.scale = 1; if (o.shadows > 2) o.shadows = 2; if (o.grass > 2) o.grass = 2; window.__ultSkip = 1; }   // v1.09.1 the last PC ULTRA start never finished: start without it
   for (const k in GFX_DEF) if (typeof o[k] === 'number' && isFinite(o[k])) GFX[k] = o[k]; } catch (e) { }
 try { const g = new URLSearchParams(location.search).get('ground'); if (g) { const i = 'abcde'.indexOf(g.toLowerCase()[0]); if (i >= 0) GFX.ground = i; } } catch (e) { }   // v0.86 ?ground=a..e (VALLEY, OUTBACK, TROPICAL, FACETED, GOLDEN) for quick looks (like ?gfx=, kept only if you then change a setting)
@@ -1145,7 +1146,7 @@ function gtNext() {
 function gtTick() { if (!GT.job) return; if (GT.job.next().done) { GT.job = null; GT.n++; gtNext(); } }
 function gtRun(set) { GT.want = set; GT.job = null; if (!set) { gtNext(); return; } const it = gtJob(set, true); while (!it.next().done); GT.n++; }   // all at once (load time / tests)
 // grass strip, cabin, trees
-const FOREST2 = { n: 0, n2: 0, con: null, u: { sprNear: { value: 380 }, sprL: { value: 2600 }, sprTD: { value: 1 } } };   // v0.78 the sprite forest (count); v0.88 + the 2D-only extras (n2), the v0.7 conifers (con) for 2D ONLY, the sprite shader's uniforms
+const FOREST2 = { n: 0, n2: 0, con: null, u: { sprNear: { value: 380 }, sprL: { value: 2000 }, sprTD: { value: 1 } } };   // v0.78 the sprite forest (count); v0.88 + the 2D-only extras (n2), the v0.7 conifers (con) for 2D ONLY, the sprite shader's uniforms
 const sprH = (a, b, k, c) => { const fr = v => v - Math.floor(v), f32 = Math.fround; let x = fr(f32(a * k)), y = fr(f32(b * k)), z = fr(f32(a * k)); const d = x * (y + c) + y * (z + c) + z * (x + c); x = fr(x + d); y = fr(y + d); z = fr(z + d); return fr((x + y) * z); };   // v0.88 the sprite shader's per-tree hash (Hoskins hash12), on the CPU for the superset test
 const TREES = [];   // home-valley trees [x, y, z, scale] (the ambient birdsong listens for them)
 const VEG = { on: false, ok: false, geo: {}, imOldT: null, imOldC: null, sd: 0x11500, placed: 0, LOD: 110 };
@@ -1242,7 +1243,7 @@ function updateChunks(force) {
   const t0 = performance.now(), D = GFX.dist, TD = GFX.trees * DYN.tk, A = clamp((agl - 200) / 1000, 0, 1), LA = (1 - 0.45 * A) * DYN.lk;   // v0.35 draw distance / tree density; v0.48 thinner forest with height + auto resolution steps
   let up = 0;
   const FM = GFX.forest | 0, FD = GFX.fdens | 0, R = CHS.r + 5, U = FOREST2.u;   // v0.88 TREES: 0 = 3D ONLY, 1 = MIXED (v0.78 DENSE), 2 = 2D ONLY. v1.15.1 FD: 2D density 0..3. R: how far you can go before the next rebuild (the sprite superset covers it)
-  U.sprNear.value = FM === 1 ? (GQ.ult ? ULT.SPRN : 380) : 0; U.sprTD.value = TD; U.sprL.value = 2600 * LA * D; BSH.u.sprL.value = BSH.L * LA * D;   // the sprites' near ring, density and far thinning are drawn per vertex (continuous with distance: nothing pops at a rebuild)
+  U.sprNear.value = FM === 1 ? (GQ.ult ? ULT.SPRN : 380) : 0; U.sprTD.value = TD; U.sprL.value = 2000 * LA * D; BSH.u.sprL.value = BSH.L * LA * D;   // v1.25.0 sprL 2000 (was 2600): the lod still cuts at 2600 m, but the forest has already thinned so the cut is a fade   // the sprites' near ring, density and far thinning are drawn per vertex (continuous with distance: nothing pops at a rebuild)
   for (const k of CHUNKS) { if (k.ult && (!GQ.ult || FM !== 1)) { k.im.count = 0; k.im.visible = false; continue; }   // v1.09 the PC ULTRA near forest (MIXED only)
     if ((k.spr && !FM && !k.bsh) || (k.tree && !k.spr && FM === 2)) { k.im.count = 0; k.im.visible = false; continue; }   // v1.18.0 2D bushes: every mode   // v0.78 no sprites in 3D ONLY; v0.88 no 3D trees in 2D ONLY
     if (k.spr) { up += sprChunk(k, FM, TD, D, R, FD); continue; }
@@ -3550,7 +3551,7 @@ rd2Clear();   // v1.10.11 no tree on the new roads
 const _lcP = new THREE.Vector3();
 await bootYield('sites built');   // v1.10.1 boot stage (v1.09.1 load yield)
 // ================= v0.22: small towns - three abandoned crossroads towns on the dirt-road network =================
-// Each town is ONE merged vertex-coloured mesh (1 draw call; + 1 for the Dry Fork mown strip), hidden beyond 5 km.
+// Each town is ONE merged vertex-coloured mesh (1 draw call; + 1 for the Dry Fork mown strip), hidden past the haze (v1.25.0: ~10 km; smaller signs and dressing fade in rather than popping).
 // Enterable buildings: wall panels with a door gap, floor slab (groundY() returns the floor inside), ceiling, counters / shelves.
 // Walls are 2-D segments: the player is pushed out of them (circle vs segment).
 const TOWN_R = (() => { let s = 0x70a22; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
@@ -4189,9 +4190,18 @@ function solidPush(c, r) {   // v0.34: on foot, the depot / checkpoint / lab wal
   return hit;
 }
 let _twT = 0;
-function townTick(dt) {   // distance-cull the towns (and the strip dressing)
+function townTick(dt) {   // v1.25.0: towns/big sites 10 km (past the haze). Smaller dressing keeps its own far and fades in the last stretch so nothing pops.
   if ((_twT -= dt) > 0) return; _twT = 0.5; camera.getWorldPosition(_lcP);
-  for (const t of TOWN_MESH) t.m.visible = hyp(t.x - _lcP.x, t.z - _lcP.z) < (t.far || 5000);
+  for (const t of TOWN_MESH) {
+    const f0 = t.far || 5000, far = (f0 >= 5000 || t.far === 20000) ? Math.max(f0, 10000) : f0, d = hyp(t.x - _lcP.x, t.z - _lcP.z);
+    if (d >= far) { t.m.visible = false; continue; }
+    t.m.visible = true;
+    const mat = t.m.material; if (!mat || Array.isArray(mat) || mat.userData.noFade) continue;
+    const band = far >= 5000 ? 1500 : Math.min(550, Math.max(250, far * 0.22));
+    const a = d > far - band ? Math.max(0, (far - d) / band) : 1;
+    if (a >= 0.999) { if (mat.userData._tf) { mat.opacity = mat.userData._o0; mat.transparent = mat.userData._t0; mat.depthWrite = mat.userData._d0; mat.userData._tf = 0; } }
+    else { if (!mat.userData._tf) { mat.userData._t0 = !!mat.transparent; mat.userData._d0 = mat.depthWrite !== false; mat.userData._o0 = (mat.opacity === undefined ? 1 : mat.opacity); mat.userData._tf = 1; } mat.transparent = true; mat.opacity = a * (mat.userData._o0 || 1); mat.depthWrite = a > 0.55; }
+  }
 }
 await bootYield('towns built');   // v1.10.1 boot stage (v1.09.1 load yield)
 // ---- v0.12 clouds: low-poly flat-shaded cumulus, one instanced draw call, drifting; fade out near the camera (no hard pop) ----
@@ -6287,10 +6297,102 @@ const STRIP_DRESS = [];   // { id, m, n: piece counts, tris, S: the strip frame 
     if (S.sock) { const l = S.hl - 30, w = (S.side || 1) * (S.hw + 12);   // a limp sock on a pole: there is no wind (v0.45)
       add('pole', l, w, 0.1, 5.6, 0.1, 0x8a8d90, 0); add('cone', l, w, 0.28, 1.6, 0.28, 0xff6a13, 0, Math.PI - 0.12, 0, 5.45); }
     const g = mergeGeometries(parts); for (const q of parts) q.dispose(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, M); m.userData.noBatch = true; m.matrixAutoUpdate = false; scene.add(m); TOWN_MESH.push({ m, x: S.x, z: S.z, far: 2600 });
+    const m = new THREE.Mesh(g, M.clone()); m.userData.noBatch = true; m.matrixAutoUpdate = false; scene.add(m); TOWN_MESH.push({ m, x: S.x, z: S.z, far: 2600 });   // v1.25.0 own material so the distance fade is per strip
     STRIP_DRESS.push({ id: S.id, m, n: N, tris: g.attributes.position.count / 3, S });
   }
 }
+// ================= v1.25.0: richer POI yards (towns, airstrips, lodges, huts, shops) =================
+// Crates, drums, woodpiles, benches, lean-tos, hitch rails, pallets — box/cylinder props only (no 3D tree models).
+// One merged vertex-coloured mesh (1 draw). Purely visual, own seed, off the runways and doorways.
+{
+  let s = 0x12500; const R = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const BOXG = new THREE.BoxGeometry(1, 1, 1), CYLG = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const MC = {}, Mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
+  const G = new THREE.Group();
+  const W = (o, lx, lz) => { const c = Math.cos(o.a), s = Math.sin(o.a); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; };
+  const gy = (o, lx, lz) => { const [x, z] = W(o, lx, lz); return groundY(x, z); };
+  const part = (o, w, h, d, c, lx, ly, lz, ry = 0) => { const [x, z] = W(o, lx, lz), b = new THREE.Mesh(BOXG, Mat(c)); b.scale.set(w, h, d); b.position.set(x, ly, z); b.rotation.set(0, o.a + ry, 0, 'YXZ'); G.add(b); return b; };
+  const cyl = (o, r, h, c, lx, ly, lz) => { const [x, z] = W(o, lx, lz), b = new THREE.Mesh(CYLG, Mat(c)); b.scale.set(r, h, r); b.position.set(x, ly, z); G.add(b); return b; };
+  const gpart = (o, w, h, d, c, lx, lz, ry = 0) => part(o, w, h, d, c, lx, gy(o, lx, lz) + h / 2, lz, ry);
+  const gcyl = (o, r, h, c, lx, lz) => cyl(o, r, h, c, lx, gy(o, lx, lz) + h / 2, lz);
+  const WOOD = [0x6a4a2e, 0x5a3d24, 0x7a5a38, 0x4a3520], CRATE = [0xd8d4c8, 0xb8a078, 0x8a6a4a, 0xc4b49a];
+  const woodpile = (o, lx, lz, ry = 0) => { for (let row = 0; row < 3; row++) for (let k = 0; k < 4 - row; k++) { const t = (k - (3 - row) / 2) * 0.38; gpart(o, 0.95, 0.15, 0.15, WOOD[(k + row) % 4], lx + t * Math.cos(ry), lz + t * Math.sin(ry), ry + (R() - 0.5) * 0.2); } };
+  const drums = (o, lx, lz, n = 3) => { for (let k = 0; k < n; k++) gcyl(o, 0.29, 0.88, k % 2 ? 0xb8302a : 0x2a5a8a, lx + k * 0.68 + (R() - 0.5) * 0.06, lz + (R() - 0.5) * 0.1); };
+  const crates = (o, lx, lz, n = 4, ry = 0) => { for (let k = 0; k < n; k++) { const col = k % 2, row = Math.floor(k / 2); gpart(o, 0.55, 0.42, 0.45, CRATE[k % 4], lx + col * 0.62, lz + row * 0.52, ry + (R() - 0.5) * 0.2); } };
+  const bench = (o, lx, lz, ry = 0) => { const y = gy(o, lx, lz); part(o, 1.5, 0.08, 0.42, 0x6e5236, lx, y + 0.42, lz, ry); part(o, 1.5, 0.38, 0.06, 0x5a3d24, lx, y + 0.6, lz - 0.16 * Math.cos(ry), ry); for (const s of [-0.58, 0.58]) part(o, 0.08, 0.4, 0.4, 0x5a3d24, lx + s, y + 0.2, lz, ry); };
+  const lean = (o, lx, lz, ry = 0) => { const y = gy(o, lx, lz); part(o, 2.6, 1.9, 2.0, 0x6b4a2f, lx, y + 0.95, lz, ry); part(o, 2.9, 0.1, 2.4, 0x55504a, lx, y + 2.05, lz, ry); part(o, 0.7, 1.5, 0.05, 0x4a3a2a, lx, y + 0.75, lz + 1.02, ry); };
+  const hitch = (o, lx, lz, ry = 0, len = 2.4) => { const y = gy(o, lx, lz); for (const s of [-len / 2, len / 2]) part(o, 0.1, 1.15, 0.1, 0x5a4a3a, lx + s, y + 0.57, lz, ry); part(o, len + 0.1, 0.07, 0.07, 0x6a5a40, lx, y + 1.12, lz, ry); };
+  const pallet = (o, lx, lz, ry = 0) => { gpart(o, 1.2, 0.12, 0.9, 0x8a7356, lx, lz, ry); for (const s of [-0.5, 0, 0.5]) part(o, 0.08, 0.1, 0.9, 0x6a5238, lx + s, gy(o, lx, lz) + 0.05, lz, ry); };
+  const cans = (o, lx, lz, n = 3) => { for (let k = 0; k < n; k++) gcyl(o, 0.14, 0.32, k % 2 ? 0xc4a030 : 0x6d747b, lx + k * 0.32, lz + (R() - 0.5) * 0.08); };
+  const wagon = (o, lx, lz, ry = 0) => { const y = gy(o, lx, lz); part(o, 1.6, 0.7, 2.8, 0x6a4a2e, lx, y + 0.85, lz, ry); for (const [a, b] of [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.9], [0.7, 0.9]]) cyl(o, 0.32, 0.16, 0x3a3226, lx + a, y + 0.32, lz + b); hitch(o, lx, lz + 1.6, ry, 1.2); };
+  const table = (o, lx, lz, ry = 0) => { const y = gy(o, lx, lz); part(o, 1.8, 0.08, 0.8, 0x6e5236, lx, y + 0.74, lz, ry); for (const [a, b] of [[-0.75, -0.3], [0.75, -0.3], [-0.75, 0.3], [0.75, 0.3]]) part(o, 0.08, 0.7, 0.08, 0x5a3d24, lx + a, y + 0.35, lz + b, ry); };
+  const canoe = (o, lx, lz, ry = 0) => { const y = gy(o, lx, lz); part(o, 0.55, 0.22, 3.6, 0x6b4a2f, lx, y + 0.9, lz, ry); part(o, 0.08, 0.7, 0.08, 0x5a4a3a, lx - 0.4, y + 0.35, lz - 1.1, ry); part(o, 0.08, 0.7, 0.08, 0x5a4a3a, lx + 0.4, y + 0.35, lz + 1.1, ry); };
+  const board = (o, lx, lz, ry = 0) => { const y = gy(o, lx, lz); part(o, 0.7, 0.9, 0.04, 0xd8d4c8, lx, y + 0.55, lz, ry + 0.4); part(o, 0.7, 0.9, 0.04, 0xc4b49a, lx, y + 0.55, lz, ry - 0.4); };
+  const trough = (o, lx, lz, ry = 0) => { const y = gy(o, lx, lz); part(o, 1.8, 0.35, 0.5, 0x6a6e70, lx, y + 0.28, lz, ry); part(o, 1.7, 0.04, 0.4, 0x4a6a8a, lx, y + 0.42, lz, ry); };
+  const used = [];
+  const take = (x, z, r = 18) => { if (used.some(p => hyp(x - p[0], z - p[1]) < r)) return true; used.push([x, z]); return false; };
+
+  for (const T of TOWNS) {
+    const o = { x: T.x, z: T.z, a: T.a, y: 0 };
+    woodpile(o, 16, -22, 0.3); woodpile(o, -17, 30, -0.4); woodpile(o, 18, 48, 0.8);
+    drums(o, 14, 12, 3); drums(o, -15, -36, 2);
+    crates(o, 13, 4, 5); crates(o, -14, 20, 4, 0.4);
+    bench(o, 4.8, -10); bench(o, -4.8, 16, Math.PI); bench(o, 4.8, 36);
+    lean(o, 20, -52, 0.15); lean(o, -19, 58, 3.0);
+    hitch(o, 8, -28, 0, 2.6); hitch(o, -8, 44, 0, 2.2);
+    pallet(o, 12, -8, 0.2); pallet(o, -13, 8, -0.3); pallet(o, 15, 26);
+    cans(o, 13.2, 5.4, 4); cans(o, -14.2, 21, 3);
+    wagon(o, 18, -8, 0.4); trough(o, -16, -18, 0.2);
+    board(o, 8.5, 2, 0); board(o, -8.5, -14, Math.PI);
+    table(o, 6, 50, 0.2);
+    crates(o, 6.2, -6, 3); crates(o, -6.2, 12, 3, 0.2); drums(o, 6.4, 8, 2); cans(o, -6.2, -4, 3);
+    bench(o, 5.0, 8); pallet(o, 6.6, 24, 0.15);
+  }
+
+  const dressed = [];
+  if (typeof STRIP_DRESS !== 'undefined') for (const S of STRIP_DRESS) {
+    const B = S.S; if (!B || B.leg) continue;
+    const o = { x: B.x, z: B.z, a: B.a, y: 0 }, sg = B.side || 1, w = sg * (B.hw + 9);
+    if (take(B.x + Math.cos(B.a) * w, B.z - Math.sin(B.a) * w, 22)) continue;
+    dressed.push(B.id);
+    bench(o, w, 8); bench(o, w, -12, Math.PI);
+    crates(o, w, 16, 4); drums(o, w, 22, 3); cans(o, w + 0.8, 17, 3);
+    pallet(o, w, -4, 0.2);
+    if (B.tidy || B.id === 'HOME' || B.id === 'DRYFORK' || B.id === 'LODGE' || B.id === 'HALV' || B.id === 'RIDGE') {
+      woodpile(o, w + sg * 2, 34, 0.4); hitch(o, w, -20, 0, 2.0); board(o, w - sg * 1.5, 4, sg > 0 ? 0 : Math.PI);
+    }
+  }
+
+  const hut = /CABIN|RANGER|CAMP|LODGE|RANCH|HUNT|MOTEL|CHURCH|LOOKOUT/;
+  const shop = /HANGAR|GAS|STATION|DEPOT|ELEVATOR|SAWMILL|MINE|STORE/;
+  for (const s of POIS) {
+    if (take(s.x, s.z, 28)) continue;
+    const a = (Math.sin(s.x * 0.013 + s.z * 0.017) * Math.PI);
+    const o = { x: s.x, z: s.z, a, y: 0 }, nm = s.name || '';
+    crates(o, 9, 5, 3); woodpile(o, -8, 6, 0.5);
+    if (hut.test(nm)) { bench(o, 5, 9); lean(o, -14, 8, 0.3); drums(o, 10, -4, 2); table(o, 4, 12); cans(o, 9.5, 5.6, 3); hitch(o, 7, -8, 0, 2.2); }
+    if (shop.test(nm)) { drums(o, 11, 6, 4); crates(o, -9, -5, 6); if (nm !== 'HANGAR' && nm !== 'FUEL DEPOT') lean(o, -16, -12, 0.2); pallet(o, 10, 10); pallet(o, 10, 11.4); cans(o, 12, 7, 4); board(o, 8, 14); wagon(o, -14, 12, 0.6); }
+    if (nm === 'LODGE' || /LODGE/.test(nm)) canoe(o, 8, -10, 1.2);
+    if (/CAMP/.test(nm)) { table(o, 6, 8); table(o, 8, 10, 0.4); bench(o, 6, 6); woodpile(o, -6, 10); }
+    if (/MINE/.test(nm)) { crates(o, 8, 4, 6); drums(o, 10, 8, 3); wagon(o, -10, 4, 0.3); }
+    if (/SAWMILL/.test(nm)) { for (let k = 0; k < 5; k++) gpart(o, 0.2, 0.2, 2.4, WOOD[k % 4], 10, 4 + k * 0.35, 0.1); lean(o, -10, 8); }
+    if (/MOTEL/.test(nm)) { bench(o, 6, 8); bench(o, 8, 8); crates(o, -6, 10, 2); board(o, 12, 4); }
+    if (/GAS/.test(nm) || nm === 'GAS STATION') { drums(o, 6, 8, 3); cans(o, 7, 9, 5); board(o, 4, 10); hitch(o, -6, 8); }
+  }
+
+  if (!G.children.length) { /* nothing */ }
+  else {
+    G.updateMatrixWorld(true); const gs = [];
+    for (const q of G.children) { const g = (q.geometry.index ? q.geometry.toNonIndexed() : q.geometry.clone()).applyMatrix4(q.matrix);
+      for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); g.computeVertexNormals();
+      const n = g.attributes.position.count, c = q.material.color, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); gs.push(g); }
+    const mm = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    mm.userData.tris = mm.geometry.attributes.position.count / 3; mm.userData.noBatch = true; scene.add(mm);
+    TOWN_MESH.push({ m: mm, x: 0, z: 0, far: 20000 });
+  }
+}
+
 function tallTick() {   // v0.77 the tall-timber clearing's spruce wall is solid: a wing or the prop into one is a crash (the forest elsewhere stays decoration)
   if (mode !== 'plane' || ac.crashed) return; const p = ac.pos;
   for (const B of BUSH) { if (!B.trees || hyp(p[0] - B.x, p[2] - B.z) > B.hl + 140) continue;
@@ -10655,7 +10757,7 @@ function vegLodGeo(kind) {   // v1.15.1 unit-height low-poly stand-ins (origin a
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(Ix); return g;
 }
 // ---- v1.18.0 2D bushes: crossed quads like the 2D trees, own atlas, own RNG; tags 3/4/5 = the 2D density extras ----
-const BSH = { n: 0, L: 140, far: 330, u: { sprNear: { value: 0 }, sprL: { value: 140 } }, ms: 0, im: [] };
+const BSH = { n: 0, L: 220, far: 560, u: { sprNear: { value: 0 }, sprL: { value: 220 } }, ms: 0, im: [] };   // v1.25.0: bushes fade to 560 m (was 330) so they do not pop from altitude
 function bshAtlas() {
   let sd = 0xb05e; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
   const poly = (c, P) => { g.fillStyle = c; g.beginPath(); P.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.closePath(); g.fill(); };
@@ -11082,7 +11184,7 @@ function folkSeatP(w, h, d) {   // v0.58 the patient on the rear seat (cargo pie
 }
 // ---- the figures at the boards: beside each board (the reader's right), facing out; the nurse by the Dry Fork pad ----
 { for (const S of DLV_STRIPS) { const L = FOLK_L[S.id]; if (!L) continue; const [bx, bz, ry] = S.board, rx = Math.cos(ry), rz = -Math.sin(ry), nx = Math.sin(ry), nz = Math.cos(ry);
-    const f = folkMake(L, 'stand', bx + rx * 1.35 + nx * 0.9, bz + rz * 1.35 + nz * 0.9, ry - 0.35); f.id = S.id; f.S = S; FOLK.figs.push(f); }
+    const f = folkMake(L, 'stand', bx + rx * 1.35 + nx * 0.9, bz + rz * 1.35 + nz * 0.9, ry - 0.35); f.id = S.id; f.S = S; if (S.id === 'HOME') { f.hide = 1; f.g.visible = false; } FOLK.figs.push(f); }   // v1.25.0 Pete is not shown at the home board; his hello + Lily story still play when you walk up
   const D = dlvS('DRYFORK'), ry = D.board[2], rx = Math.cos(ry), rz = -Math.sin(ry), f = folkMake(FOLK_L.NURSE, 'stand', D.pad[0] - rx * 2.6, D.pad[1] - rz * 2.6, ry + 0.4); f.id = 'NURSE'; f.S = D; FOLK.figs.push(f); }
 { const W = 0x8a6a48, Dk = 0x5a4430, BP = [['b', 1.5, 0.05, 0.36, 0, 0.43, -0.13, W], ['b', 1.5, 0.12, 0.03, 0, 0.72, -0.31, W], ['b', 1.5, 0.08, 0.03, 0, 0.88, -0.31, W]];   // v1.13.0 a bench by the board (Dry Fork, the Lodge), someone on it
   for (const sx of [-0.65, 0.65]) BP.push(['b', 0.05, 0.41, 0.05, sx, 0.205, -0.01, Dk], ['b', 0.05, 0.41, 0.05, sx, 0.205, -0.27, Dk], ['b', 0.05, 0.5, 0.04, sx, 0.66, -0.31, Dk]);
@@ -11112,7 +11214,7 @@ function folkTick(dt) {
   const P = playerPos(), foot = mode === 'foot';
   if (FOLK.q.length && (FOLK.q[0].w -= dt) <= 0) { const n = FOLK.q.shift(); if (!n.soft || msgT < 0.5) { say(n.t); msgT = Math.max(msgT, n.soft ? 5 : 7); } }
   let near = null, nd = 4, creek = false; for (let i = 0; i < EMG.jobs.length; i++) if (EMG.jobs[i].emg.joe) creek = true;
-  for (let fi = 0; fi < FOLK.figs.length; fi++) { const f = FOLK.figs[fi], dx = P.x - f.x, dz = P.z - f.z, d = Math.sqrt(dx * dx + dz * dz), vis = d < 200 && !(creek && f.id === 'CREEK'); f.g.visible = vis; (f.N || folkN(f))[3] = d; if (!vis) continue;
+  for (let fi = 0; fi < FOLK.figs.length; fi++) { const f = FOLK.figs[fi], dx = P.x - f.x, dz = P.z - f.z, d = Math.sqrt(dx * dx + dz * dz), vis = d < 200 && !(creek && f.id === 'CREEK'); f.g.visible = vis && !f.hide; (f.N || folkN(f))[3] = d; if (!vis) continue;
     { const R = f.g.rotation; let e = (foot && d < 12 ? Math.atan2(dx, dz) : f.ry0) - R._y; e = Math.atan2(Math.sin(e), Math.cos(e)); if (e > 1e-7 || e < -1e-7) { R._y += e * Math.min(1, dt * (foot && d < 12 ? 3 : 1.5)); R._onChangeCallback(); } }
     if (foot && d < nd) { nd = d; near = f; } folkArm(f, dt); }
   if (near && FOLK.near !== near) { FOLK.near = near; near.wave = 2.2; FOLK.q.push({ t: folkName(near.id) + ': "' + folkLine(near.id) + '"', w: 1.2, soft: 1 }); FOLK.met[near.id] = 1; }   // (a hello waits for a quiet moment)
@@ -13003,7 +13105,7 @@ function shkMake(k, nm, L, o, lx, lz, ry, y) { const c = Math.cos(o.a), s = Math
   b(2.8, 0.1, 1.0, 0, 0.8, 4.85, 0xe0b828); b(1.2, 0.101, 0.98, -0.75, 0.8, 4.85, 0xd8d0b8); for (let k = 0; k < 6; k++) b(0.02, 0.11, 0.98, -1.3 + k * 0.2, 0.8, 4.85, 0xc8c0a8);
   // the extinguisher, a first-aid box, the lectern the catalog lives on
   cy(0.08, 0.5, 4.35, 1.05, 5.78, 0xc02020, 10); b(0.14, 0.06, 0.06, 4.35, 1.34, 5.82, 0x2a2a2a); b(0.3, 0.25, 0.08, 4.35, 1.65, 5.86, 0xf0f0f0); b(0.08, 0.2, 0.01, 4.35, 1.65, 5.815, 0xc02020); b(0.2, 0.06, 0.01, 4.35, 1.65, 5.814, 0xc02020);
-  b(0.5, 0.04, 0.4, 3.25, 0.02, 4.6, 0x4a3a2a); b(0.09, 1.0, 0.09, 3.25, 0.54, 4.65, 0x6b4a2a); b(0.8, 0.035, 0.45, 3.25, 1.08, 4.6, 0x6b4a2a, 0, -0.44); b(0.8, 0.03, 0.03, 3.25, 1.0, 4.38, 0x4a3a2a, 0, -0.44);
+  b(0.5, 0.04, 0.4, 3.25, 0.02, 4.6, 0x4a3a2a); b(0.09, 1.0, 0.09, 3.25, 0.54, 4.65, 0x6b4a2a); b(0.9, 0.04, 0.55, 3.25, 1.06, 4.6, 0x6b4a2a);   // v1.25.0 a flat tabletop (the slanted lectern clipped the catalog)
   // the catalog's spare copies, oil cases and tyres by the door
   for (let k = 0; k < 3; k++) b(0.4, 0.3, 0.3, 4.2, 0.15 + k * 0.3, -4.6 + (k % 2) * 0.04, 0x8a6a40, k * 0.1);
   for (let k = 0; k < 3; k++) cy(0.3, 0.16, 3.4, 0.08 + k * 0.17, -4.4, 0x1a1a1a, 12);
@@ -13014,7 +13116,7 @@ function shkMake(k, nm, L, o, lx, lz, ry, y) { const c = Math.cos(o.a), s = Math
   const s3 = fSign([['WALT\'S SHOP RULES', 40], ['1. CLEAN YOUR TOOLS', 26], ['2. SAFETY WIRE EVERYTHING', 26], ['3. IF IN DOUBT, DON\'T', 26]], 1.2, 0.8); s3.position.set(X0 - 1.6, F + 2.2, Z0 + 5.86); s3.rotation.y = Math.PI; s3.userData.noBatch = true; scene.add(s3); TOWN_MESH.push({ m: s3, x: X0, z: Z0, far: 600 });
   const W = (a, bb, c, d) => [X0 + a, Z0 + bb, X0 + c, Z0 + d];
   SOLID_SEGS.push(W(4.85, -6.1, 4.85, -10.1), W(4.85, 6.1, 4.85, 10.1), W(1.25, -3.95, 2.15, -3.95), W(1.25, -3.25, 2.15, -3.25), W(-1.4, 4.35, 1.4, 4.35), W(-1.4, 5.35, 1.4, 5.35), W(0.0, -2.62, 0.8, -2.62), W(0.0, -2.18, 0.8, -2.18));
-  SHOPK.GUS = shkMake('hangar', 'GUS', { sk: 0xd8a888, sh: 0x3a4a6a, tr: 0x3a4a6a, hat: 'cap', hc: 0xb8302a, s: 1.0, beard: 0x8a7a6a }, { x: X0, z: Z0, a: 0, w: 9.2, d: 12 }, 2.75, -2.4, Math.PI / 2, F); SHOPK.GUS.free = 1; }
+  SHOPK.GUS = shkMake('hangar', 'GUS', { sk: 0xd8a888, sh: 0x3a4a6a, tr: 0x3a4a6a, hat: 'cap', hc: 0xb8302a, s: 1.0, beard: 0x8a7a6a }, { x: X0, z: Z0, a: 0, w: 9.2, d: 12 }, 2.75, -2.4, Math.PI / 2, F); SHOPK.GUS.free = 1; SHOPK.GUS.f.hide = 1; SHOPK.GUS.f.g.visible = false; }   // v1.25.0 no figure; greetings + thanks still fire
 // ---- the CATALOG: a ring binder on the lectern. Left page = the service sheet (oil, tyres + brakes, repairs, the 100-hour), right page = the parts sheet (the five parts + the two gear kits).
 // The two boards that stood out front are gone; their canvases + all their logic (prices, rows, pokes, the redraws) now live on these pages, and follow the binder wherever it is.
 // VR: grip it anywhere and read it in your hand, poke a price with the other hand; let go over the stand and it goes back, anywhere else it drops (and waits). Desktop: E looking at it holds it up, , / . page, 1-4 / 1-7, E puts it back.
@@ -13027,9 +13129,9 @@ CAT.HF = FUEL_ST.find(F => F.id === 'HOME');
   const pL = page(H.m.material, -1), pR = page(UPB.m.material, 1);
   scene.remove(H.G); scene.remove(UPB.G); H.m = pL; H.PW = PW; H.PH = PH; UPB.m = pR; UPB.PW = PW; UPB.PH = PH;
   G.traverse(o => { o.userData.noBatch = true; }); scene.add(G); CAT.G = G; CAT.pages = [pL, pR]; CAT.cov = cov;
-  const F = HANGAR.y + 0.2, n = CAT.n.set(0, Math.cos(-0.44), Math.sin(-0.44)); CAT.rest.set(HANGAR.x + 3.25, F + 1.08, HANGAR.z + 4.6).addScaledVector(n, 0.03); CAT.look.copy(CAT.rest).add(n); }
+  const F = HANGAR.y + 0.2; CAT.n.set(0, 1, 0); CAT.top = F + 1.08; CAT.rest.set(HANGAR.x + 3.25, CAT.top + 0.012, HANGAR.z + 4.6); CAT.look.copy(CAT.rest).add(CAT.n); }   // v1.25.0 rest origin sits 1.2 cm above the table (the covers' underside)
 function catWorld(v) { return CAT.st === 'desk' ? camera.getWorldPosition(v) : CAT.st === 'hand' ? CAT.g.getWorldPosition(v) : v.copy(CAT.G.position); }
-function catPut() { const G = CAT.G; if (!G || CAT.st === 'rest') return; CAT.st = 'rest'; CAT.g = null; CAT.vy = 0; if (G.parent !== scene) scene.add(G); G.position.copy(CAT.rest); G.up.set(0, 1, 0); G.lookAt(CAT.look); }
+function catPut() { const G = CAT.G; if (!G || CAT.st === 'rest') return; CAT.st = 'rest'; CAT.g = null; CAT.vy = 0; if (G.parent !== scene) scene.add(G); G.position.copy(CAT.rest); G.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ'); }   // v1.25.0 pages-up, flat, titles toward the hangar floor
 function catDesk() { const G = CAT.G; CAT.st = 'desk'; CAT.g = null; camera.add(G); G.rotation.set(0, 0, 0); G.position.set(CAT.pg ? -0.188 : 0.188, -0.03, -0.46); sfx('pick');
   if (!CAT.saidD) { CAT.saidD = 1; say('THE HANGAR CATALOG - , / . TURNS TO SERVICE / PARTS, 1-4 OR 1-7 BUYS, E PUTS IT BACK'); } }
 const CAT_MS = new Float64Array(3), _ctA = new THREE.Vector3(), _ctB = new THREE.Vector3(), _ctR = new THREE.Raycaster(), _ctH = [];
@@ -13052,10 +13154,10 @@ function catKey(e) {
 function catTick(dt) { if (CAT.st !== 'rest') catMove(dt); catNear(); }   // (split small so each part stays optimised: no heap numbers per frame)
 function catMove(dt) {
   const G = CAT.G; if (mode !== 'foot' || TRK.in) { catPut(); return; }
-  if (CAT.st === 'fall') { const p = G.position, inH = Math.abs(p.x - HANGAR.x) < 4.6 && Math.abs(p.z - HANGAR.z) < 6, g0 = groundY(p.x, p.z), sa = supAt(p.x, p.z, p.y, true), r = (inH && sa < g0 + 0.02 ? Math.max(g0, HANGAR.y + 0.2) : sa) + 0.012;   // (the hangar slab: its top)
-    CAT.vy -= 9.81 * dt; p.y += CAT.vy * dt; if (p.y <= r) { p.y = r; if (CAT.vy < -1) sfx('thud', p); CAT.vy = 0; CAT.st = 'floor'; G.rotation.set(-Math.PI / 2, G.rotation.y, 0, 'YXZ'); } }
+  if (CAT.st === 'fall') { const p = G.position, inH = Math.abs(p.x - HANGAR.x) < 4.6 && Math.abs(p.z - HANGAR.z) < 6, onT = Math.abs(p.x - (HANGAR.x + 3.25)) < 0.5 && Math.abs(p.z - (HANGAR.z + 4.6)) < 0.35, g0 = groundY(p.x, p.z), sa = supAt(p.x, p.z, p.y, true), r = (onT ? CAT.top : (inH && sa < g0 + 0.02 ? Math.max(g0, HANGAR.y + 0.2) : sa)) + 0.012;   // v1.25.0 lands on the catalog table; else the hangar slab
+    CAT.vy -= 9.81 * dt; p.y += CAT.vy * dt; if (p.y <= r) { p.y = r; if (CAT.vy < -1) sfx('thud', p); CAT.vy = 0; CAT.st = 'floor'; G.rotation.set(-Math.PI / 2, onT ? Math.PI : G.rotation.y, 0, 'YXZ'); } }
   else if (CAT.st === 'desk') { const x = CAT.pg ? -0.188 : 0.188; G.position.x += (x - G.position.x) * Math.min(1, dt * 10);
-    playerPos(); const ax = PP.x - CAT.rest.x, az = PP.z - CAT.rest.z; if (ax * ax + az * az > 36) { catPut(); say('THE CATALOG IS BACK ON ITS STAND'); } }
+    playerPos(); const ax = PP.x - CAT.rest.x, az = PP.z - CAT.rest.z; if (ax * ax + az * az > 36) { catPut(); say('THE CATALOG IS BACK ON THE TABLE'); } }
 }
 function catNear() {
   playerPos(); catWorld(_ctA); const ex = PP.x - _ctA.x, ez = PP.z - _ctA.z, d2 = ex * ex + ez * ez; CAT_MS[2] = Math.sqrt(d2);
@@ -13081,7 +13183,7 @@ function shkThank(K) { if (!K) return; K.f.wave = 2.2; FOLK.q.push({ t: K.nm + '
 function shkNear(r) { playerPos(); let b = null, bd = r * r; for (const K of SHOPK) { const dx = PP.x - K.f.x, dz = PP.z - K.f.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; b = K; } } return b; }
 function shkTick(dt) {
   const t0 = performance.now(), foot = mode === 'foot' && !TRK.in; playerPos();
-  for (let i = 0; i < SHOPK.length; i++) { const K = SHOPK[i], f = K.f, dx = PP.x - f.x, dz = PP.z - f.z, d = Math.sqrt(dx * dx + dz * dz), vis = d < 110; f.g.visible = vis; (f.N || folkN(f))[3] = d; if (!vis) continue;
+  for (let i = 0; i < SHOPK.length; i++) { const K = SHOPK[i], f = K.f, dx = PP.x - f.x, dz = PP.z - f.z, d = Math.sqrt(dx * dx + dz * dz), vis = d < 110; f.g.visible = vis && !f.hide; (f.N || folkN(f))[3] = d; if (!vis) continue;
     { const R = f.g.rotation, near = foot && d < 7; let e = (near ? Math.atan2(dx, dz) : f.ry0) - R._y; e = Math.atan2(Math.sin(e), Math.cos(e)); if (near && !K.free && (e > 1.3 || e < -1.3)) e = 0;   // (behind the counter: he won't spin round)
       if (e > 1e-7 || e < -1e-7) { R._y += e * Math.min(1, dt * (near ? 3 : 1.5)); R._onChangeCallback(); } }
     if (foot && d < (K.k === 'feed' ? 7.6 : K.k === 'diner' ? 6 : 3.4) && !K.met) { const ox = PP.x - K.o.x, oz = PP.z - K.o.z, lx = ox * K.c - oz * K.s, lz = ox * K.s + oz * K.c; if (Math.abs(lx) < K.o.w / 2 && Math.abs(lz) < K.o.d / 2 + 0.5) { K.met = 1; shkSay(K, shkLine(K)); } }
@@ -13306,7 +13408,7 @@ WARM.jobs.push(() => { if (CLOUDS.im) cldWarm(CLOUDS.im); if (FR.cl) cldWarm(FR.
 WARM.sc.background = new THREE.Color(0x30404c);
 
 function gfxLabel(k) { if (k === 'hx') return HX.gain ? Math.round(HX.gain * 100) + '%' : 'OFF'; const o = GFX_OPT.find(r => r[0] === k), i = o[2].findIndex(v => Math.abs(v - GFX[k]) < 1e-6); return i >= 0 ? o[3][i] : GFX[k] > o[2][o[2].length - 1] ? 'ULTRA' : String(GFX[k]); }
-function gfxSave() { try { localStorage.setItem('bp_gfx', JSON.stringify(Object.assign({ v: 121 }, GFX))); } catch (e) { } }
+function gfxSave() { try { localStorage.setItem('bp_gfx', JSON.stringify(Object.assign({ v: 125 }, GFX))); } catch (e) { } }
 function gfxSet(k, v, quiet) {
   if (k === 'hx') { HX.cycle(); return; }
   GFX[k] = v; gfxSave(); gfxApply(k);
