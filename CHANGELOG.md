@@ -2,6 +2,16 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.24.0 – story playthrough (VD-13)
+
+Neil's t302 / VD-13 brief, on top of v1.23.1 (9f8d385). An automated full story playthrough (every chapter and GOAL step, the truck start, shop purchases, hunting, a medevac or SAR call, Dr Kane's Moosehide Hill chain, day and night, save/load at checkpoints) using the desktop simulated-hands harness (`HANDS.force`). The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, the same as v1.23.1). **No story restart is needed:** v1.23.1 story and free-play saves load on the same step with the same save keys.
+
+The run (92 checks, 0 fails, about 3 minutes) goes through the game's own triggers: a new story starts in Walt's pickup on the ridge lane at dawn (GOAL 17); parking on the hangar pad opens the bank letter; the letter, Walt's logbook and the photo, the six town clues, the glint, Pete's call, the wheel-skis at the hangar catalog, the search cache, the ski-shelf landing, the Norseman and Voss's ending all fire as designed. Rifle, binoculars and ammo buy at the Dry Fork hardware counter (a new story owns none of them). All five Moosehide jobs post and complete after three ordinary deliveries. Hunting and emergency jobs accept and finish. Night over the north ice tells you to wait for daylight; the cowling only glints with the sun up. Mid-drive, post-clue and epilogue save/load keep the GOAL step, cash, ownership and Moosehide progress.
+
+No game bugs turned up that needed a code change. (A first harness pass failed to fit the wheel-skis only because the Cub was still rolling after a teleport next to the hangar; with it stopped, engine off and you on foot at Home, buy + fit works.) Halvorsen and North-West Shore sometimes had no ordinary inbound cargo offers during a busy playthrough, so trust was topped up there; the gossip still played. That is reported as a design question, not a change.
+
+Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8` unchanged, W&B pass, lint 25, favicon-only 404. tstory1240 92/0 in 179 s. tperf2 submit vs v1.23.1 (same cameras, forced every-other-frame shadow): cockpit 3.91→3.77 ms, 400 m 3.30→3.18, job board 3.55→3.31, lake 2.64→2.66 (draw calls 153/99/108/70 and triangles 390k/370k/343k/264k unchanged). g1240 default PCVR paths under 32 B/frame (0.01 / 15.59 / 25.00 / 12.67 / 13.71 / 13.13); optional grass LOW 50.78 B is the same known fail as v1.23.1. handsexact EXACT `348cc2f00f0127fc393fb0bc0b5e6bc1` 5/5. t91 4/1 (known keys.length). t911 4/0. 329 shader programs, none after warm-up. tsave276 7/7, no new save keys.
+
 ## v1.23.1 – submit cost (south-river corridor)
 
 Neil's t300 perf pass, on top of v1.23.0 (af7ff3f). The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, the same as v1.23.0). **No story restart is needed.**
