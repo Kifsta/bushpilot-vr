@@ -2,6 +2,10 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## Wildlife branch – Steller's jays at the home hangar
+
+Test placement on the `wildlife` branch (not a main release). A life-size perched Steller's jay sits on a short post and rail at the home hangar's front-left corner (looking out the door), playing its `idle` clip, and a flying jay circles the base (20 m radius, 9 m up, 9 m/s, banking into the turn, flap/glide crossfades). Both can be spotted with the existing binoculars as STELLER'S JAY (the 40 m minimum range is waived for them). Textures on the in-game copies are 1024. The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed:** no new save keys; existing story and free-play saves load as before.
+
 ## v1.24.0 – story playthrough (VD-13)
 
 Neil's t302 / VD-13 brief, on top of v1.23.1 (9f8d385). An automated full story playthrough (every chapter and GOAL step, the truck start, shop purchases, hunting, a medevac or SAR call, Dr Kane's Moosehide Hill chain, day and night, save/load at checkpoints) using the desktop simulated-hands harness (`HANDS.force`). The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, the same as v1.23.1). **No story restart is needed:** v1.23.1 story and free-play saves load on the same step with the same save keys.

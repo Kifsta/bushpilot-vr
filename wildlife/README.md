@@ -2,7 +2,7 @@
 
 Test batch of five low-poly, flat-colour, real-world-size animals for Bush Pilot VR, plus the lab and the design for the full 47-species set.
 
-**This branch does not change the game.** `index.html` is untouched. Play the lab, not a live build, until the sound pass is done and this look is signed off.
+**This branch now also places two test Steller's jays at the home hangar** (a perched idle bird on a post by the entrance, and a flyer circling the base) so they can be viewed in the live build via `play-local.bat`. The lab is unchanged. This is not merged to `main`.
 
 ## View the lab
 

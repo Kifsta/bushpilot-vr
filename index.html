@@ -8688,11 +8688,15 @@ function binoSpot() {   // what's in the middle of the view: deer (count + range
   for (const a of DEER.list) if (a.state !== 'gone' && a.cd < DEER.FAR) look(a.x, a.y + 0.9, a.z, { deer: a });
   for (const S of DLV_STRIPS) look(S.x, groundY(S.x, S.z) + 2, S.z, { S });
   emgBino(look);   // v0.58 an overdue party
+  const jLook = (x, y, z, f) => { const dx = x - _bv.x, dy = y - _bv.y, dz = z - _bv.z, L = hyp(dx, dy, dz); if (L < 1.5 || L > 4000) return; const a = Math.acos(clamp((dx * _bd.x + dy * _bd.y + dz * _bd.z) / L, -1, 1)); if (a < ba) { ba = a; best = [f, L]; } };
+  if (JAY.perch) { JAY.perch.getWorldPosition(JAY._p); jLook(JAY._p.x, JAY._p.y + 0.15, JAY._p.z, { jay: 'perch' }); }
+  if (JAY.fly) { JAY.fly.getWorldPosition(JAY._p); jLook(JAY._p.x, JAY._p.y, JAY._p.z, { jay: 'fly' }); }
   if (!best) { BINO.last = ''; return; }
   const [f, L] = best, rng = L < 1000 ? Math.round(L / 10) * 10 + ' M' : (L / 1000).toFixed(1) + ' KM';
   let t, key;
   if (f.sar) { emgSpot(f.sar, 'BINOCULARS, ' + rng); BINO.last = 'sar'; return; }   // v0.58
-  if (f.deer) { const H = DEER_HERDS[f.deer.h], n = DEER.list.filter(a => a.h === f.deer.h && a.state !== 'gone' && a.state !== 'dead').length, st = DEER.list.some(a => a.h === f.deer.h && a.sp === 'stag' && a.state !== 'gone' && a.state !== 'dead');
+  if (f.jay) { key = 'jay' + f.jay; t = 'BINOCULARS: A STELLER\'S JAY' + (f.jay === 'fly' ? ', IN FLIGHT' : ', PERCHED') + ' - ' + rng; }
+  else if (f.deer) { const H = DEER_HERDS[f.deer.h], n = DEER.list.filter(a => a.h === f.deer.h && a.state !== 'gone' && a.state !== 'dead').length, st = DEER.list.some(a => a.h === f.deer.h && a.sp === 'stag' && a.state !== 'gone' && a.state !== 'dead');
     key = 'd' + f.deer.h + n; t = 'BINOCULARS: ' + (f.deer.state === 'dead' ? 'YOUR ' + DSP[f.deer.sp].name + ', DOWN' : n + ' DEER' + (st ? ' (A STAG)' : '') + (f.deer.state === 'flee' ? ', RUNNING' : f.deer.head < -1 ? ', GRAZING' : '')) + ' - ' + rng + ' - ' + H.name; }
   else { const S = f.S; key = 's' + S.id + S.found; if (S.site && !S.found && L < 1500) { bushFind(S); return; }
     t = 'BINOCULARS: ' + (S.site && !S.found ? 'A CLEARING - SOMETHING BUILT THERE' : S.name + (S.site ? ' (' + S.B.cust + ')' : '')) + ' - ' + rng; }
@@ -9631,7 +9635,7 @@ for (const S of FISH.shop) { const it = S.items[0], g = mergeGeometries([['c', 0
 function fScaleGrab(g, p) { for (const S of FISH.shop) if (S.scale && p.distanceTo(S.scale) < 0.18) { fSell(S); HX.pulse(g, 0.4, 20, 'sell'); return true; } return false; }
 fOrderNew();
 function huntExit() { binoPut('hip'); }
-function huntTick(dt, vrOn) { rflTick(dt, vrOn); deerTick(dt); if (typeof faunaTick === 'function') faunaTick(dt); binoTick(dt, vrOn); }
+function huntTick(dt, vrOn) { rflTick(dt, vrOn); deerTick(dt); if (typeof faunaTick === 'function') faunaTick(dt); jayTick(dt); binoTick(dt, vrOn); }
 function huntSave() { return { ow: (OWN.r ? 1 : 0) | (OWN.b ? 2 : 0), rp: RFL.place === 'desk' || RFL.place === 'vr' ? 'back' : RFL.place, gp: RFL.place === 'ground' ? RFL.gp.map(r3) : undefined, gry: RFL.place === 'ground' ? r3(RFL.gry) : undefined,
   tube: RFL.tube, ch: RFL.ch ? 1 : 0, ck: RFL.cocked ? 1 : 0, sp: RFL.spare, k: HUNT.kills, sb: STORE.n }; }   // v0.70 sb: boxes waiting on the Dry Fork counter
 function huntLoad(d) {
@@ -9805,6 +9809,77 @@ const HANGAR = { x: -25.5, z: -9, ry: Math.PI / 2 };
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.38), new THREE.MeshBasicMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })); s.position.set(X0 + 4.74, y0 + 4.38, Z0); s.rotation.y = Math.PI / 2; s.userData.noBatch = true; scene.add(s); }
   SOLID_SEGS.push([X0 - 4.6, Z0 - 6, X0 - 4.6, Z0 + 6], [X0 - 4.6, Z0 - 6, X0 + 4.6, Z0 - 6], [X0 - 4.6, Z0 + 6, X0 + 4.6, Z0 + 6]);
   }
+// ================= wildlife branch: Steller's jays at the home hangar (test placement; not a main release) =================
+// No new save keys: both birds are always here. Existing story / free-play saves load as before (no restart).
+const JAY = {
+  R: 20, H: 9, SPD: 9, BANK: Math.atan(81 / (20 * 9.81)),
+  CX: HANGAR.x + 8, CZ: HANGAR.z,
+  PX: HANGAR.x + 4.55, PZ: HANGAR.z - 5.5, RAIL: 1.16,
+  FWD: 0, PERCH_YAW: -Math.PI / 2,
+  FLAP: 2, GLIDE: 4, XFADE: 0.25,
+  ang: 0, mode: 'flap', tMode: 0,
+  perch: null, fly: null, post: null,
+  mxP: null, mxF: null, actFlap: null, actGlide: null,
+  _e: new THREE.Euler(0, 0, 0, 'YXZ'), _p: new THREE.Vector3()
+};
+function jayMat(root) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = false; o.frustumCulled = true; o.userData.noBatch = true;
+    const old = o.material, map = old && old.map;
+    if (map) map.colorSpace = THREE.SRGBColorSpace;
+    o.material = new THREE.MeshLambertMaterial({ map: map || null, color: map ? 0xffffff : ((old && old.color) || 0x2244aa), flatShading: true });
+    if (old && old !== o.material) old.dispose();
+  });
+}
+function jayPost() {
+  const y0 = HANGAR.y + 0.2, wood = mat(0x6e5a44), G = new THREE.Group();
+  G.position.set(JAY.PX, y0, JAY.PZ); G.userData.noBatch = true;
+  const post = box(0.12, JAY.RAIL, 0.12, wood, 0, JAY.RAIL * 0.5, 0, G);
+  const rail = box(0.08, 0.06, 0.7, wood, 0, JAY.RAIL - 0.03, 0.25, G);
+  post.castShadow = post.receiveShadow = rail.castShadow = rail.receiveShadow = true;
+  post.userData.noBatch = rail.userData.noBatch = true;
+  scene.add(G); JAY.post = G;
+}
+function jayClip(g, name) { return (g.animations || []).find(c => c.name === name) || null; }
+function jayLoad() {
+  jayPost();
+  import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+    const L = new GLTFLoader(), fail = (e) => console.error('jay glb', e);
+    L.load('wildlife/glb/steller_jay_perch.glb', g => {
+      const m = g.scene; jayMat(m); m.rotation.y = JAY.PERCH_YAW;
+      m.position.set(0, JAY.RAIL, 0.25); JAY.post.add(m); JAY.perch = m;
+      const clip = jayClip(g, 'idle');
+      if (clip) { JAY.mxP = new THREE.AnimationMixer(m); const a = JAY.mxP.clipAction(clip); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); }
+    }, undefined, fail);
+    L.load('wildlife/glb/steller_jay_fly.glb', g => {
+      const m = g.scene; jayMat(m); scene.add(m); JAY.fly = m;
+      JAY.mxF = new THREE.AnimationMixer(m);
+      const flap = jayClip(g, 'flap'), glide = jayClip(g, 'glide');
+      if (flap) { JAY.actFlap = JAY.mxF.clipAction(flap); JAY.actFlap.setLoop(THREE.LoopRepeat, Infinity); }
+      if (glide) { JAY.actGlide = JAY.mxF.clipAction(glide); JAY.actGlide.setLoop(THREE.LoopRepeat, Infinity); }
+      if (JAY.actFlap) JAY.actFlap.play();
+      JAY.mode = 'flap'; JAY.tMode = 0;
+    }, undefined, fail);
+  }).catch(e => console.error('jay loader', e));
+}
+function jayTick(dt) {
+  if (JAY.mxP) JAY.mxP.update(dt);
+  if (!JAY.mxF || !JAY.fly) return;
+  JAY.mxF.update(dt);
+  JAY.tMode += dt;
+  const t = JAY.tMode % (JAY.FLAP + JAY.GLIDE), want = t < JAY.FLAP ? 'flap' : 'glide';
+  if (want !== JAY.mode && JAY.actFlap && JAY.actGlide) {
+    const from = JAY.mode === 'flap' ? JAY.actFlap : JAY.actGlide, to = want === 'flap' ? JAY.actFlap : JAY.actGlide;
+    to.reset().play(); from.crossFadeTo(to, JAY.XFADE, false); JAY.mode = want;
+  }
+  JAY.ang += JAY.SPD / JAY.R * dt;
+  const ca = Math.cos(JAY.ang), sa = Math.sin(JAY.ang);
+  JAY.fly.position.set(JAY.CX + ca * JAY.R, groundY(JAY.CX, JAY.CZ) + JAY.H, JAY.CZ + sa * JAY.R);
+  JAY._e.set(0.08, Math.atan2(-sa, ca) + JAY.FWD, JAY.BANK);
+  JAY.fly.rotation.copy(JAY._e);
+}
+jayLoad();
 // ---- the fuel drums: home's is the v0.45 pump; one each by the job boards at the other three main strips ----
 function ecoDrum(p) { const G = new THREE.Group(), red = mat(0xb02a1c), dk = mat(0x2b2b2b);
   G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 12).translate(0, 0.44, 0), red)); for (const y of [0.29, 0.59]) G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12).translate(0, y, 0), dk));
