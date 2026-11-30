@@ -4,8 +4,16 @@
 // impostors (raw albedo + camera-space normal atlas, lit with the world's VL +
 // height fog). No credit spend; no new save keys.
 //
-// L[0] -> conifer (mix snag/birch), L[1] -> conifer2 (same mix), L[2]+L[3] ->
-// birch/snag. Bushes stay on the 2D path. Only in-range LODs are packed.
+// 2D billboard types (4-cell tree atlas + 4-cell bush atlas) and TREE3D map:
+//   FOREST2D L[0]  4-tier spruce #284d2e/#1b3822  -> conifer  (3% birch, 5% snag)
+//   FOREST2D L[1]  5-tier spruce #2d5532/#1f3f26  -> conifer2 (same mix)
+//   FOREST2D L[2]  deciduous     #55803a/#3f6430  -> birch    (4% snag)
+//   FOREST2D L[3]  deciduous     #6f8a34/#556c28  -> birch, yellow-green tint (4% snag)
+//   BUSH2D   0..3  shrub/juniper/berry/sage       -> stay 2D (ground clutter)
+// Lighting: 2D cards use normals-up, so a Lambert 3D tree reads much darker in
+// VR (undersides, trunks, inner volume). Mesh + impostor mix toward that
+// billboard light and apply a modest gain so the stand matches or slightly
+// exceeds the 2D cards under the same sun / hemi, with fades still matched.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -41,6 +49,8 @@ const api = {
   pack,
   stats,
   setEnabled,
+  setLook,
+  look,
 };
 
 let ctx = null;
@@ -127,12 +137,16 @@ function makeMeshMaterial() {
       fogNear: { value: 1 },
       fogFar: { value: 8000 },
       fogDensity: { value: 0 },
+      uFill: { value: 0.62 },
+      uGain: { value: 1.32 },
     },
     vertexShader: /* glsl */`
+      attribute vec3 aTint;
       uniform float uOutS, uOutE;
       uniform float uSwT, uSwK, uSwH, uSwA, uSwB, uSwF;
       uniform vec3 vlS, vlG, vlC, vlD;
       varying vec3 vColor;
+      varying vec3 vTint;
       varying vec3 vN;
       varying vec3 vWorldPos;
       varying float vFade;
@@ -140,6 +154,7 @@ function makeMeshMaterial() {
       #include <fog_pars_vertex>
       void main() {
         vColor = color;
+        vTint = aTint;
         vec3 pos = position;
         #ifdef USE_INSTANCING
           {
@@ -175,7 +190,9 @@ function makeMeshMaterial() {
       #include <common>
       #include <fog_pars_fragment>
       uniform vec3 vlS, vlG, vlC, vlD;
+      uniform float uFill, uGain;
       varying vec3 vColor;
+      varying vec3 vTint;
       varying vec3 vN;
       varying vec3 vWorldPos;
       varying float vFade;
@@ -203,8 +220,10 @@ function makeMeshMaterial() {
         if (vFade < 0.02) discard;
         if (vFade < 0.999 && vFade < worldDither(vWorldPos)) discard;
         vec3 n = normalize(vN);
-        vec3 albedo = toLinear(vColor);
-        vec3 lit = albedo * (mix(vlG, vlS, 0.5 + 0.5 * n.y) + vlC * max(dot(n, vlD), 0.0)) * 0.3183099;
+        vec3 albedo = toLinear(vColor * vTint);
+        vec3 nTerm = mix(vlG, vlS, 0.5 + 0.5 * n.y) + vlC * max(dot(n, vlD), 0.0);
+        vec3 upTerm = mix(vlG, vlS, 1.0) + vlC * max(vlD.y, 0.0);
+        vec3 lit = albedo * mix(nTerm, upTerm, uFill) * 0.3183099 * uGain;
         gl_FragColor = vec4(lit, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -242,11 +261,15 @@ function makeImpostorMaterial(tex, ntex) {
       fogNear: { value: 1 },
       fogFar: { value: 8000 },
       fogDensity: { value: 0 },
+      uFill: { value: 0.62 },
+      uGain: { value: 1.32 },
     },
     vertexShader: /* glsl */`
       attribute float aSpecies;
+      attribute vec3 aTint;
       uniform float uOutS, uOutE;
       varying float vSpecies;
+      varying vec3 vTint;
       varying float vFade;
       varying vec3 vTreeCenter;
       varying vec2 vQuad;
@@ -257,6 +280,7 @@ function makeImpostorMaterial(tex, ntex) {
       #include <fog_pars_vertex>
       void main() {
         vSpecies = aSpecies;
+        vTint = aTint;
         vec3 instPos = vec3(0.0);
         float instSX = 1.0, instSY = 1.0;
         #ifdef USE_INSTANCING
@@ -281,10 +305,12 @@ function makeImpostorMaterial(tex, ntex) {
       #include <common>
       #include <fog_pars_fragment>
       uniform vec3 vlS, vlG, vlC, vlD;
+      uniform float uFill, uGain;
       uniform sampler2D uMap;
       uniform sampler2D uNMap;
       uniform float uCols, uRows, uNViews, uNYaw;
       varying float vSpecies;
+      varying vec3 vTint;
       varying float vFade;
       varying vec3 vTreeCenter;
       varying vec2 vQuad;
@@ -361,9 +387,11 @@ function makeImpostorMaterial(tex, ntex) {
         float a = clamp((tex.a - 0.38) / max(fwidth(tex.a), 1e-4) + 0.5, 0.0, 1.0);
         if (vFade < 0.999) a *= step(worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vFade);
         if (a < 0.5) discard;
-        vec3 albedo = toLinear(tex.rgb);
+        vec3 albedo = toLinear(tex.rgb * vTint);
         vec3 nWorld = normalize(-nc.x * vCamRight - nc.y * vCamUp + nc.z * (-vCamFwd));
-        vec3 lit = albedo * (mix(vlG, vlS, 0.5 + 0.5 * nWorld.y) + vlC * max(dot(nWorld, vlD), 0.0)) * 0.3183099;
+        vec3 nTerm = mix(vlG, vlS, 0.5 + 0.5 * nWorld.y) + vlC * max(dot(nWorld, vlD), 0.0);
+        vec3 upTerm = mix(vlG, vlS, 1.0) + vlC * max(vlD.y, 0.0);
+        vec3 lit = albedo * mix(nTerm, upTerm, uFill) * 0.3183099 * uGain;
         gl_FragColor = vec4(lit, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -406,7 +434,7 @@ function collectPlacements() {
       const sz = Math.hypot(F[o + 8], F[o + 9], F[o + 10]) || 1;
       const yaw = Math.atan2(F[o + 2] / sx, F[o] / sx);
       const sp = mixSpecies(list, x, z);
-      rec.push({ x, y, z, yaw, sx, sy, sz, sp, tag: tag ? (tag[i] || 0) : 0 });
+      rec.push({ x, y, z, yaw, sx, sy, sz, sp, list, tag: tag ? (tag[i] || 0) : 0 });
     }
   }
   return rec;
@@ -417,7 +445,7 @@ function buildSoA(rec) {
   const T = {
     n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
     yaw: new Float32Array(n), scX: new Float32Array(n), scY: new Float32Array(n), scZ: new Float32Array(n), midY: new Float32Array(n),
-    sp: new Uint8Array(n), tag: new Uint8Array(n), near: new Int8Array(n),
+    sp: new Uint8Array(n), list: new Uint8Array(n), tag: new Uint8Array(n), near: new Int8Array(n),
     cells: new Map(),
   };
   T.near.fill(-1);
@@ -426,7 +454,7 @@ function buildSoA(rec) {
   for (let i = 0; i < n; i++) {
     const r = rec[i];
     T.x[i] = r.x; T.y[i] = r.y; T.z[i] = r.z;
-    T.yaw[i] = r.yaw; T.sp[i] = r.sp; T.tag[i] = r.tag;
+    T.yaw[i] = r.yaw; T.sp[i] = r.sp; T.list[i] = r.list; T.tag[i] = r.tag;
     const spn = meta.species[SPECIES[r.sp]] || {};
     const sm = spn.size_m || [4.6, 4.6, UNIT_H[r.sp]];
     T.scX[i] = r.sx / (sm[0] || 4.6);
@@ -537,6 +565,10 @@ function makeMeshes(glbs, alb, nrm) {
       im.userData.noCast = true;
       im.userData.noBatch = true;
       im.name = 'TREE3D_' + SPECIES[s] + '_LOD' + l;
+      const tintArr = new Float32Array(cap * 3); tintArr.fill(1);
+      const tint = new THREE.InstancedBufferAttribute(tintArr, 3);
+      tint.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute('aTint', tint);
       scene.add(im);
       meshes[s + '_' + l] = im;
     }
@@ -546,6 +578,10 @@ function makeMeshes(glbs, alb, nrm) {
   const aSp = new THREE.InstancedBufferAttribute(new Float32Array(nImp), 1);
   aSp.setUsage(THREE.DynamicDrawUsage);
   quad.setAttribute('aSpecies', aSp);
+  const aTnArr = new Float32Array(nImp * 3); aTnArr.fill(1);
+  const aTn = new THREE.InstancedBufferAttribute(aTnArr, 3);
+  aTn.setUsage(THREE.DynamicDrawUsage);
+  quad.setAttribute('aTint', aTn);
   const im = new THREE.InstancedMesh(quad, mats.imp, nImp);
   im.frustumCulled = false;
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -570,6 +606,18 @@ function hideLegacy(hide) {
       if (hide) { k.im.count = 0; k.im.visible = false; }
     }
   }
+}
+
+
+function look() {
+  const m = mats.lod0 || mats.imp;
+  return m && m.uniforms.uGain ? { fill: m.uniforms.uFill.value, gain: m.uniforms.uGain.value } : null;
+}
+
+function setLook(fill, gain) {
+  if (fill != null) for (const k in mats) if (mats[k].uniforms.uFill) mats[k].uniforms.uFill.value = fill;
+  if (gain != null) for (const k in mats) if (mats[k].uniforms.uGain) mats[k].uniforms.uGain.value = gain;
+  return look();
 }
 
 function setEnabled(on) {
@@ -710,12 +758,21 @@ function pack() {
   const quad = meta.quad;
   const cy = SPECIES.map(sp => (meta.species[sp] && meta.species[sp].center_y) || (UNIT_H[SPECIES.indexOf(sp)] * 0.5));
 
+  // L[3] is the yellower 2D deciduous card (#6f8a34 vs L[2] #55803a). Same birch
+  // mesh / impostor, tinted; snags keep a neutral tint.
+  const tintOf = (i) => (T.sp[i] === 2 && T.list[i] === 3) ? [1.26, 1.10, 0.90] : [1, 1, 1];
+  const writeTint = (attr, slot, i) => {
+    const t3 = tintOf(i);
+    const a = attr.array, o = slot * 3;
+    a[o] = t3[0]; a[o + 1] = t3[1]; a[o + 2] = t3[2];
+  };
   const writeMesh = (s, l, i) => {
     const k = s + '_' + l;
     const im = meshes[k];
     const slot = packed[k];
     if (slot >= im.instanceMatrix.count) return;
     writeTRS(im.instanceMatrix.array, slot, T.x[i], T.y[i], T.z[i], T.yaw[i], T.scX[i], T.scY[i], T.scZ[i]);
+    writeTint(im.geometry.attributes.aTint, slot, i);
     packed[k] = slot + 1;
   };
   const writeImp = (i) => {
@@ -726,6 +783,7 @@ function pack() {
     const sy = quad * T.scY[i];
     writeTRS(im.instanceMatrix.array, slot, T.x[i], T.midY[i], T.z[i], 0, sx, sy, sx);
     im.geometry.attributes.aSpecies.setX(slot, T.sp[i]);
+    writeTint(im.geometry.attributes.aTint, slot, i);
     packed.imp = slot + 1;
   };
 
@@ -758,6 +816,11 @@ function pack() {
         const M = im.instanceMatrix;
         if (M.addUpdateRange) { M.clearUpdateRanges(); M.addUpdateRange(0, c * 16); }
         M.needsUpdate = true;
+        const tn = im.geometry.attributes.aTint;
+        if (tn) {
+          if (tn.addUpdateRange) { tn.clearUpdateRanges(); tn.addUpdateRange(0, c * 3); }
+          tn.needsUpdate = true;
+        }
         draws++;
         tris += c * (triPer[k] || 0);
       }
@@ -774,6 +837,11 @@ function pack() {
       if (M.addUpdateRange) { M.clearUpdateRanges(); M.addUpdateRange(0, c * 16); }
       M.needsUpdate = true;
       im.geometry.attributes.aSpecies.needsUpdate = true;
+      const tn = im.geometry.attributes.aTint;
+      if (tn) {
+        if (tn.addUpdateRange) { tn.clearUpdateRanges(); tn.addUpdateRange(0, c * 3); }
+        tn.needsUpdate = true;
+      }
       draws++;
       tris += c * 2;
     }
