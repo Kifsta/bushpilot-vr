@@ -43,6 +43,22 @@ python3 wildlife/blender/compose_grid.py
 
 Exports are small GLBs with a vertex-colour skin and an unskinned `*_LOD` mesh in the same file. The lab and, later, the game can also ignore the GLB and rebuild from the same measurements in Three.js if a zero-file procedural path proves leaner at integration time. For PCVR, instancing plus the LOD hull is the budget plan: one close skinned draw per visible animal, one instanced LOD draw for everyone else of that species.
 
+## 2b. Organic modelling pipeline (all 47 species)
+
+From pass 4 the five test animals — and later the rest of the set — are built by one data-driven pipeline in `wildlife/blender/organic.py`, driven by `wildlife/species-spec.json`.
+
+1. A vertex skeleton (centerline + limb branches) and per-vertex radii are derived from the species `parts` and `bodyType`. Optional `organic` overrides on the species entry (for example `billHook`, `neckRadiusScale`, `brow`) are applied on top.
+2. A Blender Skin modifier on that skeleton, then Subdivision, produces one organic body. Head, bill or muzzle, and neck are the same surface as the torso — not a ball on a tube.
+3. The fuselage is shrink-wrapped to a curve-loft cage whose side and top profiles come from the same sheet stations.
+4. Scripted displacement adds hooks, brows, a sockeye arch, cloven hooves, and similar marks.
+5. Decimate (planar dissolve, then collapse) hits the close-mesh budget of 3,000 triangles, keeping flat-shaded facets.
+6. Appendages (feathered wings with a few notched primaries, a fanned tail, fins, palmate antlers, eyes) are joined as already-budgeted geometry and painted with the same flat vertex / palette colours, following the surface.
+7. A mid LOD (~500 tris, still skinned) and a far LOD (~80 tris) are further decimates of the same mesh.
+
+To add a species later: fill in `parts`, `colors`, `bodyType` and the measurement fields, add any `organic` overrides that body type needs, and run `build_animals.py`. No new primitive assembler.
+
+Close-mesh budget is 3,000 triangles (few animals on screen at once). Mid ~500, far ~80.
+
 ## 3. Animation (procedural)
 
 No authored clips. Each frame the runtime poses the shared bones.

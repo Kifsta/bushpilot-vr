@@ -94,19 +94,19 @@ def add_left_wing(md, shoulder, style, p, colors, sweep=-0.10, spec=None):
             (0.00, 0.10, 0.022, 'Wing.L.Upper'),
             (hum / (hum + ulna + hand), 0.14, 0.018, 'Wing.L.Upper'),
             ((hum + ulna) / (hum + ulna + hand), 0.12, 0.014, 'Wing.L.Fore'),
-            (1.00, 0.05, 0.008, 'Wing.L.Hand'),
+            (0.88, 0.06, 0.009, 'Wing.L.Hand'),
         ]
         col = colors.get('bodyBlack', colors.get('wing'))
-        fingers = 0
+        fingers = 4
     else:
         layout = [
             (0.00, 0.016, 0.007, 'Wing.L.Upper'),
             (hum / (hum + ulna + hand), 0.024, 0.006, 'Wing.L.Upper'),
             ((hum + ulna) / (hum + ulna + hand), 0.020, 0.005, 'Wing.L.Fore'),
-            (1.00, 0.010, 0.003, 'Wing.L.Hand'),
+            (0.88, 0.011, 0.003, 'Wing.L.Hand'),
         ]
         col = colors['wing']
-        fingers = 0
+        fingers = 3
 
     total = hum + ulna + hand
     # path along the span: slight sweep back and a tiny droop
@@ -170,23 +170,21 @@ def add_left_wing(md, shoulder, style, p, colors, sweep=-0.10, spec=None):
 
 
     if fingers:
-        # six primaries attached to the last two stations' trailing edge, fanned
-        # and still connected at their bases
-        wrist_pos = rings[2][4] if len(rings) > 2 else rings[-2][4]
+        # notched primaries at the trailing tip, fanned and connected at their bases
         tip_pos, tip_tan, tip_fwd, tip_up = rings[-1][4], rings[-1][5], rings[-1][6], rings[-1][7]
         n = fingers
         for i in range(n):
-            t = i / (n - 1)
-            # outer primaries slightly longer; a small slot between tips
-            fan = (t - 0.15) * 0.55
-            # primaries complete the remaining ~12% of the span, outer ones a little longer
+            t = i / (n - 1) if n > 1 else 0.0
+            fan = (t - 0.15) * (0.55 if style == 'raptor' else 0.40)
             length = hand * (0.18 + 0.14 * t)
-            width = 0.036 * (1.05 - 0.35 * t)
-            thick = 0.010
+            width = hand * (0.09 if style == 'raptor' else 0.07) * (1.05 - 0.35 * t)
+            thick = max(0.0012, hand * 0.025)
             # rotate the tip tangent in the wing plane
             d = (tip_tan * math.cos(fan) + tip_fwd * math.sin(fan) * 0.85 + tip_up * 0.02).normalized()
             # base sits on the hand, slightly inset from the last loft station
-            base = tip_pos - tip_tan * 0.02 - tip_fwd * (0.02 + t * 0.01)
+            # (inset must scale with the hand; 2 cm floats off a chickadee wing)
+            inset = max(0.001, hand * 0.08)
+            base = tip_pos - tip_tan * inset - tip_fwd * (inset * 0.8 + t * inset * 0.4)
             end = base + d * length
             mid = (base + end) * 0.5
             # local yaw in XY

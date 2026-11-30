@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compose /workspace/qa-wild1/grid-wild1.png from Blender shots + reference silhouettes.
 
-Output: /workspace/qa-wild1/grid-wild3.png
+Output: /workspace/qa-wild1/grid-wild4.png
 
 Reference silhouettes are constructed from the canonical measurement sheet
 (species-spec.json). They are not traced from photographs.
@@ -18,7 +18,7 @@ REPO = Path('/workspace/bp-wild')
 SPEC = json.loads((REPO / 'wildlife' / 'species-spec.json').read_text())
 META = json.loads((REPO / 'wildlife' / 'glb' / 'metadata.json').read_text())
 SHOTS = Path('/workspace/qa-wild1/shots')
-OUT = Path('/workspace/qa-wild1/grid-wild3.png')
+OUT = Path('/workspace/qa-wild1/grid-wild4.png')
 
 BG = (194, 204, 189)
 PAPER = (236, 232, 220)
@@ -408,7 +408,7 @@ def measure_line(sp, meta):
         lines.append(f"Wingbeat {sp['wingbeatHz']:g} Hz")
     if 'tailBeatHz' in sp:
         lines.append(f"Tail-beat {sp['tailBeatHz']:g} Hz")
-    lines.append(f"Tris {meta['triCount']}   LOD {meta.get('lodTriCount', '?')}")
+    lines.append(f"Tris {meta['triCount']}   mid {meta.get('lodMidTriCount', '?')}   far {meta.get('lodTriCount', '?')}")
     return lines
 
 
@@ -514,7 +514,7 @@ def _view_label(sid, col):
 
 def main():
     # poster: 5-column layout plus a before/after strip
-    W, H = 4200, 3520
+    W, H = 4200, 4080
     poster = Image.new('RGB', (W, H), PAPER)
     dr = ImageDraw.Draw(poster)
     Ftitle = font(54, True)
@@ -526,7 +526,7 @@ def main():
     Flabel = font(16, True)
 
     dr.rectangle([0, 0, W, 140], fill=(52, 48, 42))
-    dr.text((60, 22), 'Bush Pilot VR  —  Wildlife test batch 1  (refinement pass 3)',
+    dr.text((60, 22), 'Bush Pilot VR  —  Wildlife test batch 1  (organic pipeline, pass 4)',
             font=Ftitle, fill=(236, 232, 220))
     dr.text((60, 90),
             'Low-poly, flat-colour 3D  ·  real-world size  ·  scripted in Blender 5.3.0  ·  '
@@ -622,6 +622,34 @@ def main():
                 poster.paste(fit(im, (pair_w, thumb_h - 16)), (x, ba_top + 52))
             label = f'{d} m' + ('  (under water)' if sid == 'sockeye_salmon' else '')
             dr.text((x, ba_top + ba_h - 24), label, font=Fsmall, fill=INK2)
+
+    # binocular row: 8x magnification at typical spotting distance
+    bn_top = ba_top + ba_h + 12
+    bn_h = 520
+    dr.rectangle([0, bn_top, W, bn_top + bn_h], fill=(220, 226, 230))
+    dr.text((60, bn_top + 8),
+            'Binocular view  —  typical spotting distance through roughly 8× (FOV 70°/8 = 8.75°), game-like lighting.  '
+            'Chickadee at 30 m, loon at 80 m, eagle at 150 m, moose at 400 m, sockeye 8 m from the bank.  '
+            'This is how field marks should read when Neil raises the glasses.',
+            font=Flabel, fill=ACCENT)
+    BINOC_LABEL = {
+        'bald_eagle': '150 m  ·  8×',
+        'common_loon': '80 m  ·  8×',
+        'black_capped_chickadee': '30 m  ·  8×',
+        'sockeye_salmon': '8 m from the bank  ·  8×',
+        'moose': '400 m  ·  8×',
+    }
+    cell_w = (W - 2 * margin) // len(ORDER)
+    thumb_h = bn_h - 70
+    for i, sid in enumerate(ORDER):
+        cx = margin + i * cell_w
+        sp = SPEC['species'][sid]
+        dr.text((cx + 4, bn_top + 32), sp['common'], font=Fsmall, fill=INK)
+        path = SHOTS / f'{sid}_binoc.png'
+        if path.exists():
+            im = Image.open(path)
+            poster.paste(fit(im, (cell_w - 16, thumb_h - 12)), (cx + 4, bn_top + 52))
+        dr.text((cx + 4, bn_top + bn_h - 22), BINOC_LABEL[sid], font=Fsmall, fill=INK2)
 
     fy = H - 80
     dr.rectangle([0, fy, W, H], fill=(52, 48, 42))

@@ -80,6 +80,7 @@ function collect(obj) {
     }
     if (o.isMesh) {
       if (/_LOD$/i.test(o.name)) lod = o;
+      else if (/_MID$/i.test(o.name)) { o.visible = false; }
       else if (o.isSkinnedMesh || !model) model = o;
     }
   });
@@ -237,10 +238,10 @@ function animate(a, name, t) {
       if (B.Body && R.Body) addLocalX(B.Body, R.Body, -0.15 * Math.sin(k * Math.PI));
     } else if (name === 'perch') {
       // Z-fold: humerus back, forearm reversed, primaries over the tail
-      if (B.Body && R.Body) addLocalX(B.Body, R.Body, type === 'raptor' ? 0.95 : 0.22);
-      if (B.Neck && R.Neck) addLocalX(B.Neck, R.Neck, type === 'raptor' ? -0.50 : -0.08);
-      if (B.Head && R.Head) addLocalX(B.Head, R.Head, type === 'raptor' ? -0.28 : -0.06);
-      if (B.Tail && R.Tail) addLocalX(B.Tail, R.Tail, type === 'raptor' ? 0.18 : 0.10);
+      if (B.Body && R.Body) addLocalX(B.Body, R.Body, type === 'raptor' ? 1.152 : 0.22);  // 66° from horizontal
+      if (B.Neck && R.Neck) addLocalX(B.Neck, R.Neck, type === 'raptor' ? -0.55 : -0.08);
+      if (B.Head && R.Head) addLocalX(B.Head, R.Head, type === 'raptor' ? -0.38 : -0.06);
+      if (B.Tail && R.Tail) addLocalX(B.Tail, R.Tail, type === 'raptor' ? 0.08 : 0.10);
       const song = type === 'songbird';
       for (const side of ['L', 'R']) {
         const sign = side === 'L' ? 1 : -1;
@@ -255,6 +256,14 @@ function animate(a, name, t) {
           if (boneU) boneU.scale.set(0.90, 0.70, 0.58);
           if (boneF) boneF.scale.set(0.90, 0.70, 0.58);
           if (boneH) boneH.scale.set(0.90, 0.70, 0.58);
+        }
+      }
+      if (type === 'raptor') {
+        const pitch = 1.152;
+        for (const side of ['L', 'R']) {
+          addLocalEuler(B[`Leg.${side}.Thigh`], R[`Leg.${side}.Thigh`], -pitch + 0.20, 0, 0);
+          addLocalEuler(B[`Leg.${side}.Shin`], R[`Leg.${side}.Shin`], 0.40, 0, 0);
+          addLocalEuler(B[`Leg.${side}.Foot`], R[`Leg.${side}.Foot`], 0.55, 0, 0);
         }
       }
     } else if (name === 'swim' || name === 'dive') {

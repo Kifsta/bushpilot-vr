@@ -29,7 +29,8 @@ sys.path.insert(0, str(HERE))
 from meshkit import (  # noqa: E402
     to_blender_mesh, make_flat_material, make_armature, bind_mesh, clear_scene, bbox_of,
 )
-from animals import BUILDERS, build_lod_from_meta  # noqa: E402
+from animals import BUILDERS  # noqa: E402  (order of the five)
+from species_build import build_species  # noqa: E402
 
 
 def load_spec():
@@ -65,31 +66,14 @@ def export_glb(path: Path):
 def build_one(spec, with_lod=True):
     clear_scene()
     sid = spec['id']
-    md, bones, meta = BUILDERS[sid](spec)
-    mat = make_flat_material(sid + "_flat")
-    arm = make_armature(sid, bones)
-    mesh_obj = to_blender_mesh(sid, md)
-    bind_mesh(mesh_obj, arm, mat)
-    lod_meta = None
-    if with_lod:
-        lod_md, lod_meta = build_lod_from_meta(spec, sid)
-        lod_obj = to_blender_mesh(sid + "_LOD", lod_md)
-        if lod_obj.data.materials:
-            lod_obj.data.materials[0] = mat
-        else:
-            lod_obj.data.materials.append(mat)
-        # parent LOD to armature root so it shares the transform, but do not skin it
-        lod_obj.parent = arm
+    meta, arm, mesh_obj, mid, far, info = build_species(spec)
     glb = GLB_DIR / f"{sid}.glb"
     size = export_glb(glb)
     meta['glbBytes'] = size
     meta['glb'] = str(glb.relative_to(REPO))
-    meta['bones'] = [b.name for b in bones]
-    if lod_meta:
-        meta['lodTriCount'] = lod_meta['triCount']
-        meta['lodBBox'] = lod_meta['measuredBBox']
-    # measured vs target accuracy
     meta['accuracy'] = _accuracy(spec, meta)
+    meta['info'] = {k: v for k, v in (info or {}).items()
+                    if isinstance(v, (int, float, str, bool))}
     return meta, arm, mesh_obj
 
 
@@ -270,14 +254,21 @@ def apply_qa_pose(arm, mesh_obj, spec, view, kind=None):
             kind = 'stand'
     if body in ('raptor', 'songbird'):
         if kind == 'perch':
-            # perched: raptors quite upright, songbirds a modest lean
-            pitch = 0.95 if body == 'raptor' else 0.22
+            # raptors: body 60–70° from horizontal (upright sit), not pitched
+            # over onto the breast. Songbirds keep a modest lean.
+            pitch = math.radians(66) if body == 'raptor' else 0.22
             _set_euler(arm, 'Body', (pitch, 0.0, 0.0))
-            _set_euler(arm, 'Neck', (-0.50 if body == 'raptor' else -0.08, 0.0, 0.0))
-            _set_euler(arm, 'Head', (-0.28 if body == 'raptor' else -0.06, 0.0, 0.0))
+            _set_euler(arm, 'Neck', (-0.55 if body == 'raptor' else -0.08, 0.0, 0.0))
+            _set_euler(arm, 'Head', (-0.38 if body == 'raptor' else -0.06, 0.0, 0.0))
             _fold_wings(arm, 'songbird' if body == 'songbird' else 'perch')
-            # modest droop only — the fan itself already has chord
-            _set_euler(arm, 'Tail', (0.18 if body == 'raptor' else 0.10, 0.0, 0.0))
+            _set_euler(arm, 'Tail', (0.08 if body == 'raptor' else 0.10, 0.0, 0.0))
+            if body == 'raptor':
+                # cancel the body pitch so the legs hang down onto a perch,
+                # then flex the shin and curl the toes around the branch
+                for side in ('L', 'R'):
+                    _set_euler(arm, f'Leg.{side}.Thigh', (-pitch + 0.20, 0.0, 0.0))
+                    _set_euler(arm, f'Leg.{side}.Shin', (0.40, 0.0, 0.0))
+                    _set_euler(arm, f'Leg.{side}.Foot', (0.55, 0.0, 0.0))
             bpy.context.view_layer.update()
             _snap_min_z(arm, mesh_obj, 0.0)
         else:
@@ -307,6 +298,52 @@ def apply_qa_pose(arm, mesh_obj, spec, view, kind=None):
     bpy.context.view_layer.update()
 
 
+
+def _remove_named(*names):
+    for name in names:
+        obj = bpy.data.objects.get(name)
+        if obj:
+            mesh = obj.data if obj.type == 'MESH' else None
+            bpy.data.objects.remove(obj, do_unlink=True)
+            if mesh and mesh.users == 0:
+                bpy.data.meshes.remove(mesh)
+
+
+def _add_grip_perch(mesh_obj, radius=0.028, length=0.55, name='qa_perch'):
+    """A snag along X at the feet, so perched talons have something to grip."""
+    _remove_named(name)
+    mn, mx = _evaluated_bbox(mesh_obj)
+    arm = mesh_obj.find_armature() or mesh_obj.parent
+    feet = []
+    if arm and arm.type == 'ARMATURE':
+        bpy.context.view_layer.update()
+        for name in ('Leg.L.Foot', 'Leg.R.Foot'):
+            pb = arm.pose.bones.get(name)
+            if pb:
+                feet.append(arm.matrix_world @ pb.tail)
+    if feet:
+        mid = sum(feet, Vector((0, 0, 0))) / len(feet)
+        x, y, z = mid.x, mid.y, mid.z + radius * 0.2
+    else:
+        x, y, z = 0.0, 0.5 * (mn[1] + mx[1]), mn[2] + radius
+    bpy.ops.mesh.primitive_cylinder_add(
+        radius=radius, depth=length, location=(x, y, z),
+        rotation=(0.0, math.pi / 2, 0.0))
+    snag = bpy.context.active_object
+    snag.name = name
+    mat = bpy.data.materials.new(name + "_mat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+    bsdf.inputs['Base Color'].default_value = (0.28, 0.20, 0.12, 1.0)
+    bsdf.inputs['Roughness'].default_value = 0.9
+    nt.links.new(bsdf.outputs[0], out.inputs['Surface'])
+    snag.data.materials.append(mat)
+    return snag
+
+
 def render_views(spec, meta, arm, mesh_obj, out_dir: Path, res=900):
     scene = bpy.context.scene
     _setup_world(scene)
@@ -318,13 +355,18 @@ def render_views(spec, meta, arm, mesh_obj, out_dir: Path, res=900):
     scene.camera = cam
     arm.hide_render = True
     for obj in scene.objects:
-        if obj.type == 'MESH' and obj.name.endswith('_LOD'):
+        if obj.type == 'MESH' and (obj.name.endswith('_LOD') or obj.name.endswith('_MID')):
             obj.hide_render = True
             obj.hide_viewport = True
     views = ('threequarter', 'side', 'front', 'top')
     written = []
     for view in views:
         apply_qa_pose(arm, mesh_obj, spec, view)
+        # a perch under a standing raptor (side and front are the perch views)
+        if spec.get('bodyType') == 'raptor' and view in ('side', 'front'):
+            _add_grip_perch(mesh_obj, radius=0.030, length=0.55)
+        else:
+            _remove_named('qa_perch')
         mn, mx = _evaluated_bbox(mesh_obj)
         _frame_camera(cam, mn, mx, view)
         path = out_dir / f"{spec['id']}_{view}.png"
@@ -372,6 +414,10 @@ def _setup_game_world(scene, mode='ground'):
     """Game-like lighting: hemisphere fill + a warm directional sun, matching
     the game's default hemi (0xdfefff / 0x56603a, 1.2) and sun (0xfff1dc, 2.0).
     """
+    # drop leftovers from a previous game-distance / binocular pass
+    for obj in list(bpy.data.objects):
+        if obj.name.startswith('game_') or obj.name.startswith('binoc_') or obj.name == 'qa_perch':
+            bpy.data.objects.remove(obj, do_unlink=True)
     scene.render.engine = 'BLENDER_EEVEE'
     ee = scene.eevee
     if hasattr(ee, 'taa_render_samples'):
@@ -484,7 +530,7 @@ def render_game_distances(spec, arm, mesh_obj, out_dir: Path, res=900):
     scene.camera = cam
     arm.hide_render = True
     for obj in scene.objects:
-        if obj.type == 'MESH' and obj.name.endswith('_LOD'):
+        if obj.type == 'MESH' and (obj.name.endswith('_LOD') or obj.name.endswith('_MID')):
             obj.hide_render = True
             obj.hide_viewport = True
 
@@ -501,7 +547,7 @@ def render_game_distances(spec, arm, mesh_obj, out_dir: Path, res=900):
             bpy.context.view_layer.update()
             mn, mx = _evaluated_bbox(mesh_obj)
             center = Vector(((mn[0] + mx[0]) * 0.5, (mn[1] + mx[1]) * 0.5, (mn[2] + mx[2]) * 0.5))
-        elif sid == 'sockeye_salmon':
+        if sid == 'sockeye_salmon':
             # just under the water surface
             arm.location.z = -0.22
             bpy.context.view_layer.update()
@@ -519,6 +565,85 @@ def render_game_distances(spec, arm, mesh_obj, out_dir: Path, res=900):
     # restore workbench defaults for the next animal (build_one clears the scene anyway)
     scene.render.engine = 'BLENDER_WORKBENCH'
     return written
+
+
+BINOC = {
+    # typical spotting distance through ~8x (FOV = 70/8), game lighting
+    'bald_eagle': ('flight', 150),
+    'common_loon': ('swim', 80),
+    'black_capped_chickadee': ('perch', 30),
+    'sockeye_salmon': ('swim', 8),
+    'moose': ('stand', 400),
+}
+BINOC_FOV = 70.0 / 8.0
+
+
+def render_binoculars(spec, arm, mesh_obj, out_dir: Path, res=900):
+    """Spotting-distance view through roughly 8x magnification."""
+    scene = bpy.context.scene
+    sid = spec['id']
+    if sid not in BINOC:
+        return []
+    kind, dist = BINOC[sid]
+    mode = 'water' if sid in ('common_loon', 'sockeye_salmon') else 'ground'
+    _setup_game_world(scene, mode)
+    cam_data = bpy.data.cameras.new("binoc_cam")
+    cam = bpy.data.objects.new("binoc_cam", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    arm.hide_render = True
+    for obj in scene.objects:
+        if obj.type == 'MESH' and (obj.name.endswith('_LOD') or obj.name.endswith('_MID')):
+            obj.hide_render = True
+            obj.hide_viewport = True
+    scene.render.resolution_x = res
+    scene.render.resolution_y = res
+    apply_qa_pose(arm, mesh_obj, spec, 'side', kind=kind)
+    mn, mx = _evaluated_bbox(mesh_obj)
+    center = Vector(((mn[0] + mx[0]) * 0.5, (mn[1] + mx[1]) * 0.5, (mn[2] + mx[2]) * 0.5))
+    if kind == 'flight' and sid == 'bald_eagle':
+        arm.location.z += 6.0
+        bpy.context.view_layer.update()
+        mn, mx = _evaluated_bbox(mesh_obj)
+        center = Vector(((mn[0] + mx[0]) * 0.5, (mn[1] + mx[1]) * 0.5, (mn[2] + mx[2]) * 0.5))
+    if sid == 'sockeye_salmon':
+        arm.location.z = -0.22
+        bpy.context.view_layer.update()
+        mn, mx = _evaluated_bbox(mesh_obj)
+        center = Vector(((mn[0] + mx[0]) * 0.5, (mn[1] + mx[1]) * 0.5, (mn[2] + mx[2]) * 0.5))
+        # from the bank: lower, more horizontal glance
+        off = Vector((0.92, 0.35, 0.14)).normalized() * dist
+        cam.location = Vector(center) + off
+        direction = Vector(center) - cam.location
+        cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
+        cam.data.type = 'PERSP'
+        cam.data.lens_unit = 'FOV'
+        cam.data.sensor_fit = 'HORIZONTAL'
+        cam.data.angle = math.radians(BINOC_FOV)
+        cam.data.clip_start = max(0.05, dist * 0.01)
+        cam.data.clip_end = max(80.0, dist * 8.0)
+    else:
+        # a slightly steeper look so a narrow 8x cone still contains the ground
+        off = Vector((0.36, 0.70, 0.48)).normalized() * dist
+        cam.location = Vector(center) + off
+        direction = Vector(center) - cam.location
+        cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
+        cam.data.type = 'PERSP'
+        cam.data.lens_unit = 'FOV'
+        cam.data.sensor_fit = 'HORIZONTAL'
+        cam.data.angle = math.radians(BINOC_FOV)
+        cam.data.clip_start = max(0.2, dist * 0.005)
+        cam.data.clip_end = max(200.0, dist * 10.0)
+    print(f"    binoc cam={tuple(round(c, 2) for c in cam.location)} center={tuple(round(c, 2) for c in center)} dist={dist}")
+    path = out_dir / f"{sid}_binoc.png"
+    scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+    print(f"  binoc {dist}m 8x (FOV {BINOC_FOV:.2f}°) ({kind}) -> {path}")
+    arm.location = (0, 0, 0)
+    _reset_pose(arm)
+    scene.render.engine = 'BLENDER_WORKBENCH'
+    return [str(path)]
+
 
 
 def main():
@@ -541,14 +666,16 @@ def main():
         print(f"=== BUILD {sid} ===")
         meta, arm, mesh_obj = build_one(spec, with_lod=True)
         print(f"  tris={meta['triCount']} lod={meta.get('lodTriCount')} "
-              f"bbox={meta['measuredBBox']} glb={meta['glbBytes']}B")
+              f"bbox={meta['measuredBBox']} glb={meta['glbBytes']}B mid={meta.get('lodMidTriCount')}")
         print(f"  accuracy={meta.get('accuracy')}")
-        if meta['triCount'] >= 2000:
-            print(f"  WARNING: {sid} is {meta['triCount']} tris, budget is < 2000")
+        if meta['triCount'] > 3000:
+            print(f"  WARNING: {sid} is {meta['triCount']} tris, close budget is <= 3000")
         shots = render_views(spec, meta, arm, mesh_obj, SHOT_DIR)
         dist_shots = render_game_distances(spec, arm, mesh_obj, SHOT_DIR)
+        binoc_shots = render_binoculars(spec, arm, mesh_obj, SHOT_DIR)
         meta['shots'] = shots
         meta['distShots'] = dist_shots
+        meta['binocShots'] = binoc_shots
         all_meta['species'][sid] = meta
     META_PATH.write_text(json.dumps(all_meta, indent=2))
     print("WROTE", META_PATH)

@@ -1,4 +1,4 @@
-# Wildlife (step 1)
+# Wildlife
 
 Test batch of five low-poly, flat-colour, real-world-size animals for Bush Pilot VR, plus the lab and the design for the full 47-species set.
 
@@ -27,14 +27,15 @@ Official Blender 5.3.0 on the box:
 python3 wildlife/blender/compose_grid.py
 ```
 
-The first command writes `wildlife/glb/*.glb` and `/workspace/qa-wild1/shots/`. The second composes `/workspace/qa-wild1/grid-wild1.png` (not committed; `qa-*` stays out of the repo).
+The first command writes `wildlife/glb/*.glb` (close mesh, mid LOD, far LOD) and `/workspace/qa-wild1/shots/`. The second composes `/workspace/qa-wild1/grid-wild4.png` (not committed; `qa-*` stays out of the repo). Models are built by the organic pipeline in `wildlife/blender/organic.py` from `species-spec.json`.
 
 Measurements live in `wildlife/species-spec.json`. The model, the silhouette and the species notes all read from that file. Do not trace photographs.
 
 ## Layout
 
 - `wildlife/blender/` — mesh kit, species builders, export / render, grid compositor
-- `wildlife/glb/` — GLBs (close skinned mesh + `*_LOD`) and `metadata.json`
+- `wildlife/glb/` — GLBs (close skinned mesh + `*_MID` + `*_LOD`) and `metadata.json`
+- `wildlife/blender/organic.py` — data-driven skin / profile-loft / decimate pipeline, reused for all 47 species
 - `wildlife/js/lab.js` — the lab
 - `wildlife/notes/` — design note and the five species sheets
 - `wildlife-lab.html` — standalone viewer, Three.js r160, same import map as the game
