@@ -127,8 +127,11 @@ def add_box(md, center, size, color, bone, rot=(0, 0, 0), taper=(1, 1, 1)):
     return ids
 
 
-def add_cyl(md, p0, p1, r0, r1, color, bone, segs=6, cap=True, up_hint=None):
-    """Tapered cylinder from p0 to p1."""
+def add_cyl(md, p0, p1, r0, r1, color, bone, segs=6, cap=True, up_hint=None, color_fn=None):
+    """Tapered cylinder from p0 to p1.
+
+    color_fn(t, angle, pos) -> rgb, with t=0 at p0 and t=1 at p1.
+    """
     p0, p1 = Vector(p0), Vector(p1)
     axis = p1 - p0
     length = axis.length
@@ -144,8 +147,13 @@ def add_cyl(md, p0, p1, r0, r1, color, bone, segs=6, cap=True, up_hint=None):
     for i in range(segs):
         a = 2 * math.pi * i / segs
         d = math.cos(a) * side + math.sin(a) * up
-        ring0.append(md.add_vert(p0 + d * r0, color, bone))
-        ring1.append(md.add_vert(p1 + d * r1, color, bone))
+        pos0, pos1 = p0 + d * r0, p1 + d * r1
+        c0 = c1 = color
+        if color_fn is not None:
+            c0 = color_fn(0.0, a, pos0) or color
+            c1 = color_fn(1.0, a, pos1) or color
+        ring0.append(md.add_vert(pos0, c0, bone))
+        ring1.append(md.add_vert(pos1, c1, bone))
     for i in range(segs):
         j = (i + 1) % segs
         md.add_face(ring0[i], ring0[j], ring1[j], ring1[i])

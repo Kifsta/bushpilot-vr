@@ -177,17 +177,118 @@ def _frame_camera(cam, bbox_min, bbox_max, view, margin=1.22):
     cam.data.clip_end = 80.0
 
 
-def render_views(spec, meta, out_dir: Path, res=900):
+
+def _reset_pose(arm):
+    for pb in arm.pose.bones:
+        pb.rotation_mode = 'XYZ'
+        pb.rotation_euler = (0, 0, 0)
+        pb.location = (0, 0, 0)
+        pb.scale = (1, 1, 1)
+    arm.location = (0, 0, 0)
+    arm.rotation_euler = (0, 0, 0)
+    bpy.context.view_layer.update()
+
+
+def _set_euler(arm, name, xyz, mode='XYZ'):
+    pb = arm.pose.bones.get(name)
+    if not pb:
+        return
+    pb.rotation_mode = mode
+    pb.rotation_euler = Euler(xyz, mode)
+
+
+def _evaluated_bbox(mesh_obj):
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = mesh_obj.evaluated_get(deps)
+    me = ev.to_mesh()
+    mw = mesh_obj.matrix_world
+    pts = [mw @ v.co for v in me.vertices]
+    ev.to_mesh_clear()
+    xs, ys, zs = [p.x for p in pts], [p.y for p in pts], [p.z for p in pts]
+    return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+
+
+def _snap_min_z(arm, mesh_obj, target=0.0):
+    bpy.context.view_layer.update()
+    mn, mx = _evaluated_bbox(mesh_obj)
+    arm.location.z += (target - mn[2])
+    bpy.context.view_layer.update()
+
+
+def _fold_wings(arm, style='perch'):
+    """Fold both wings back along the body, primaries over the tail.
+
+    Wing bones run outboard along ±X. Local Z is the fold-back axis (a Z-fold:
+    humerus back, forearm reversed along the body, hand back over the tail).
+    """
+    if style == 'perch':
+        upper, fore, hand, x_drop = 1.40, 2.50, 2.40, 0.20
+    else:
+        # swimming loon: same Z-fold, a little flatter against the body
+        upper, fore, hand, x_drop = 1.30, 2.45, 2.30, 0.12
+    for side, sign in (('L', 1.0), ('R', -1.0)):
+        _set_euler(arm, f'Wing.{side}.Upper', (x_drop * sign, 0.0, upper * sign))
+        _set_euler(arm, f'Wing.{side}.Fore', (0.05 * sign, 0.0, fore * sign))
+        _set_euler(arm, f'Wing.{side}.Hand', (0.0, 0.0, hand * sign))
+
+
+def _tuck_legs(arm, amount=0.9):
+    for side, sign in (('L', 1.0), ('R', -1.0)):
+        # thighs back under the tail for flight
+        _set_euler(arm, f'Leg.{side}.Thigh', (-amount, 0.0, 0.0))
+        _set_euler(arm, f'Leg.{side}.Shin', (amount * 0.6, 0.0, 0.0))
+
+
+def apply_qa_pose(arm, mesh_obj, spec, view):
+    """Natural QA poses. Bind / T-pose is left on the exported GLB."""
+    _reset_pose(arm)
+    sid = spec['id']
+    body = spec.get('bodyType')
+    if body in ('raptor', 'songbird'):
+        if view in ('side', 'front'):
+            # perched, slightly upright, wings folded with primaries over the tail
+            pitch = 0.55 if body == 'raptor' else 0.28
+            _set_euler(arm, 'Body', (pitch, 0.0, 0.0))
+            _set_euler(arm, 'Neck', (-pitch * 0.35, 0.0, 0.0))
+            _set_euler(arm, 'Head', (-pitch * 0.20, 0.0, 0.0))
+            _fold_wings(arm, 'perch')
+            _set_euler(arm, 'Tail', (0.45, 0.0, 0.0))
+            bpy.context.view_layer.update()
+            _snap_min_z(arm, mesh_obj, 0.0)
+        else:
+            # flight: wings out, slight dihedral, legs tucked, a little nose-up
+            _set_euler(arm, 'Body', (0.12, 0.0, 0.0))
+            for side, sign in (('L', 1.0), ('R', -1.0)):
+                _set_euler(arm, f'Wing.{side}.Upper', (0.0, 0.0, 0.12 * sign))
+                _set_euler(arm, f'Wing.{side}.Fore', (0.0, 0.0, 0.06 * sign))
+            _tuck_legs(arm, 0.85)
+            bpy.context.view_layer.update()
+            # flight is framed in mid-air; do not snap to the ground
+    elif body == 'waterfowl':
+        if view in ('side', 'front', 'threequarter'):
+            _fold_wings(arm, 'swim')
+            _set_euler(arm, 'Tail', (0.20, 0.0, 0.0))
+            bpy.context.view_layer.update()
+        else:
+            # top: flight, to show the wingspan
+            for side, sign in (('L', 1.0), ('R', -1.0)):
+                _set_euler(arm, f'Wing.{side}.Upper', (0.0, 0.0, 0.08 * sign))
+            _tuck_legs(arm, 0.5)
+            bpy.context.view_layer.update()
+    # fish and moose stay in their modelled stand / swim pose
+    bpy.context.view_layer.update()
+
+
+def render_views(spec, meta, arm, mesh_obj, out_dir: Path, res=900):
     scene = bpy.context.scene
     _setup_world(scene)
     scene.render.resolution_x = res
     scene.render.resolution_y = res
-    # camera
     cam_data = bpy.data.cameras.new("shot")
     cam = bpy.data.objects.new("shot", cam_data)
     scene.collection.objects.link(cam)
     scene.camera = cam
-    # hide LOD for beauty shots
+    arm.hide_render = True
     for obj in scene.objects:
         if obj.type == 'MESH' and obj.name.endswith('_LOD'):
             obj.hide_render = True
@@ -195,32 +296,45 @@ def render_views(spec, meta, out_dir: Path, res=900):
     views = ('threequarter', 'side', 'front', 'top')
     written = []
     for view in views:
-        _frame_camera(cam, meta['bboxMin'], meta['bboxMax'], view)
+        apply_qa_pose(arm, mesh_obj, spec, view)
+        mn, mx = _evaluated_bbox(mesh_obj)
+        _frame_camera(cam, mn, mx, view)
         path = out_dir / f"{spec['id']}_{view}.png"
         scene.render.filepath = str(path)
         bpy.ops.render.render(write_still=True)
         written.append(str(path))
-    # silhouette: same side view, but we'll also save a workbench 'silhouette' by
-    # rendering the side PNG; the compositor draws a true sil from the alpha.
+    _reset_pose(arm)
     return written
+
 
 
 def main():
     data = load_spec()
     GLB_DIR.mkdir(parents=True, exist_ok=True)
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
+    only = os.environ.get('WILD_ONLY')
     all_meta = {'blender': bpy.app.version_string, 'species': {}}
+    # keep previously written metadata when building a single species
+    if only and META_PATH.exists():
+        try:
+            all_meta = json.loads(META_PATH.read_text())
+            all_meta['blender'] = bpy.app.version_string
+        except Exception:
+            pass
     for sid, builder in BUILDERS.items():
+        if only and sid != only:
+            continue
         spec = data['species'][sid]
         print(f"=== BUILD {sid} ===")
         meta, arm, mesh_obj = build_one(spec, with_lod=True)
         print(f"  tris={meta['triCount']} lod={meta.get('lodTriCount')} "
               f"bbox={meta['measuredBBox']} glb={meta['glbBytes']}B")
         print(f"  accuracy={meta.get('accuracy')}")
-        shots = render_views(spec, meta, SHOT_DIR)
+        if meta['triCount'] >= 2000:
+            print(f"  WARNING: {sid} is {meta['triCount']} tris, budget is < 2000")
+        shots = render_views(spec, meta, arm, mesh_obj, SHOT_DIR)
         meta['shots'] = shots
         all_meta['species'][sid] = meta
-        # keep the file on disk; next build_one clears the scene
     META_PATH.write_text(json.dumps(all_meta, indent=2))
     print("WROTE", META_PATH)
     print("DONE")

@@ -13,8 +13,8 @@ Eight approved body types, plus documented variants that reuse a type rather tha
 | **Raptor** | Root, Body, Neck, Head, Beak, Tail, Wing.{L,R}.{Shoulder,Upper,Fore,Hand}, Leg.{L,R}.{Thigh,Shin,Foot} | Bald eagle, golden eagle, osprey, great horned owl, snowy owl | Owl: same rig, extra head-yaw range and a quieter flap/glide mix |
 | **Songbird** | Same bird rig, different proportions | Raven, gray jay, Steller's jay, willow ptarmigan, spruce grouse, belted kingfisher, black-capped chickadee, rufous hummingbird | Galliform (ptarmigan, grouse): plump body, short burst flight. Corvid: heavier bill. Kingfisher: oversized head. Hummingbird: same bones, figure-8 wing kinematics at ~40–50 Hz instead of a songbird bound |
 | **Waterfowl** | Same bird rig; legs set far back | Common loon, trumpeter swan, sandhill crane, Canada goose, mallard, harlequin duck, puffin | Loon: legs at the rump, dense-body swim/dive. Goose/swan: long neck. Auk (puffin): stocky, short wings. Crane: long-leg, long-neck waterfowl variant (still this rig) |
-| **Fish** | Root, Head, Jaw, Spine1–3, Caudal, Dorsal, Adipose, Anal, Pectoral.{L,R}, Pelvic.{L,R} | King, sockeye, coho and pink salmon; rainbow trout; Dolly Varden; Arctic grayling; northern pike; lake trout; halibut | Salmonid: kype and adipose, spawning colours as a skin swap. Pike: elongated head and body. Flatfish (halibut): the same spine, flattened and rolled onto one side, both eyes on the up face |
-| **Cervid** | Root, Pelvis, Spine, Chest, Neck, Head, Ear.{L,R}, Antler.{L,R}, Shoulder/Forearm/ForeHoof.{L,R}, Thigh/Calf/HindHoof.{L,R} | Moose, caribou | Caprid variant for Dall sheep and mountain goat: same ungulate bones, horns instead of palmate / beam antlers, shorter neck, different shoulder |
+| **Fish** | Root, Head, Jaw, Spine1–3, Caudal, Dorsal, Adipose, Anal, Pectoral.{L,R}, Pelvic.{L,R} | King, sockeye, coho and pink salmon; rainbow trout; Dolly Varden; Arctic grayling; northern pike; lake trout; halibut | Salmonid: kype and adipose, always the red spawning form (no silver ocean skin). Pike: elongated head and body. Flatfish (halibut): the same spine, flattened and rolled onto one side, both eyes on the up face |
+| **Cervid** | Root, Pelvis, Spine, Chest, Neck, Head, Ear.{L,R}, Antler.{L,R}, Shoulder/Forearm/ForeHoof.{L,R}, Thigh/Calf/HindHoof.{L,R} | Moose, caribou | Antlers stay on all year (no seasonal shedding). Caprid variant for Dall sheep and mountain goat: same ungulate bones, horns instead of palmate / beam antlers, shorter neck, different shoulder |
 | **Bear** | Cervid layout without antlers; plantigrade paws; heavier chest and a short tail bone | Brown bear, black bear | One rig, two skins and two size scales (brown larger) |
 | **Canid** | Digitigrade version of the mammal layout: longer muzzle, no antlers, a real tail | Wolf, red fox | Felid variant for lynx: shorter face, retractable-look paws, a different walk (more crouch). Mustelid variant for wolverine: long body, short legs |
 | **Small mammal** | Compact mammal rig: Spine, Head, Ear.{L,R}, four legs, Tail (optional) | Beaver, river otter, porcupine, marmot, snowshoe hare, harbour seal, sea otter | Otters: long body, swim-first. Beaver: paddle tail. Lagomorph (hare): long hind legs, long ears. Pinniped (harbour seal): the same spine, but the limbs become flippers and locomotion is undulation on land and a fore-flipper swim |
@@ -81,7 +81,7 @@ A species already in the book still increments the sighting count. There is no d
 
 ## 6. Field-guide book (compendium)
 
-A grabbable field-guide book lives in the cockpit (a slot or a hook near the existing glasses, exact placement at integration). It is VR-only to open and page; it is not given a keyboard control.
+A grabbable field-guide book is carried on the player's belt or chest, so it is always with them — a VR grab from the body, not a cockpit pocket or hook. Exact belt-versus-chest placement is at integration. It is VR-only to open and page; it is not given a keyboard control.
 
 - One page per species (47 pages, plus a short contents / progress page)
 - Unseen species show a blank silhouette and a name of "???" until first spotted
@@ -99,8 +99,8 @@ Animals spawn from a habitat map, not at random on the whole terrain. Seasonal a
 - **Bald eagle.** Lakeshores, rivers and salmon streams; soaring circles over ridges and open water; perches on tall snags. Diurnal. More common near a salmon run in season.
 - **Common loon.** Larger, quieter lakes in summer, diving for fish. Awkward on land (legs far back), so they almost never stand inland. Breeding plumage in the summer clock; a later grey winter skin is optional.
 - **Black-capped chickadee.** Mixed woods, willow and alder, forest edge and settlement trees, year-round, in small flocks, often near Dry Fork, the lodge and home.
-- **Sockeye salmon (spawning red form).** Rivers, streams and lake-beach upwellings, holding facing upstream, in season (Alaska: fish enter from June–July, spawning often later in summer and early autumn). Schools. The silver ocean form is a later skin, not this model.
-- **Moose.** Wetlands and willow along lakes and streams in summer; forest browse in winter. Often solitary, or a cow with a calf or twins. The test model is a typical mature Alaska bull in hard antler, not the 7 ft / 1,600 lb record.
+- **Sockeye salmon (spawning red form).** Rivers, streams and lake-beach upwellings, holding facing upstream, in season (Alaska: fish enter from June–July, spawning often later in summer and early autumn). Schools. Red spawning form only; there is no silver ocean skin.
+- **Moose.** Wetlands and willow along lakes and streams in summer; forest browse in winter. Often solitary, or a cow with a calf or twins. The test model is a typical mature Alaska bull in hard antler, not the 7 ft / 1,600 lb record. Bulls keep their antlers all year; there is no winter shed.
 
 **The rest of the 47, in brief:**
 
@@ -141,16 +141,21 @@ Do not merge `wildlife` into `main` until the sound pass has shipped and Neil ha
 
 ## 9. Accuracy caveats (test batch)
 
-- **Bald eagle** size varies a lot by sex and latitude. The display bird is a northern mid-large adult (90 cm, 2.20 m span), not the 8 ft / 14 lb female maximum. Measured model span is about 2.08 m (−5.6%), length 0.90 m. The perched side view in T-pose (wings out) is a less flattering likeness than the ¾ flying view; a folded-wing perch pose is an animation, not the rest pose.
+- **Bald eagle** size varies a lot by sex and latitude. The display bird is a northern mid-large adult (90 cm, 2.20 m span), not the 8 ft / 14 lb female maximum. Measured model span is about 2.08 m (−5.6%), length 0.90 m. QA side views now use a folded-wing perch pose (the exported bind pose remains a T-pose for skinning). The perched head still reads a bit like a sphere on a tube, the bill hook is milder than a live bird, and the white tail is thin in profile because the fan is edge-on.
 - **Common loon** wingspan: USFWS / Cornell give 104–131 cm; Isle Royale NPS says "up to 60 in" (152 cm). The sheet follows the tighter USFWS range, mid-picked at 120 cm. Model span 1.18 m (−1.6%). Flap rate ~3 Hz is from field descriptions, not a Pennycuick table.
 - **Chickadee** measurements follow Cornell / Audubon (also cited on NPS pages). Wingbeat 27 Hz is from Cornell K-12 flight material (270 beats / 10 s). Model length and span are within 1%.
 - **Sockeye** length and mass follow the ADF&G average (24 in, 6 lb). Spawning-male **hump depth (0.18 m) is estimated** at about 30% of length; the cited USFWS / ADF&G / NPS pages do not give a depth. The kype is present but still a little under-stated in the side view and can be pushed further if Neil wants a stronger hook.
 - **Moose** uses NPS Kenai Fjords figures for *Alces alces gigas*: 6–7 ft at the shoulder, 9 ft head-to-rump, antlers up to 7 ft. The display bull is typical, not record: 2.00 m shoulder, 2.74 m nose-to-rump (reading "head to rump" as including the head), 1.65 m antler spread, 600 kg. Model nose-to-rump is 2.70 m (−1.6%). Bounding-box height includes the antlers and is not a shoulder-height check. NPS says moose have no tail; there isn't one on the model.
 - Eagle flap rate 2.6 Hz is taken from similar-sized white-tailed eagles, not a bald-eagle-specific USFWS figure.
 
-## 10. What would help from Neil
+## 10. Decisions from Neil
+
+- **Antlers stay on all year.** Bulls (moose, and later caribou) do not shed in the winter clock.
+- **Salmon use the red spawning form only.** There is no silver ocean skin, for sockeye or for the other salmon.
+- **The field-guide book is carried on the player's belt or chest**, always with them. It is a VR grab from the body, not a cockpit pocket.
+
+## 11. What would still help from Neil
 
 - A headset (or lab) pass on the five: do they read as the right animals, and as one family?
-- Whether bulls should shed antlers in the winter clock, and whether sockeye should also have a silver ocean skin
-- Whether the field-guide book should live in a specific cockpit slot
+- Belt versus chest for the field-guide holster, at integration
 - Any species to drop or add before the remaining 42 are built

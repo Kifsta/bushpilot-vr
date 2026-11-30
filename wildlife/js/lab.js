@@ -198,6 +198,11 @@ function addLocalZ(bone, rest, ang) {
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ang);
   bone.quaternion.copy(rest).multiply(q);
 }
+function addLocalEuler(bone, rest, x, y, z) {
+  if (!bone || !rest) return;
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ'));
+  bone.quaternion.copy(rest).multiply(q);
+}
 
 function animate(a, name, t) {
   resetPose(a);
@@ -228,17 +233,25 @@ function animate(a, name, t) {
       flap(0.7 * k, hz);
       if (B.Body && R.Body) addLocalX(B.Body, R.Body, -0.15 * Math.sin(k * Math.PI));
     } else if (name === 'perch') {
-      // fold wings down against the body
+      // Z-fold: humerus back, forearm reversed, primaries over the tail
+      if (B.Body && R.Body) addLocalX(B.Body, R.Body, type === 'raptor' ? 0.42 : 0.22);
+      if (B.Tail && R.Tail) addLocalX(B.Tail, R.Tail, 0.45);
       for (const side of ['L', 'R']) {
         const sign = side === 'L' ? 1 : -1;
-        addLocalZ(B[`Wing.${side}.Upper`], R[`Wing.${side}.Upper`], 1.05 * sign);
-        addLocalZ(B[`Wing.${side}.Fore`], R[`Wing.${side}.Fore`], 0.9 * sign);
+        addLocalEuler(B[`Wing.${side}.Upper`], R[`Wing.${side}.Upper`], 0.20 * sign, 0, 1.40 * sign);
+        addLocalEuler(B[`Wing.${side}.Fore`], R[`Wing.${side}.Fore`], 0.05 * sign, 0, 2.50 * sign);
+        addLocalEuler(B[`Wing.${side}.Hand`], R[`Wing.${side}.Hand`], 0, 0, 2.40 * sign);
       }
     } else if (name === 'swim' || name === 'dive') {
       const s = Math.sin(t * 1.6 * Math.PI * 2);
       if (B.Body && R.Body) addLocalX(B.Body, R.Body, s * 0.04);
       for (const side of ['L', 'R']) {
-        addLocalX(B[`Leg.${side}.Foot`], R[`Leg.${side}.Foot`], s * 0.5 * (side === 'L' ? 1 : -1));
+        const sign = side === 'L' ? 1 : -1;
+        // wings stay folded along the body while swimming
+        addLocalEuler(B[`Wing.${side}.Upper`], R[`Wing.${side}.Upper`], 0.12 * sign, 0, 1.30 * sign);
+        addLocalEuler(B[`Wing.${side}.Fore`], R[`Wing.${side}.Fore`], 0.05 * sign, 0, 2.45 * sign);
+        addLocalEuler(B[`Wing.${side}.Hand`], R[`Wing.${side}.Hand`], 0, 0, 2.30 * sign);
+        addLocalX(B[`Leg.${side}.Foot`], R[`Leg.${side}.Foot`], s * 0.5 * sign);
       }
       if (name === 'dive') flap(0.15, 2);
     }
