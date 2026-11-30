@@ -233,6 +233,78 @@ def add_leaf_fin(md, root, tip, half_width, color, bone, thick=0.008, normal=Non
     add_prism(md, outline, normal, thick, color, bone)
 
 
+
+
+def add_tail_fan(md, base, tip_y, z_mid, color, bone, *, spread, chord, n=5, droop=0.02):
+    """Volumetric tail fan, visible from the side.
+
+    The previous tails were thin slabs in the XY plane (thickness along Z of
+    only a few centimetres), so a side view read as a long grey rod. Each
+    feather here is a YZ blade with real chord, arranged in a spread.
+    `base` is the rump attachment, `tip_y` the sheet tail tip (central feather).
+    """
+    base = Vector(base)
+    length = abs(base.y - tip_y)
+    sign = -1.0 if tip_y < base.y else 1.0
+    n = max(3, n)
+    thick = max(0.0035, spread * 0.06)
+    for i in range(n):
+        t = i / (n - 1)
+        x = (t - 0.5) * spread
+        # outer feathers a little shorter and more drooped
+        k = abs(t - 0.5) * 2.0
+        shorten = 1.0 - 0.10 * k
+        tip_z = z_mid - droop - 0.35 * chord * k
+        y_tip = base.y + sign * length * shorten
+        half = chord * (0.92 - 0.12 * k) * 0.5
+        outline = [
+            _v(x * 0.12, base.y + sign * length * 0.02, z_mid + half * 0.85),
+            _v(x * 0.12, base.y + sign * length * 0.02, z_mid - half * 0.45),
+            _v(x, y_tip, tip_z - half * 0.35),
+            _v(x, y_tip, tip_z + half * 0.90),
+        ]
+        add_prism(md, outline, (1, 0, 0), thick, color, bone)
+
+
+def add_fuselage(md, stations, color, bone, segs=12, color_fn=None):
+    """Loft elliptical rings into a smooth fuselage.
+
+    Each station is (y, z_center, half_height, half_width) or the same plus a
+    bone name as a fifth item. color_fn(pos, angle) -> rgb or None.
+    """
+    rings = []
+    for st in stations:
+        y, z, hh, hw = st[:4]
+        bone_s = st[4] if len(st) > 4 else bone
+        ring = []
+        for i in range(segs):
+            a = 2 * math.pi * i / segs
+            pos = _v(math.cos(a) * hw, y, z + math.sin(a) * hh)
+            col = color
+            if color_fn is not None:
+                c2 = color_fn(pos, a)
+                if c2 is not None:
+                    col = c2
+            ring.append(md.add_vert(pos, col, bone_s))
+        rings.append(ring)
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(segs):
+            j = (i + 1) % segs
+            md.add_face(r0[i], r0[j], r1[j], r1[i])
+    # caps
+    for ring, st, flip in ((rings[0], stations[0], True), (rings[-1], stations[-1], False)):
+        y, z, hh, hw = st[:4]
+        bone_s = st[4] if len(st) > 4 else bone
+        mid = md.add_vert(_v(0, y, z), color, bone_s)
+        for i in range(segs):
+            j = (i + 1) % segs
+            if flip:
+                md.add_face(mid, ring[j], ring[i])
+            else:
+                md.add_face(mid, ring[i], ring[j])
+    return rings
+
+
 # ---------------------------------------------------------------------------
 # Bald eagle
 # ---------------------------------------------------------------------------
@@ -256,42 +328,45 @@ def build_bald_eagle(spec):
             (0, st['y_neck_top'] + 0.02, zb + 0.06),
             0.058, 0.044, C['body'], 'Neck', segs=8)
 
-    # white head — slightly larger, distinct from the brown neck
-    y_h = 0.5 * (st['y_head_aft'] + st['y_head_fore']) - 0.008
-    z_h = zb + 0.078
-    add_ellipsoid(md, (0, y_h, z_h), (p['headWidth'] * 0.55, p['head'] * 0.58, p['headDepth'] * 0.55),
+    # white head: flatter crown, a brow ridge, not a sphere
+    y_h = 0.5 * (st['y_head_aft'] + st['y_head_fore']) - 0.006
+    z_h = zb + 0.070
+    # main skull, longer than it is tall, flattened on top
+    add_ellipsoid(md, (0, y_h, z_h - 0.004),
+                  (p['headWidth'] * 0.50, p['head'] * 0.58, p['headDepth'] * 0.36),
                   C['head'], 'Head', seg_u=12, seg_v=7)
+    # slightly flattened crown plate
+    add_ellipsoid(md, (0, y_h - 0.004, z_h + 0.018),
+                  (0.040, 0.048, 0.016),
+                  C['head'], 'Head', seg_u=10, seg_v=5)
+    # brow ridge over the eyes, a raptor hallmark
+    add_box(md, (0, y_h + 0.016, z_h + 0.020),
+            (0.078, 0.028, 0.016), C['head'], 'Head', taper=(0.75, 1, 0.70))
 
-    # heavy hooked yellow bill as a side-view prism (deeper than it is long)
-    y_b0 = st['y_head_fore'] - 0.012
+    # deeper hooked yellow bill
+    y_b0 = st['y_head_fore'] - 0.016
     bill = [
-        _v(0, y_b0, z_h + 0.008),
-        _v(0, y_b0 + 0.028, z_h + 0.026),
-        _v(0, st['y_bill_tip'] - 0.010, z_h + 0.008),
-        _v(0, st['y_bill_tip'] + 0.004, z_h - 0.006),
-        _v(0, st['y_bill_tip'] - 0.018, z_h - 0.040),
-        _v(0, y_b0 + 0.028, z_h - 0.018),
-        _v(0, y_b0 + 0.002, z_h - 0.010),
+        _v(0, y_b0, z_h + 0.004),
+        _v(0, y_b0 + 0.024, z_h + 0.022),
+        _v(0, st['y_bill_tip'] - 0.012, z_h + 0.006),
+        _v(0, st['y_bill_tip'] + 0.006, z_h - 0.010),
+        _v(0, st['y_bill_tip'] - 0.014, z_h - 0.048),
+        _v(0, y_b0 + 0.022, z_h - 0.020),
+        _v(0, y_b0 - 0.002, z_h - 0.008),
     ]
-    add_prism(md, bill, (1, 0, 0), 0.030, C['bill'], 'Beak')
-    # cere at the bill base
-    add_box(md, (0, y_b0 + 0.010, z_h + 0.006),
-            (0.036, 0.026, 0.024), C['cere'], 'Beak')
+    add_prism(md, bill, (1, 0, 0), 0.028, C['bill'], 'Beak')
+    add_box(md, (0, y_b0 + 0.008, z_h + 0.006),
+            (0.034, 0.024, 0.022), C['cere'], 'Beak')
 
-    add_eye(md, (0.040, y_h + 0.016, z_h + 0.012), (1, 0.25, 0.12), 0.012,
+    add_eye(md, (0.038, y_h + 0.014, z_h + 0.004), (1, 0.28, 0.05), 0.011,
             C['eyeIris'], C['eyePupil'], 'Head')
-    add_eye(md, (-0.040, y_h + 0.016, z_h + 0.012), (-1, 0.25, 0.12), 0.012,
+    add_eye(md, (-0.038, y_h + 0.014, z_h + 0.004), (-1, 0.28, 0.05), 0.011,
             C['eyeIris'], C['eyePupil'], 'Head')
 
-    # white tail fan, overlapping the rump
-    fan = [
-        _v(-0.05, st['y_tail_base'] + 0.05, zb + 0.02),
-        _v( 0.05, st['y_tail_base'] + 0.05, zb + 0.02),
-        _v( 0.15, st['y_tail_tip'] + 0.02, zb + 0.008),
-        _v( 0.00, st['y_tail_tip'] - 0.012, zb + 0.006),
-        _v(-0.15, st['y_tail_tip'] + 0.02, zb + 0.008),
-    ]
-    add_prism(md, fan, (0, 0, 1), 0.034, C['tail'], 'Tail')
+    # white fanned tail, real chord so it does not read as a rod in side view
+    add_tail_fan(md, _v(0, st['y_tail_base'] + 0.03, zb + 0.01),
+                 st['y_tail_tip'], zb + 0.01, C['tail'], 'Tail',
+                 spread=0.24, chord=0.085, n=5, droop=0.025)
 
     shoulder_l = _v(-p['bodyWidth'] * 0.42, st['y_body_fore'] - 0.06, zb + 0.04)
     add_mirrored_wings(md, shoulder_l, 'raptor', p, C, sweep=-0.10, spec=spec)
@@ -346,9 +421,10 @@ def _bird_bones(st, z_body, shoulder_l, p, thigh, tarsus, spec=None):
             _bone(f'Wing.{tag}.Fore', elbow, wrist, f'Wing.{tag}.Upper'),
             _bone(f'Wing.{tag}.Hand', wrist, tip, f'Wing.{tag}.Fore'),
         ]
-    # hips
+    # hips — scale to the body so a chickadee does not inherit a 7 cm eagle hip
     hip_z = zb - p['bodyDepth'] * 0.25
-    hip_y = st['y_body_aft'] + 0.07
+    hip_y = st['y_body_aft'] + min(0.07, max(0.008, p['body'] * 0.18))
+    hip_x = min(0.05, max(0.004, p['bodyWidth'] * 0.22))
     bones = [
         _bone('Root', (0, 0, 0), (0, 0, 0.08), None),
         _bone('Body', (0, st['y_body_aft'], zb), (0, st['y_body_fore'], zb), 'Root'),
@@ -360,9 +436,9 @@ def _bird_bones(st, z_body, shoulder_l, p, thigh, tarsus, spec=None):
     bones += wing_chain('L')
     bones += wing_chain('R')
     for s, tag in ((-1, 'L'), (1, 'R')):
-        hip = _v(s * 0.05, hip_y, hip_z)
-        knee = hip + _v(0, 0.01, -thigh)
-        ankle = _v(s * 0.05, hip.y + 0.01, tarsus * 0.15)
+        hip = _v(s * hip_x, hip_y, hip_z)
+        knee = hip + _v(0, min(0.01, thigh * 0.3), -thigh)
+        ankle = _v(s * hip_x, hip.y + min(0.01, thigh * 0.3), tarsus * 0.15)
         toe = ankle + _v(0, 0.05, 0)
         bones += [
             _bone(f'Leg.{tag}.Thigh', hip, knee, 'Body'),
@@ -410,16 +486,16 @@ def build_common_loon(spec):
             return C['bodyWhite']
         if local.z < 0.0 and abs(local.x) > p['bodyWidth'] * 0.10:
             return C['bodyWhite']
-        # checker saddle on the curved back (not a grid of boxes)
-        if local.z > 0.008 and abs(local.x) < p['bodyWidth'] * 0.48:
-            gy = int(math.floor((local.y + p['body'] * 0.55) / 0.032))
-            gx = int(math.floor((local.x + p['bodyWidth'] * 0.48) / 0.020))
+        # crisper checker saddle (smaller cells, more segments)
+        if local.z > 0.006 and abs(local.x) < p['bodyWidth'] * 0.50:
+            gy = int(math.floor((local.y + p['body'] * 0.55) / 0.018))
+            gx = int(math.floor((local.x + p['bodyWidth'] * 0.50) / 0.012))
             if (gx + gy) & 1:
                 return C['bodyWhite']
         return C['bodyBlack']
 
     add_ellipsoid(md, (0, yb, zb), (p['bodyWidth'] * 0.5, p['body'] * 0.56, p['bodyDepth'] * 0.5),
-                  C['bodyBlack'], 'Body', seg_u=16, seg_v=10, color_fn=body_color)
+                  C['bodyBlack'], 'Body', seg_u=24, seg_v=14, color_fn=body_color)
 
     # neck: black, with a streaked white necklace and a lower chinstrap
     n0 = _v(0, st['y_neck_base'] - 0.05, zb + 0.01)
@@ -437,19 +513,25 @@ def build_common_loon(spec):
         radial = pos - axis_pt
         # throat is the lower-front quadrant
         throat = radial.z < -0.004 or (radial.y > 0 and radial.z < 0.002)
-        # streaked necklace around the upper neck, broken at the nape
-        if 0.54 <= t <= 0.76:
-            nape = radial.y < -0.008 and radial.z > 0.0
+        # strong streaked necklace around the upper neck, broken only at the nape
+        if 0.50 <= t <= 0.80:
+            nape = radial.y < -0.010 and radial.z > 0.002
             if not nape:
-                # short longitudinal dashes
-                dash = int(round((t * 18 + math.atan2(radial.x, radial.z + 1e-6) * 3)))
-                if dash % 2 == 0:
+                ang = math.atan2(radial.x, radial.z + 1e-6)
+                dash = int(math.floor(ang / (math.pi / 10.0)))
+                # mostly white, thin dark gaps so it reads as a collar of streaks
+                if dash % 3 != 0:
                     return C['necklace']
-        if 0.20 <= t <= 0.36 and throat and abs(radial.x) < 0.04:
+        # clear white chinstrap on the lower front
+        if 0.16 <= t <= 0.40 and throat:
             return C['necklace']
         return C['head']
 
-    add_cyl(md, n0, n1, 0.038, 0.033, C['head'], 'Neck', segs=12, color_fn=neck_color)
+    add_cyl(md, n0, n1, 0.038, 0.033, C['head'], 'Neck', segs=16, color_fn=neck_color)
+    # a slightly raised white collar so the necklace holds up at a distance
+    mid_n = n0.lerp(n1, 0.64)
+    add_cyl(md, mid_n + (n1 - n0) * -0.05, mid_n + (n1 - n0) * 0.05,
+            0.041, 0.036, C['necklace'], 'Neck', segs=16, cap=False)
 
     # iridescent-black head, smooth with the neck
     y_h = 0.5 * (st['y_head_aft'] + st['y_head_fore'])
@@ -476,7 +558,8 @@ def build_common_loon(spec):
     add_box(md, (0, st['y_tail_base'] - p['tail'] * 0.4, zb + 0.01),
             (0.05, p['tail'], 0.016), C['bodyBlack'], 'Tail', taper=(0.6, 1, 0.5))
 
-    shoulder_l = _v(-p['bodyWidth'] * 0.40, st['y_body_fore'] - 0.10, zb + 0.04)
+    # attach at the flank, not the saddle, so a folded wing can lie hidden
+    shoulder_l = _v(-p['bodyWidth'] * 0.46, st['y_body_fore'] - 0.08, zb - 0.010)
     add_mirrored_wings(md, shoulder_l, 'waterfowl', p, C, sweep=-0.16, spec=spec)
 
     # legs FAR BACK, large webbed feet trailing
@@ -550,20 +633,25 @@ def build_chickadee(spec):
     z_h = zb + 0.007
 
     def head_color(unit, local):
-        # black cap / helmet: crown, forehead and a little nape, leaving white cheeks
-        if local.z > 0.0030 and abs(local.x) < 0.0070:
+        # black cap is only the crown and a narrow forehead stripe. The earlier
+        # cap came too far down the front, so the face read as a black ball.
+        if local.z > 0.0068:
             return C['cap']
-        if local.y > 0.0030 and local.z > -0.0010 and abs(local.x) < 0.0060:
+        if local.y > 0.0070 and local.z > 0.0045 and abs(local.x) < 0.0028:
             return C['cap']
-        if local.y < -0.005 and local.z > 0.0010 and abs(local.x) < 0.0070:
+        if local.y < -0.0075 and local.z > 0.0040:
             return C['cap']
-        # black bib / throat under the bill, not wrapping the cheeks
-        if local.z < -0.0030 and local.y > -0.0015 and abs(local.x) < 0.0070:
+        # black bib / throat, midline only, well under the cheeks
+        if local.z < -0.0055 and local.y > 0.0000 and abs(local.x) < 0.0032:
             return C['bib']
         return C['cheek']
 
     add_ellipsoid(md, (0, y_h, z_h), (p['headWidth'] * 0.55, p['head'] * 0.58, 0.012),
                   C['cheek'], 'Head', seg_u=12, seg_v=8, color_fn=head_color)
+    # slightly proud white cheek patches so they catch light from the front
+    for sx in (1, -1):
+        add_ellipsoid(md, (sx * 0.0088, y_h + 0.001, z_h - 0.0005),
+                      (0.0050, 0.0085, 0.0070), C['cheek'], 'Head', seg_u=8, seg_v=6)
 
     # short dark bill, overlapping the front of the head so it is not a detached dash
     bill_c = y_h + p['head'] * 0.52 + p['bill'] * 0.35
@@ -575,9 +663,10 @@ def build_chickadee(spec):
     add_eye(md, (-0.009, y_h + 0.003, z_h + 0.001), (-1, 0.15, 0.1), 0.0024,
             C['eyeIris'], C['eyePupil'], 'Head', pupil_ratio=0.55)
 
-    # long narrow tail, overlapping the rump and long enough to keep bill-to-tail on the sheet
-    add_box(md, (0, 0.5 * (st['y_tail_tip'] + st['y_tail_base']) - 0.002, zb + 0.002),
-            (0.014, p['tail'] * 1.16, 0.004), C['back'], 'Tail', taper=(0.7, 1, 0.5))
+    # grey fanned tail (not a 4 mm rod), length from the sheet
+    add_tail_fan(md, _v(0, st['y_tail_base'] + 0.004, zb + 0.002),
+                 st['y_tail_tip'] - 0.006, zb + 0.002, C['back'], 'Tail',
+                 spread=0.022, chord=0.011, n=5, droop=0.0018)
 
     shoulder_l = _v(-p['bodyWidth'] * 0.42, st['y_body_fore'] - 0.01, zb + 0.006)
     add_mirrored_wings(md, shoulder_l, 'songbird', p, C, sweep=-0.18, spec=spec)
@@ -613,16 +702,9 @@ def build_sockeye(spec):
     y_hump = y_head_aft - 0.05
     depth = p['humpHeight']
 
-    # olive-green head, clearly separate from the red body
-    add_ellipsoid(md, (0, (y_snout + y_head_aft) * 0.5 - 0.008, 0.0),
-                  (p['bodyWidth'] * 0.52, p['head'] * 0.58, depth * 0.28),
-                  C['head'], 'Head', seg_u=12, seg_v=7)
-    # short green collar so the head meets the red body with no gap
-    add_cyl(md, (0, y_head_aft + 0.03, 0.0), (0, y_head_aft - 0.02, 0.015),
-            p['bodyWidth'] * 0.50, p['bodyWidth'] * 0.48, C['head'], 'Head', segs=10)
-    # green upper snout
+    # green upper snout on the lofted head (the fuselage carries the rest)
     add_box(md, (0, y_snout - 0.016, 0.010),
-            (0.022, 0.048, 0.024), C['head'], 'Head', taper=(0.40, 1, 0.50))
+            (0.020, 0.042, 0.022), C['head'], 'Head', taper=(0.40, 1, 0.50))
 
     # hooked kype: pale lower jaw that projects past the snout and turns up
     hook = p['kypeHook']
@@ -642,36 +724,44 @@ def build_sockeye(spec):
     add_eye(md, (-0.030, y_snout - 0.055, 0.014), (-1, 0.1, 0.05), 0.011,
             C['eyeIris'], C['eyePupil'], 'Head')
 
-    def body_color(unit, local):
-        if local.z < -depth * 0.22:
+    y_body_c = 0.5 * (y_head_aft + y_body_aft)
+    y_ped = 0.5 * (y_body_aft + (y_tail_tip + 0.07))
+
+    def fuse_color(pos, angle):
+        # green head through the nape, red body, slightly darker belly
+        if pos.y > y_head_aft - 0.01:
+            return C['head']
+        if pos.z < -0.04:
             return C['belly']
         return C['body']
 
-    # main body shallower than the nuptial hump so the profile reads as a hunch
-    y_body_c = 0.5 * (y_head_aft + y_body_aft)
-    add_ellipsoid(md, (0, y_body_c + 0.01, -0.005),
-                  (p['bodyWidth'] * 0.50, p['body'] * 0.56, depth * 0.30),
-                  C['body'], 'Spine1', seg_u=14, seg_v=8, color_fn=body_color)
-    # nuptial hump blended into the back, a smooth arch rather than a backpack
-    add_ellipsoid(md, (0, y_hump - 0.01, depth * 0.10),
-                  (p['bodyWidth'] * 0.28, 0.14, depth * 0.36),
-                  C['body'], 'Spine1', seg_u=10, seg_v=6)
+    # one lofted fuselage so the nuptial hump is a smooth arch, not a backpack
+    # stations: (y, z_center, half_height, half_width, bone)
+    # peak depth ~ humpHeight (0.18), belly a little below mid-line
+    hw = p['bodyWidth'] * 0.5
+    stations = [
+        (y_snout - 0.008,  0.000, 0.011, 0.009, 'Head'),
+        (y_snout - 0.045,  0.002, 0.026, 0.026, 'Head'),
+        (y_head_aft + 0.02, 0.008, 0.042, 0.034, 'Head'),
+        (y_head_aft - 0.02, 0.022, 0.062, 0.037, 'Spine1'),
+        (y_hump,            0.028, 0.080, 0.036, 'Spine1'),  # arch peak
+        (y_hump - 0.08,     0.012, 0.062, 0.036, 'Spine1'),
+        (y_body_aft + 0.04, 0.000, 0.040, 0.028, 'Spine2'),
+        (y_ped,             0.000, 0.026, 0.018, 'Spine2'),
+        (y_tail_tip + 0.090, 0.000, 0.016, 0.010, 'Caudal'),
+    ]
+    add_fuselage(md, stations, C['body'], 'Spine1', segs=14, color_fn=fuse_color)
 
-    y_ped = 0.5 * (y_body_aft + (y_tail_tip + 0.07))
-    add_ellipsoid(md, (0, y_ped, 0.0),
-                  (p['bodyWidth'] * 0.26, 0.10, depth * 0.16),
-                  C['body'], 'Spine2', seg_u=8, seg_v=6)
-
-    # caudal: two rounded lobes, modest fork, span from the sheet
+    # caudal: two rounded lobes, modest fork, span from the sheet, flush with the peduncle
     span = p['caudalSpan']
     for sign in (1, -1):
-        root = _v(0, y_tail_tip + 0.085, 0.0)
+        root = _v(0, y_tail_tip + 0.095, 0.0)
         tip = _v(0, y_tail_tip + 0.008, sign * span * 0.46)
         add_leaf_fin(md, root, tip, 0.022, C['fin'], 'Caudal', thick=0.008, normal=(1, 0, 0))
 
-    # dorsal on the hump — realistic height (~6 cm), rounded, not a spike
-    d_root = _v(0, y_hump + 0.015, depth * 0.42)
-    d_tip = _v(0, y_hump - 0.020, depth * 0.42 + 0.058)
+    # dorsal sitting on the arch peak (top of the loft at y_hump is ~0.108)
+    d_root = _v(0, y_hump, 0.100)
+    d_tip = _v(0, y_hump - 0.018, 0.152)
     add_leaf_fin(md, d_root, d_tip, 0.026, C['fin'], 'Dorsal', thick=0.007, normal=(1, 0, 0))
 
     # small fleshy adipose
@@ -690,8 +780,9 @@ def build_sockeye(spec):
         tip = root + _v(side * 0.018, -0.028, -0.030)
         add_leaf_fin(md, root, tip, 0.012, C['fin'], bone, thick=0.005, normal=(0, 1, 0))
     for side, bone in ((-1, 'Pelvic.L'), (1, 'Pelvic.R')):
-        root = _v(side * 0.016, y_body_c - 0.03, -depth * 0.28)
-        tip = root + _v(0, -0.018, -0.022)
+        # sit the root on the belly (loft belly at this Y is about -0.046)
+        root = _v(side * 0.016, y_body_c - 0.03, -0.040)
+        tip = root + _v(0, -0.016, -0.018)
         add_leaf_fin(md, root, tip, 0.008, C['fin'], bone, thick=0.004, normal=(0, 1, 0))
 
     bones = [
@@ -748,18 +839,21 @@ def build_moose(spec):
     z_belly = belly
     z_chest_c = 0.5 * (z_back + z_belly)
 
-    # barrel / rump, slightly lower than the withers — more segments on the outline
-    add_ellipsoid(md, (0, y_body_c - 0.02, z_chest_c - 0.05),
-                  (p['bodyWidth'] * 0.48, p['body'] * 0.46, chest * 0.40),
-                  C['body'], 'Spine', seg_u=12, seg_v=8)
-    # chest, taller, overlapping the barrel
-    add_ellipsoid(md, (0, y_shoulder - 0.08, z_chest_c + 0.04),
-                  (p['bodyWidth'] * 0.46, 0.58, chest * 0.46),
-                  C['body'], 'Chest', seg_u=12, seg_v=8)
-    # shoulder hump as an elongated ridge on the withers, blended into the chest
-    add_ellipsoid(md, (0, y_shoulder + 0.04, z_back - 0.12),
-                  (p['bodyWidth'] * 0.24, 0.42, 0.22),
-                  C['hump'], 'Chest', seg_u=10, seg_v=6)
+    # one continuous barrel fitted between rump and withers (do not overshoot the rump)
+    y0, y1 = y_rump + 0.12, y_shoulder + 0.08
+    yc = 0.5 * (y0 + y1)
+    ry = 0.5 * (y1 - y0) + 0.08
+    add_ellipsoid(md, (0, yc, z_chest_c),
+                  (p['bodyWidth'] * 0.48, ry, chest * 0.46),
+                  C['body'], 'Spine', seg_u=14, seg_v=8)
+    # chest just thickens the front of the same barrel, almost the same radius
+    add_ellipsoid(md, (0, y_shoulder - 0.04, z_chest_c + 0.03),
+                  (p['bodyWidth'] * 0.47, 0.38, chest * 0.47),
+                  C['body'], 'Chest', seg_u=12, seg_v=7)
+    # low withers ridge, blended, not a second lobe
+    add_ellipsoid(md, (0, y_shoulder + 0.02, z_back - 0.16),
+                  (p['bodyWidth'] * 0.20, 0.32, 0.14),
+                  C['hump'], 'Chest', seg_u=8, seg_v=5)
 
     # neck, short and thick, overlapping chest and skull
     add_cyl(md, (0, y_neck_aft + 0.14, z_back - 0.20),
@@ -813,16 +907,20 @@ def build_moose(spec):
         bone = 'Antler.L' if side < 0 else 'Antler.R'
         ped = _v(side * 0.11, y_head_aft + 0.12, z_head + 0.18)
         out_v, up_v, fwd_v = _v(side, 0, 0), _v(0, 0, 1), _v(0, 1, 0)
-        palm = ped + out_v * (spread * 0.30) + up_v * (palm_h * 0.48) + fwd_v * (-0.06)
-        add_cyl(md, ped, palm, 0.048, 0.062, C['antler'], bone, segs=7)
+        # tilt the shovel slightly forward so the palm reads from the side
+        tilt = 0.42
+        face_out = (out_v * math.cos(tilt) + fwd_v * math.sin(tilt)).normalized()
+        face_thick = (fwd_v * math.cos(tilt) - out_v * math.sin(tilt)).normalized()
+        palm = ped + out_v * (spread * 0.30) + up_v * (palm_h * 0.48) + fwd_v * (-0.02)
+        add_cyl(md, ped, palm, 0.050, 0.070, C['antler'], bone, segs=7)
         pts_uv = [
             (-0.10, -0.24), (0.04, -0.20), (0.18, -0.08), (0.26, 0.08),
             (0.22, 0.26), (0.08, 0.36), (-0.06, 0.28), (-0.14, 0.08),
         ]
-        outline = [palm + out_v * u + up_v * v + fwd_v * (-0.03 * max(u, 0)) for u, v in pts_uv]
+        outline = [palm + face_out * u + up_v * v for u, v in pts_uv]
         if side < 0:
             outline = list(reversed(outline))
-        add_prism(md, outline, (0, 1, 0), 0.048, C['antler'], bone)
+        add_prism(md, outline, face_thick, 0.095, C['antler'], bone)
         # tines along the outer / top rim of the palm
         tine_uv = [
             (0.24, 0.10, 0.18), (0.22, 0.22, 0.20), (0.14, 0.34, 0.20),

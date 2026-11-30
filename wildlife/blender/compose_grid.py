@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compose /workspace/qa-wild1/grid-wild1.png from Blender shots + reference silhouettes.
 
-Output: /workspace/qa-wild1/grid-wild2.png
+Output: /workspace/qa-wild1/grid-wild3.png
 
 Reference silhouettes are constructed from the canonical measurement sheet
 (species-spec.json). They are not traced from photographs.
@@ -18,7 +18,7 @@ REPO = Path('/workspace/bp-wild')
 SPEC = json.loads((REPO / 'wildlife' / 'species-spec.json').read_text())
 META = json.loads((REPO / 'wildlife' / 'glb' / 'metadata.json').read_text())
 SHOTS = Path('/workspace/qa-wild1/shots')
-OUT = Path('/workspace/qa-wild1/grid-wild2.png')
+OUT = Path('/workspace/qa-wild1/grid-wild3.png')
 
 BG = (194, 204, 189)
 PAPER = (236, 232, 220)
@@ -344,6 +344,35 @@ def sil_rgb(mask, color, outline=None):
     return im
 
 
+# Characteristic size (metres) used only to choose a shared crop window for
+# a species' game-distance pair, so 15 m and 60 m stay in proportion.
+CHAR_SIZE = {
+    'bald_eagle': 2.20,
+    'common_loon': 0.80,
+    'black_capped_chickadee': 0.135,
+    'sockeye_salmon': 0.61,
+    'moose': 2.74,
+}
+
+
+def crop_game_frame(im, sid, near_dist, fov_deg=70, target_frac=0.22, min_frac=0.22):
+    """Center-crop with a window sized from the nearer distance of this species.
+
+    Both distances of a species use the same crop so relative size stays honest.
+    The window is chosen so the nearer animal occupies roughly target_frac of
+    the cropped frame (enough to read in the poster) while keeping landscape.
+    """
+    w, h = im.size
+    char = CHAR_SIZE[sid]
+    ang = math.degrees(2 * math.atan((char * 0.5) / max(near_dist, 0.01)))
+    frac = ang / fov_deg
+    crop_frac = min(1.0, max(min_frac, frac / target_frac))
+    cw, ch = max(1, int(w * crop_frac)), max(1, int(h * crop_frac))
+    x0 = (w - cw) // 2
+    y0 = (h - ch) // 2
+    return im.crop((x0, y0, x0 + cw, y0 + ch))
+
+
 def fit(im, box, bg=PAPER):
     tw, th = box
     canvas = Image.new('RGB', (tw, th), bg)
@@ -485,7 +514,7 @@ def _view_label(sid, col):
 
 def main():
     # poster: 5-column layout plus a before/after strip
-    W, H = 4200, 3380
+    W, H = 4200, 3520
     poster = Image.new('RGB', (W, H), PAPER)
     dr = ImageDraw.Draw(poster)
     Ftitle = font(54, True)
@@ -497,7 +526,7 @@ def main():
     Flabel = font(16, True)
 
     dr.rectangle([0, 0, W, 140], fill=(52, 48, 42))
-    dr.text((60, 22), 'Bush Pilot VR  —  Wildlife test batch 1  (refinement pass)',
+    dr.text((60, 22), 'Bush Pilot VR  —  Wildlife test batch 1  (refinement pass 3)',
             font=Ftitle, fill=(236, 232, 220))
     dr.text((60, 90),
             'Low-poly, flat-colour 3D  ·  real-world size  ·  scripted in Blender 5.3.0  ·  '
@@ -555,31 +584,44 @@ def main():
         poster.paste(fit(crop_subject(im), (cols[4] - 16, row_h - 50)), (x + 4, y + 28))
         dr.text((x + 8, y + 4), _view_label(sid, 'aux'), font=Flabel, fill=ACCENT)
 
-    # before / after side-view strip (v1 T-pose shots vs v2 posed shots)
+    # game-distance strip: perspective, game-like sun + hemisphere, 70° FOV.
+    # Each species uses one shared crop window sized from its nearer distance,
+    # so 15 m vs 60 m (or 50 m vs 200 m) stay in honest proportion.
     ba_top = top + len(ORDER) * row_h + 16
-    ba_h = 360
+    ba_h = 500
     dr.rectangle([0, ba_top, W, ba_top + ba_h], fill=(228, 224, 212))
-    dr.text((60, ba_top + 10),
-            'Side view, before (v1, bind / T-pose)  →  after (v2, natural pose and mesh fixes)',
+    dr.text((60, ba_top + 8),
+            'Game distance  —  perspective, 70° horizontal FOV, game-like sun (0xfff1dc) + hemisphere fill.  '
+            'Birds at 15 m and 60 m; moose at 50 m and 200 m; sockeye just under the water at 5 m.  '
+            'Each pair shares one crop window (sized from the nearer shot) so scale stays honest.  '
+            'A chickadee at 15 m is already a speck, as it will be in the headset.',
             font=Flabel, fill=ACCENT)
-    before_dir = Path('/workspace/qa-wild1/before')
+    DISTS = {
+        'bald_eagle': (15, 60),
+        'common_loon': (15, 60),
+        'black_capped_chickadee': (15, 60),
+        'sockeye_salmon': (5,),
+        'moose': (50, 200),
+    }
     cell_w = (W - 2 * margin) // len(ORDER)
-    thumb_h = ba_h - 70
+    thumb_h = ba_h - 78
     for i, sid in enumerate(ORDER):
         cx = margin + i * cell_w
         sp = SPEC['species'][sid]
         dr.text((cx + 4, ba_top + 32), sp['common'], font=Fsmall, fill=INK)
-        pair_w = (cell_w - 24) // 2
-        bpath = before_dir / f'{sid}_side.png'
-        apath = SHOTS / f'{sid}_side.png'
-        if bpath.exists():
-            poster.paste(fit(crop_subject(Image.open(bpath)), (pair_w, thumb_h - 8)),
-                         (cx + 4, ba_top + 52))
-        if apath.exists():
-            poster.paste(fit(crop_subject(Image.open(apath)), (pair_w, thumb_h - 8)),
-                         (cx + 12 + pair_w, ba_top + 52))
-        dr.text((cx + 4, ba_top + ba_h - 22), 'v1', font=Fsmall, fill=INK2)
-        dr.text((cx + 12 + pair_w, ba_top + ba_h - 22), 'v2', font=Fsmall, fill=INK2)
+        dists = DISTS[sid]
+        pair_w = (cell_w - 24) // max(2, len(dists)) if len(dists) > 1 else cell_w - 24
+        if len(dists) == 1:
+            pair_w = cell_w - 24
+        near = dists[0]
+        for j, d in enumerate(dists):
+            path = SHOTS / f'{sid}_dist_{d}.png'
+            x = cx + 4 + j * (pair_w + 8)
+            if path.exists():
+                im = crop_game_frame(Image.open(path), sid, near)
+                poster.paste(fit(im, (pair_w, thumb_h - 16)), (x, ba_top + 52))
+            label = f'{d} m' + ('  (under water)' if sid == 'sockeye_salmon' else '')
+            dr.text((x, ba_top + ba_h - 24), label, font=Fsmall, fill=INK2)
 
     fy = H - 80
     dr.rectangle([0, fy, W, H], fill=(52, 48, 42))

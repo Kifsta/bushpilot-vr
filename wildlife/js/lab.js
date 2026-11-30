@@ -70,18 +70,20 @@ function flatify(rootObj) {
 function collect(obj) {
   const bones = {};
   const rest = {};
+  const restScale = {};
   let model = null, lod = null;
   obj.traverse(o => {
     if (o.isBone) {
       bones[o.name] = o;
       rest[o.name] = o.quaternion.clone();
+      restScale[o.name] = o.scale.clone();
     }
     if (o.isMesh) {
       if (/_LOD$/i.test(o.name)) lod = o;
       else if (o.isSkinnedMesh || !model) model = o;
     }
   });
-  return { bones, rest, model, lod };
+  return { bones, rest, restScale, model, lod };
 }
 
 function frameOffset(id, group) {
@@ -185,6 +187,7 @@ window.addEventListener('resize', resize);
 function resetPose(a) {
   for (const name of Object.keys(a.bones)) {
     a.bones[name].quaternion.copy(a.rest[name]);
+    if (a.restScale && a.restScale[name]) a.bones[name].scale.copy(a.restScale[name]);
   }
 }
 
@@ -234,23 +237,38 @@ function animate(a, name, t) {
       if (B.Body && R.Body) addLocalX(B.Body, R.Body, -0.15 * Math.sin(k * Math.PI));
     } else if (name === 'perch') {
       // Z-fold: humerus back, forearm reversed, primaries over the tail
-      if (B.Body && R.Body) addLocalX(B.Body, R.Body, type === 'raptor' ? 0.42 : 0.22);
-      if (B.Tail && R.Tail) addLocalX(B.Tail, R.Tail, 0.45);
+      if (B.Body && R.Body) addLocalX(B.Body, R.Body, type === 'raptor' ? 0.95 : 0.22);
+      if (B.Neck && R.Neck) addLocalX(B.Neck, R.Neck, type === 'raptor' ? -0.50 : -0.08);
+      if (B.Head && R.Head) addLocalX(B.Head, R.Head, type === 'raptor' ? -0.28 : -0.06);
+      if (B.Tail && R.Tail) addLocalX(B.Tail, R.Tail, type === 'raptor' ? 0.18 : 0.10);
+      const song = type === 'songbird';
       for (const side of ['L', 'R']) {
         const sign = side === 'L' ? 1 : -1;
-        addLocalEuler(B[`Wing.${side}.Upper`], R[`Wing.${side}.Upper`], 0.20 * sign, 0, 1.40 * sign);
-        addLocalEuler(B[`Wing.${side}.Fore`], R[`Wing.${side}.Fore`], 0.05 * sign, 0, 2.50 * sign);
-        addLocalEuler(B[`Wing.${side}.Hand`], R[`Wing.${side}.Hand`], 0, 0, 2.40 * sign);
+        const u = song ? 1.55 : 1.40, f = song ? 2.85 : 2.50, h = song ? 2.70 : 2.40;
+        const d = song ? 0.55 : 0.20;
+        // local X drop is unsigned so both wings tuck the same way
+        addLocalEuler(B[`Wing.${side}.Upper`], R[`Wing.${side}.Upper`], d, 0, u * sign);
+        addLocalEuler(B[`Wing.${side}.Fore`], R[`Wing.${side}.Fore`], 0.10, 0, f * sign);
+        addLocalEuler(B[`Wing.${side}.Hand`], R[`Wing.${side}.Hand`], 0.08, 0, h * sign);
+        if (song) {
+          const boneU = B[`Wing.${side}.Upper`], boneF = B[`Wing.${side}.Fore`], boneH = B[`Wing.${side}.Hand`];
+          if (boneU) boneU.scale.set(0.90, 0.70, 0.58);
+          if (boneF) boneF.scale.set(0.90, 0.70, 0.58);
+          if (boneH) boneH.scale.set(0.90, 0.70, 0.58);
+        }
       }
     } else if (name === 'swim' || name === 'dive') {
       const s = Math.sin(t * 1.6 * Math.PI * 2);
       if (B.Body && R.Body) addLocalX(B.Body, R.Body, s * 0.04);
       for (const side of ['L', 'R']) {
         const sign = side === 'L' ? 1 : -1;
-        // wings stay folded along the body while swimming
-        addLocalEuler(B[`Wing.${side}.Upper`], R[`Wing.${side}.Upper`], 0.12 * sign, 0, 1.30 * sign);
-        addLocalEuler(B[`Wing.${side}.Fore`], R[`Wing.${side}.Fore`], 0.05 * sign, 0, 2.45 * sign);
-        addLocalEuler(B[`Wing.${side}.Hand`], R[`Wing.${side}.Hand`], 0, 0, 2.30 * sign);
+        // wings stay folded and scaled down along the flanks while swimming
+        addLocalEuler(B[`Wing.${side}.Upper`], R[`Wing.${side}.Upper`], 0.85, 0, 1.45 * sign);
+        addLocalEuler(B[`Wing.${side}.Fore`], R[`Wing.${side}.Fore`], 0.10, 0, 2.95 * sign);
+        addLocalEuler(B[`Wing.${side}.Hand`], R[`Wing.${side}.Hand`], 0.08, 0, 2.75 * sign);
+        for (const bn of [`Wing.${side}.Upper`, `Wing.${side}.Fore`, `Wing.${side}.Hand`]) {
+          if (B[bn]) B[bn].scale.set(0.20, 0.14, 0.12);
+        }
         addLocalX(B[`Leg.${side}.Foot`], R[`Leg.${side}.Foot`], s * 0.5 * sign);
       }
       if (name === 'dive') flap(0.15, 2);
