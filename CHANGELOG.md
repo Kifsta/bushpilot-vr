@@ -1,3 +1,18 @@
+## v1.28.0 – sound pass
+
+A headset-friendly sound pass over the existing WebAudio graph (v0.83 / v1.12) and the local CC0 pack (Settings > AUDIO > Sound: CLASSIC synthesized, or RECORDED). No new files are downloaded; the pack still loads only the repo's `sfx/` Oggs. Physics is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, the same as v1.27.0). **No story restart is needed:** old saves load cleanly, with no new top-level save keys (volume sliders were already in `GFX`). No gameplay wind. No new desktop controls. The in-VR AUDIO sliders (master, engine, cockpit wind, footsteps, ambient, effects, music, CLASSIC/RECORDED) were already there and are unchanged; job cues and the shop bell sit on Effects.
+
+- **Engine:** firing note and prop thrum still follow rpm and load; idle now has a gentle lope so a hot idle and a climb are easier to tell apart in the headset, without raising the level.
+- **Wind:** cockpit slipstream still follows airspeed (louder with a window open). There is no gameplay wind that pushes the Cub.
+- **Stall warning:** a gated beep (about 3 Hz) a couple of degrees before the break, quieter than the old continuous horn.
+- **Gear and terrain contact:** a tyre thump on touchdown, scaled by sink rate and softer on rough / meadow than on the mown strip; snow still uses the ski whump, water the floats' splash. Tyre rumble on the roll is unchanged.
+- **Ambience:** day / night beds, water at the shore (positional), and the town murmur are the existing loops, still ducked under the engine.
+- **Interactions:** grabs, doors, switches and cash were already synthesized (or CC0 in RECORDED). The shop counter **bell** now dings when you strike it.
+- **Job cues (v1.27.0 types):** pulling the red drop handle plays a handle click, then a cable zip on release; a medevac patient breathes softly from the rear seat and gives a strained breath after a hard landing; a charter passenger rustles from the rear seat when the ride gets rough.
+- **Mix and performance:** a gentle high-shelf cut on the master (−3 dB at 5.5 kHz) so the graph is less fatiguing in a headset; world one-shots share a pooled HRTF panner (12 on the effects bus, 4 for footsteps) so they no longer leak nodes or allocate a panner per event. Loops still use no per-frame allocations.
+
+Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8` unchanged, W&B pass, lint 25, favicon-only 404. tsnd1280 17/17 (graph, sliders, pooled panners, new kinds, stall / wind / engine automation, shop / drop / gear / job hooks). tperf2 submit vs v1.23.1 (same cameras, forced every-other-frame shadow, world batch settled at 406 draws / 37 groups on both): cockpit 3.94→4.15 ms, 400 m 3.34→3.35, job board 3.50→3.41, lake 2.78→3.09 (draws 153/99/108/70 → 159/105/113/78, triangles 390k/370k/343k/264k → 532k/514k/485k/414k). All four views are under the same-harness v1.23.1 + 0.5 ms budget (4.44 / 3.84 / 4.00 / 3.28). g1240 default PCVR paths under 32 B/frame (0.01 / 15.63 / 24.61 / 12.22 / 13.86 / 12.83); optional grass LOW 51.09 B is the same known fail as v1.23.1. handsexact EXACT `348cc2f00f0127fc393fb0bc0b5e6bc1` 5/5. t91 4/1 (known keys.length; all 64 holds max skin-matrix diff 0; live rifleSupL / roundL / binoL 0.00000). t911 4/0. After WARM.done, 329 shader programs on v1.23.1 and 331 on v1.28.0, none after that. tsave1280 7/7, no new top-level save keys.
+
 # Bush Pilot VR – changelog (v0.11 onward)
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).

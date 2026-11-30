@@ -672,7 +672,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.27.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.28.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 1, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2186,8 +2186,9 @@ const audioInit = () => {
 addEventListener('click', audioInit); addEventListener('keydown', audioInit);
 function audioGraph() {
   SND.ok = true; const A = actx;
-  const comp = A.createDynamicsCompressor(); comp.connect(A.destination);
-  SND.master = A.createGain(); SND.master.gain.value = 0.8; SND.master.connect(comp);
+  const comp = A.createDynamicsCompressor();
+  SND.hs = A.createBiquadFilter(); SND.hs.type = 'highshelf'; SND.hs.frequency.value = 5500; SND.hs.gain.value = -3;   // v1.28.0 headset mix
+  SND.master = A.createGain(); SND.master.gain.value = 0.8; SND.master.connect(SND.hs); SND.hs.connect(comp); comp.connect(A.destination);
   const nb = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), nd = nb.getChannelData(0);
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   SND.noise = nb;
@@ -2227,11 +2228,60 @@ function audioGraph() {
   SND.drumG = gain(0); const dAM = gain(0); noiseR().connect(filt('lowpass', 16, 0.7)).connect(gain(4)).connect(dAM.gain); noiseR().connect(filt('bandpass', 1300, 0.7)).connect(dAM).connect(SND.drumG).connect(SND.amb);   // v0.83 rain drumming on the fabric / patter round you
   SND.townG = gain(0); const tBP = filt('bandpass', 360, 0.7); noiseR().connect(tBP).connect(SND.townG).connect(SND.amb); const tl = A.createOscillator(); tl.frequency.value = 0.11; tl.connect(gain(110)).connect(tBP.frequency); tl.start();   // v0.83 a low town murmur
   const wfl = A.createOscillator(); wfl.frequency.value = 0.9; const wflg = gain(260); wfl.connect(wflg).connect(wf.frequency); wfl.start();   // burble
+  sndPanWarm();   // v1.28.0 pool world panners (no alloc later)
 }
 function sndVol() { if (!SND.ok || !SND.amb) return; SND.master.gain.value = 0.8 * GFX.volM; SND.eng.gain.value = GFX.volE; SND.fx.gain.value = GFX.volF; SND.amb.gain.value = 0.55 * GFX.volA; SND.stepG.gain.value = GFX.volS; SND.windB.gain.value = GFX.volW; }   // v0.68.1
 const PAN_M = /OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent || '') ? 'equalpower' : 'HRTF';   // v1.12.0 HRTF on a PC / PCVR, equal-power on a standalone headset
 function mkPanner(ref, roll) {
   const p = actx.createPanner(); p.panningModel = PAN_M; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = roll; p.maxDistance = 2000; return p;
+}
+// v1.28.0 SOUND PASS: pooled panners, gear contact, shop bell, job cues (no per-frame alloc)
+const SNDPAN = { f: [], s: [], fi: 0, si: 0, ok: 0, n: 0 };
+function sndPanWarm() {
+  if (!SND.ok || SNDPAN.ok || !actx) return;
+  for (let i = 0; i < 12; i++) { const p = mkPanner(3, 1); p.connect(SND.fx); SNDPAN.f.push(p); }
+  for (let i = 0; i < 4; i++) { const p = mkPanner(1.5, 1); p.connect(SND.stepG); SNDPAN.s.push(p); }
+  SNDPAN.ok = 1;
+}
+function sndPan(pos, bus) {
+  if (!pos) return bus || SND.fx;
+  if (!SNDPAN.ok) sndPanWarm();
+  const step = bus === SND.stepG, a = step ? SNDPAN.s : SNDPAN.f;
+  if (!a.length) return bus || SND.fx;
+  const i = step ? (SNDPAN.si = (SNDPAN.si + 1) % a.length) : (SNDPAN.fi = (SNDPAN.fi + 1) % a.length);
+  setPos(a[i], pos); SNDPAN.n++; return a[i];
+}
+function sndSeat(v) {   // rear-seat world point (patient / charter passenger)
+  plane.updateMatrixWorld(); return plane.localToWorld((v || SNDP.v).set(0, 0.38, 0.55));
+}
+function sndGearHit(sink) {   // one contact thump per bounce, by surface; water splash stays the floats'
+  if (!SND.ok) return;
+  if (SND.gearT > 0) return;
+  SND.gearT = 0.12;
+  if (typeof FLX !== 'undefined' && FLX.wet) return;
+  const p = plane.position;
+  if (typeof FLX !== 'undefined' && FLX.snow) { sfx('whump', p); return; }
+  const sf = surfaceAt(ac.pos[0], ac.pos[2]);
+  SND.gv = Math.min(1, 0.18 + sink / 2.8);
+  SND.gs = (sf && sf.name) || 'rough';
+  sfx('gear', p);
+}
+const MS_SND = { id: 0, land: 0, com: 1, t: 2, pax: 0, said: 0 };
+function msSndTick(dt) {   // job cues from existing mission state; no fields written onto the offer
+  if (!SND.ok) return;
+  for (const j of msJobs()) {
+    const M = j.ms; if (!M || j.st !== 'active') continue;
+    if (M.t === 'tour') {
+      if (MS_SND.id !== j.id) { MS_SND.id = j.id; MS_SND.com = 1; MS_SND.pax = 0; MS_SND.said = 0; }
+      if (M.com < MS_SND.com - 0.08) { MS_SND.com = M.com; if ((MS_SND.pax -= 1) <= 0) { MS_SND.pax = 3; sfx('pax', sndSeat()); } }
+      else if (M.com > MS_SND.com) MS_SND.com = M.com;
+      if (M.said && !MS_SND.said) { MS_SND.said = 1; sfx('pax', sndSeat()); }
+    } else if (M.t === 'medevac') {
+      if (MS_SND.id !== j.id) { MS_SND.id = j.id; MS_SND.land = M.land || 0; MS_SND.t = 2.5; }
+      if ((M.land || 0) > MS_SND.land) { MS_SND.land = M.land; sfx('patient', sndSeat()); }
+      if ((MS_SND.t -= dt) <= 0) { MS_SND.t = 5 + (j.fresh < 0.55 ? 2 : 4); if (j.fresh < 0.92) sfx('breath', sndSeat()); }
+    }
+  }
 }
 // ================= v1.00 ADAPTIVE MUSIC: a procedural ambient score (WebAudio, nothing downloaded) =================
 // Slow pads on a modal chord walk (D lydian / B aeolian at night), a soft bass, sparse bell notes, a long feedback-delay "hall".
@@ -2389,7 +2439,7 @@ function hxTick(dt) {
     // gear: touchdown thumps, rolling bumps, skids
     const gs = ac.gs;
     for (let i = 0; i < 3; i++) { const on = gs[i].Fn > 0;
-      if (on && !HXF.on[i] && HXF.off[i] > 0.12) { const sink = Math.max(0, -HXF.vs); air(0, Math.min(0.9, (i < 2 ? 0.15 : 0.1) + 0.22 * sink), 30 + 15 * Math.min(sink, 3), 'touchdown'); }
+      if (on && !HXF.on[i] && HXF.off[i] > 0.12) { const sink = Math.max(0, -HXF.vs); air(0, Math.min(0.9, (i < 2 ? 0.15 : 0.1) + 0.22 * sink), 30 + 15 * Math.min(sink, 3), 'touchdown'); sndGearHit(sink); }   // v1.28.0
       HXF.off[i] = on ? 0 : HXF.off[i] + dt; HXF.on[i] = on; }
     if (o.wow > 0 && o.V > 1) {
       let jolt = 0; for (let i = 0; i < 2; i++) { jolt += Math.abs(gs[i].d - HXF.d[i]); HXF.d[i] = gs[i].d; }
@@ -2431,7 +2481,7 @@ function sfx(kind, pos, delay = 0) {
   if (HX.ctx && !pos && (kind === 'pick' || kind === 'clack' || kind === 'leaf')) HX.confirm();   // v0.24
   if (!SND.ok) return;
   SND.n[kind] = (SND.n[kind] || 0) + 1; const A = actx, t = A.currentTime + delay;   // v0.83 counts per kind (tests)
-  let out = SND.fx; if (pos) { out = mkPanner(3, 1); setPos(out, pos); out.connect(SND.fx); }
+  let out = SND.fx; if (pos) out = sndPan(pos);
   const burst = (len, decay, vol, type, f, at = 0) => {
     const s = A.createBufferSource(); s.buffer = SND.noise; const g = A.createGain(), b = A.createBiquadFilter(); b.type = type; b.frequency.value = f;
     g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + len);
@@ -2513,6 +2563,13 @@ function sfx(kind, pos, delay = 0) {
   else if (kind === 'door') { tone('sawtooth', 300, 240, 0.35, 0.04, 0, 700); burst(0.08, 1, 0.45, 'lowpass', 380, 0.42); burst(0.02, 1, 0.25, 'bandpass', 1600, 0.42); }   // v0.83 a screen door creaks and slaps shut
   else if (kind === 'axe') { burst(0.05, 1, 0.5, 'bandpass', 650); ping(300, 0.07, 0.2, 0, 'triangle'); burst(0.08, 1, 0.2, 'highpass', 2600, 0.02); }   // v0.83 splitting wood
   else if (kind === 'hoof') { for (let i = 0; i < 4; i++) burst(0.04, 1, 0.22, 'lowpass', 380, i * 0.09 + Math.random() * 0.03); }   // v0.53 deer bolting
+  else if (kind === 'bell') { ping(1568, 0.5, 0.1); ping(2093, 0.75, 0.07, 0.05); }   // v1.28.0 shop counter bell
+  else if (kind === 'gear') { const v = SND.gv || 0.4, soft = SND.gs === 'meadow' || SND.gs === 'rough' || SND.gs === 'pad'; burst(0.1 + 0.12 * v, 1, 0.16 + 0.32 * v, 'lowpass', soft ? 240 : 400); if (v > 0.28) burst(0.07, 1, 0.07 * v, 'highpass', soft ? 1700 : 2300, 0.012); }   // v1.28.0 tyre / terrain contact
+  else if (kind === 'handle') { ping(620, 0.08, 0.08, 0, 'triangle'); burst(0.04, 1, 0.2, 'bandpass', 1400); }   // v1.28.0 supply-drop T-handle grab
+  else if (kind === 'dropH') { burst(0.18, 1, 0.2, 'bandpass', 1800); burst(0.25, 1, 0.14, 'highpass', 3000, 0.02); ping(280, 0.12, 0.055, 0.16, 'triangle'); }   // v1.28.0 cable zip + release
+  else if (kind === 'pax') { tone('sawtooth', 180, 140, 0.26, 0.035, 0, 420); tone('triangle', 620, 500, 0.2, 0.028, 0.02, 900); burst(0.18, 1, 0.05, 'bandpass', 1100); }   // v1.28.0 charter passenger (soft, rear seat)
+  else if (kind === 'patient') { burst(0.4, 1, 0.08, 'bandpass', 680); tone('sine', 210, 170, 0.32, 0.022, 0, 380); }   // v1.28.0 medevac, a strained breath
+  else if (kind === 'breath') { burst(0.5, 1, 0.045, 'bandpass', 880); }   // v1.28.0 quiet breathing from the rear seat
 }
 const _lf = new THREE.Vector3(), _lu = new THREE.Vector3(), _lp = new THREE.Vector3();
 function updateAudio(dt) {
@@ -2525,7 +2582,8 @@ function updateAudio(dt) {
   const rpm = ENG.rpm, pn = clamp((ac.power - C.IDLE_POWER) / (1 - C.IDLE_POWER), 0, 1);
   SND.o1.frequency.setTargetAtTime(Math.max(rpm, 30) / 30, t, 0.04); SND.o2.frequency.setTargetAtTime(Math.max(rpm, 30) / 60, t, 0.04);
   const mf = mode === 'plane' ? 0.78 + 0.22 * WIN.open : 1; SND.engLP.frequency.setTargetAtTime((180 + rpm * 0.22 + pn * 250) * mf, t, 0.08);   // v0.83 a bit duller with the windows shut
-  SND.engGain.gain.setTargetAtTime(ac.crashed ? 0 : !ac.engineOut ? 0.07 + 0.11 * pn : ENG.cranking ? 0.05 : 0, t, ac.engineOut && !ENG.cranking ? 0.03 : 0.1);
+  { const idle = !ac.crashed && !ac.engineOut && ENG.running && rpm < 900 ? clamp((900 - rpm) / 450, 0, 1) * (1 - 0.7 * pn) : 0; if (idle) SND.lope = (SND.lope || 0) + dt * Math.max(rpm, 200) / 40; const lope = idle ? 0.88 + 0.22 * Math.sin(SND.lope * 6.2832) : 1;
+    SND.engGain.gain.setTargetAtTime((ac.crashed ? 0 : !ac.engineOut ? 0.075 + 0.105 * pn : ENG.cranking ? 0.05 : 0) * lope, t, ac.engineOut && !ENG.cranking ? 0.03 : 0.1); }   // v1.28.0 idle lope
   SND.stG.gain.setTargetAtTime(ENG.cranking ? 0.16 : 0, t, 0.04); SND.stO.frequency.setTargetAtTime(ENG.cranking ? 105 + ENG.rpm * 0.25 : 70, t, 0.25);   // v0.19 starter whine
   const inPlane = mode === 'plane', V = o.V || 0;
   SND.windBP.frequency.setTargetAtTime(250 + V * 22, t, 0.2);
@@ -2533,8 +2591,9 @@ function updateAudio(dt) {
   SND.rumbG.gain.setTargetAtTime(inPlane && o.wow && !FLX.wet ? Math.min(1, V / 12) * (FLX.snow ? 0.12 : 0.3) : 0, t, 0.05);   // v0.94 no tyre rumble on the water, softer on snow
   { const k = clamp(1 - hyp(_lp.x - ac.pos[0], _lp.z - ac.pos[2]) / 150, 0, 1) * (inPlane ? 1 : 0.6); SND.hissW.gain.setTargetAtTime(FLX.wet ? k * Math.min(0.22, 0.03 + FLX.V / 22 * 0.19) : 0, t, 0.08); SND.hissS.gain.setTargetAtTime(FLX.snow ? k * Math.min(0.12, FLX.V / 30 * 0.12) : 0, t, 0.08); }
   const aStall = C.ALPHA_STALL - C.FLAP_DALPHA * Math.sin((o.flap || 0) * Math.PI / 180) / Math.sin(50 * Math.PI / 180);
-  SND.hornG.gain.setTargetAtTime(inPlane && !o.wow && V > 5 && o.alpha > aStall - 0.035 ? 0.06 : 0, t, 0.03);   // horn ~2 deg before the break
+  { const hw = inPlane && !o.wow && V > 5 && o.alpha > aStall - 0.035 ? 0.045 : 0; SND.hnPh = (SND.hnPh || 0) + dt * 2.8; SND.hornG.gain.setTargetAtTime(hw && (SND.hnPh % 1 < 0.42) ? hw : 0, t, 0.02); }   // v1.28.0 gated stall beep
   engAudio(dt, t, rpm, pn, inPlane);   // v0.83
+  if (SND.gearT > 0) SND.gearT -= dt;
   ambientAudio(dt, t, inPlane);
 }
 const _sv2 = new THREE.Vector3();
@@ -6229,7 +6288,7 @@ function msPull() {   // VR drop-handle release (tests call this too); no deskto
   const agl = msAgl(), kt = msKt(); j.ms.low = agl > 8 && agl <= 85 ? 1 : 0; j.ms.slow = kt < 55 ? 1 : 0;
   const P = it.mesh.getWorldPosition(new THREE.Vector3()), v = new THREE.Vector3(ac.vel[0], ac.vel[1], ac.vel[2]);
   if (it.st === 'held') { for (const [g, h] of (DROP.held || new Map())) if (h === it) DROP.held.delete(g); }
-  it.cz = null; dropLaunch(it, P, v); sfx('clack');
+  it.cz = null; dropLaunch(it, P, v); sfx('dropH', plane.localToWorld(SNDP.w.set(0.33, 0.3, 0.62)));
   say('BUNDLE AWAY' + (j.ms.low && j.ms.slow ? ' - LOW AND SLOW' : agl > 85 ? ' - TOO HIGH' : kt >= 55 ? ' - TOO FAST' : ' - WATCH THE MARK'));
   return true;
 }
@@ -6249,7 +6308,7 @@ function msHandleGrab(g, sq, edge) {
   }
   if (!edge || !sq) return false;
   if (MS.H.getWorldPosition(_dq).distanceTo(p) > 0.16) return false;
-  MS.hand = g; MS.H.worldToLocal(_dq.copy(p)); MS.z0 = _dq.y; MS.v0 = MS.hv; MS.fired = 0; sfx('click'); say('DROP HANDLE'); return true;
+  MS.hand = g; MS.H.worldToLocal(_dq.copy(p)); MS.z0 = _dq.y; MS.v0 = MS.hv; MS.fired = 0; sfx('handle', MS.H.getWorldPosition(_dq)); say('DROP HANDLE'); return true;
 }
 function msTick(dt) {
   if (!MS.H && msJobs().some(j => j.ms.t === 'supdrop')) msHandleInit();
@@ -6264,7 +6323,7 @@ function msTick(dt) {
     if (j.st === 'active') msTry(j);
     if (j.st === 'active' && msLateFail(j)) continue;
   }
-  msMarkVis();
+  msSndTick(dt); msMarkVis();   // v1.28.0
 }
 function msMarkVis() {
   // cheap world cue for the active supply / SAR / survey point: one recycled marker
@@ -8121,7 +8180,7 @@ function shxHome(it, quiet) { const s = it.s, i = s.st.indexOf(it); if (i >= 0) 
 function shxDrop(it) { const s = it.s, i = s.st.indexOf(it); if (i >= 0) s.st.splice(i, 1); it.m.position.copy(it.hp); it.m.rotation.set(it.hr[0], it.hr[1], it.hr[2]); it.state = 0; it.m.visible = false;
   for (let j = 0; j < s.st.length; j++) { const o = s.st[j]; if (o.state === 2) { o.fp.copy(o.m.position); o.fr[0] = o.m.rotation.x; o.fr[1] = o.m.rotation.y; o.fr[2] = o.m.rotation.z; shxStageAt(o, j); o.k = 0; o.state = 1; } } }
 function shxPay(s, g) {
-  const n = s.st.length, K = shxKeeper(s); if (g) sfx('click');
+  sfx('bell', s.bell); const n = s.st.length, K = shxKeeper(s);
   if (!n) { if (s.id === 'DF') { storeBuy(g); return; } say('NOTHING ON THE COUNTER - PICK SOMETHING OFF THE ' + (s.id === 'CUTLER' ? 'COUNTER' : 'RACK OR BENCH')); if (K) shkSay(K, 'WHAT\'LL IT BE, {P}?'); return; }
   for (let i = 0; i < n; i++) if (s.st[i].state === 1) s.st[i].k = 1;   // (still hopping: let it land)
   const tot = shxTotal(s);
@@ -11368,8 +11427,7 @@ function faunaScare(a, sx, sz) { if (a.state === 'dead' || a.state === 'gone') r
 function faunaScareAround(x, z, r) { for (let i = 0; i < FAUNA.amb.length; i++) { const a = FAUNA.amb[i]; if (hyp(a.x - x, a.z - z) < r) faunaScare(a, x, z); } }
 function faunaHowl(p) {
   if (!SND.ok) return;
-  const A = actx, t = A.currentTime, out = p ? (mkPanner(8, 1.4) ) : SND.fx;
-  if (p) { setPos(out, p); out.connect(SND.fx); }
+  const A = actx, t = A.currentTime, out = p ? sndPan(p) : SND.fx;
   const o = A.createOscillator(), g = A.createGain(), f = A.createBiquadFilter();
   o.type = 'sine'; f.type = 'lowpass'; f.frequency.value = 900;
   o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(260, t + 1.6); o.frequency.exponentialRampToValueAtTime(180, t + 2.4);
@@ -17459,7 +17517,7 @@ const SFXP = (() => {
     else if (kind === 'gate') rate = 1.35; else if (kind === 'whump') rate = 0.72;
     if (!has(key)) { X.fb[kind] = (X.fb[kind] || 0) + 1; return false; }
     const A = actx, t = A.currentTime + (delay || 0);
-    let out = SND.fx; if (pos) { out = mkPanner(3, 1); setPos(out, pos); out.connect(SND.fx); }
+    let out = SND.fx; if (pos) out = sndPan(pos);
     if (kind === 'hammer') { const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) one(key, out, t + i * 0.42, vol, 1); }
     else if (kind === 'door') { if (has('creak')) one('creak', out, t, V.creak, 1); one(key, out, t + 0.42, vol, 1); }
     else if (kind === 'bark') { one(key, out, t, vol, 1); if (Math.random() < 0.6) one(key, out, t + 0.22 + Math.random() * 0.1, vol * 0.85, 1); }
@@ -17563,7 +17621,7 @@ const SFXP = (() => {
   };
   X.step = spd => {   // an event (a few nodes)
     const x = _lp.x, z = _lp.z, k = FOOT.jy > 0.08 ? 'f_wood' : waterDist(x, z) <= 0.3 ? 'f_wet' : snowAt(x, z, 1) ? 'f_snow' : (AMB.tk || 0) > 0.6 ? 'f_gravel' : 'f_grass';
-    if (!has(k)) return; X.steps++; X.stepK = k; const out = mkPanner(1.5, 1); _sfxpV.set(x, FOOT.fy + 0.05, z); setPos(out, _sfxpV); out.connect(SND.stepG);
+    if (!has(k)) return; X.steps++; X.stepK = k; _sfxpV.set(x, FOOT.fy + 0.05, z); const out = sndPan(_sfxpV, SND.stepG);
     one(k, out, actx.currentTime, V.step * Math.min(1.2, 0.55 + spd / 4), 0.95 + Math.random() * 0.1); };
   X.K = K; X.V = V; return X;
 })();
