@@ -672,7 +672,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.25.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.26.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 1, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -6037,6 +6037,7 @@ function dropGen(id, from, r) {
 const dropKm = (j, S) => hyp(DROPS[j.drop.s].cx - S.pad[0], DROPS[j.drop.s].cz - S.pad[1]) / 1000;
 const DLV_LMAX = 80, DLV_LMIN = 20, DLV_HP = 0.45;   // light jobs' total weight; the share of plain (not special) jobs that are heavy freight
 const dlvWc = j => j.wc || (j.items.reduce((s, i) => s + i.lb, 0) > 120 ? 'H' : 'L'), dlvFrt = j => dlvWc(j) === 'H' && !j.hunt;   // v0.53 heavy freight (a hunt isn't)
+const dlvOrd = j => j && !j.hunt && !j.drop && !j.emg && !j.sp && !j.ch;   // v1.26.0 ordinary cargo (light or heavy), not hunt / airdrop / special / Moosehide
 function dlvCapL(items) {   // a light job: scale its pieces into 20-80 lb
   const t = items.reduce((s, i) => s + i.lb, 0), k = t > DLV_LMAX ? DLV_LMAX / t : t < DLV_LMIN ? DLV_LMIN / t : 1;
   if (k !== 1) for (const i of items) i.lb = Math.max(4, Math.round(i.lb * k));
@@ -6553,18 +6554,18 @@ function floatJob(id, fS, to) {
   if (!to.B || to.B.kit !== 'floats' || !FLOAT_J[to.id]) return null; const r = dlvRng(id * 2246822519 + 17);
   if (fS && fS.B && fS.B.kit === 'floats' && r() < 0.5) return FLOAT_HOP[Math.floor(r() * FLOAT_HOP.length)];
   const L = FLOAT_J[to.id]; return L[Math.floor(r() * L.length)]; }
-function dlvGen(from, forceH) { const j = repShape(dlvGen0(from, forceH)); let k = 1; try { k = STORY.on && STORY.act < 3 ? STORY_PAYX : 1; } catch (e) { } if (j && k !== 1) j.pay = Math.round(j.pay * k); return j; }   // v0.99 story jobs pay x1.6   // v0.56 priced by rep
+function dlvGen(from, forceH, forceO, forceTo) { const j = repShape(dlvGen0(from, forceH, forceO, forceTo)); let k = 1; try { k = STORY.on && STORY.act < 3 ? STORY_PAYX : 1; } catch (e) { } if (j && k !== 1) j.pay = Math.round(j.pay * k); return j; }   // v0.99 story jobs pay x1.6   // v0.56 priced by rep
 function dlvTrustTo(id, fS, to) {   // v1.16.3 story: lean new offers toward the town you are winning over
   try { if (!STORY.on || STORY.said.a2 || GOAL.sm || GOAL.si < 0) return to; const S = GOL_S[GOAL.si]; if (!S || S === fS || S.lock || STORY.said[GOL_GK[GOAL.si]] || repOf(S.id) >= REP_UNL) return to;
     return dlvRng(id * 2654435 + 17)() < 0.34 ? S : to; } catch (e) { return to; } }
-function dlvGen0(from, forceH) {   // one offer from this strip (seeded by the running job number, so a save reloads the same board); forceH: heavy freight
-  const id = DLV.seq++; { const rh = dlvRng(id * 49979687 + 11); if (!forceH && rh() < HUNT_P) return huntGen(id, from, rh); }   // v0.53
-  { const ra = dlvRng(id * 86028121 + 5); if (!forceH && ra() < DROP_P) return dropGen(id, from, ra); }   // v0.54 airdrops
+function dlvGen0(from, forceH, forceO, forceTo) {   // one offer from this strip (seeded by the running job number, so a save reloads the same board); forceH: heavy freight; v1.26.0 forceO ordinary cargo, forceTo dest id
+  const id = DLV.seq++; { const rh = dlvRng(id * 49979687 + 11); if (!forceH && !forceO && rh() < HUNT_P) return huntGen(id, from, rh); }   // v0.53
+  { const ra = dlvRng(id * 86028121 + 5); if (!forceH && !forceO && ra() < DROP_P) return dropGen(id, from, ra); }   // v0.54 airdrops
   const r = dlvRng(id * 7919 + 13), fS = dlvS(from), others = DLV_STRIPS.filter(S => S.id !== from && !S.lock && !(S.id === 'MOOSE' && !(MH && MH.on)) && !(S.B && S.B.kit && !(UPG.kown && UPG.kown[S.B.kit]))), bush = others.filter(S => S.site), main = others.filter(S => !S.site);
-  const pool = bush.length && r() < (fS && fS.site ? 0.25 : 0.5) ? bush : main, to = dlvTrustTo(id, fS, pool[Math.floor(r() * pool.length)]), bx = to.site || (fS && fS.site) ? 1.2 + 0.2 * Math.max(to.B?.diff || 0, fS?.B?.diff || 0) : 1;   // v0.52 bush sites (v0.77 + the tricky ones' difficulty)
+  const pool = bush.length && r() < (fS && fS.site ? 0.25 : 0.5) ? bush : main; let to = dlvTrustTo(id, fS, pool[Math.floor(r() * pool.length)]); if (forceTo) { const T = dlvS(forceTo); if (T && T !== fS && !T.lock) to = T; } const bx = to.site || (fS && fS.site) ? 1.2 + 0.2 * Math.max(to.B?.diff || 0, fS?.B?.diff || 0) : 1;   // v0.52 bush sites (v0.77 + the tricky ones' difficulty)
   const pick = DLV_T[Math.floor(r() * DLV_T.length)], hk = to.B && to.B.hook, fj = !hk && floatJob(id, fS, to), [title, kinds] = hk ? [hk.t, hk.k] : fj || pick, items = dlvCapL(kinds.map(k => { const [a, b] = CARGO_K[k].lb; return { k, lb: Math.round(a + r() * (b - a)) }; }));
   const lb = items.reduce((s, i) => s + i.lb, 0), km = dlvKm(dlvS(from), to), dl = r() < 0.45 ? Math.ceil(6 + km * 1.5) : 0;
-  const r2 = dlvRng(id * 104729 + 7), r3 = dlvRng(id * 15485863 + 3), spc = r2() < 0.35;
+  const r2 = dlvRng(id * 104729 + 7), r3 = dlvRng(id * 15485863 + 3), spc = !forceO && r2() < 0.35;
   if (forceH || (!spc && r3() < DLV_HP)) {   // v0.52 heavy freight: more per trip (and per km), deadlines rarer
     const [t3, spec] = DLV_H[Math.floor(r3() * DLV_H.length)], it3 = []; for (const [k, a, b] of spec) { const n = a + Math.floor(r3() * (b - a + 1)), [l0, l1] = CARGO_K[k].lb; for (let i = 0; i < n; i++) it3.push({ k, lb: Math.round(l0 + r3() * (l1 - l0)) }); }
     const lb3 = it3.reduce((s, i) => s + i.lb, 0), dl3 = r3() < 0.3 ? Math.ceil(8 + km * 1.8) : 0;
@@ -6578,7 +6579,29 @@ function dlvGen0(from, forceH) {   // one offer from this strip (seeded by the r
   const pay = Math.round((25 + 0.55 * lb + 22 * km) * (dl ? 1.4 : 1) * bx);
   return { id, from, to: to.id, title, items, pay, dl, due: 0, st: 'offer', wc: 'L' };
 }
-function dlvInit(fresh) { if (fresh) { DLV.cash = DLV_CASH0; DLV.gt = 0; DLV.seq = 1; } for (const S of DLV_STRIPS) { const L = DLV.offers[S.id] || (DLV.offers[S.id] = []); while (L.length < 3) L.push(dlvGen(S.id, L.length === 2 && !L.some(dlvFrt))); } }   // v0.52: a heavy job on every board
+function dlvEnsure(S) {   // v1.26.0 at least one takeable ordinary cargo on this board (hunt / drop / special cannot fill every slot)
+  const L = S && DLV.offers[S.id]; if (!L || !L.length) return;
+  if (!L.some(j => j.st === 'offer' && dlvOrd(j))) {
+    let i = L.findIndex(j => j.st === 'offer' && !j.ch && !dlvOrd(j)); if (i < 0) i = L.findIndex(j => j.st === 'offer' && !j.ch);
+    if (i >= 0) L[i] = dlvGen(S.id, !L.some((q, k) => k !== i && dlvFrt(q)), true);
+  }
+}
+function dlvTrustTgt() { try { if (!STORY.on || STORY.said.a2 || GOAL.sm || GOAL.si < 0) return null; const S = GOL_S[GOAL.si]; if (!S || S.lock || STORY.said[GOL_GK[GOAL.si]] || repOf(S.id) >= REP_UNL) return null; return S; } catch (e) { return null; } }
+function dlvHasIn(to) { for (const S of DLV_STRIPS) { const L = DLV.offers[S.id]; if (!L) continue; for (const j of L) if (j.st === 'offer' && dlvOrd(j) && j.to === to) return true; } return false; }
+function dlvTrustFill() {   // v1.26.0 some board always offers ordinary cargo to the town you are winning over
+  const T = dlvTrustTgt(); if (!T || dlvHasIn(T.id)) return;
+  let best = null;
+  for (const S of DLV_STRIPS) {
+    if (S.lock || S.id === T.id) continue; const L = DLV.offers[S.id]; if (!L) continue;
+    const iX = L.findIndex(j => j.st === 'offer' && !j.ch && !dlvOrd(j)), iO = L.findIndex(j => j.st === 'offer' && dlvOrd(j) && !j.ch);
+    if (iX >= 0 && L.some((q, k) => k !== iX && q.st === 'offer' && dlvOrd(q))) { best = [S, iX]; break; }
+    if (!best && iO >= 0) best = [S, iO];
+  }
+  if (!best) return; const [S, i] = best, L = DLV.offers[S.id];
+  L[i] = dlvGen(S.id, !L.some((q, k) => k !== i && dlvFrt(q)), true, T.id); dlvEnsure(S);
+}
+function dlvInit(fresh) { if (fresh) { DLV.cash = DLV_CASH0; DLV.gt = 0; DLV.seq = 1; } for (const S of DLV_STRIPS) { const L = DLV.offers[S.id] || (DLV.offers[S.id] = []); while (L.length < 3) L.push(dlvGen(S.id, L.length === 2 && !L.some(dlvFrt))); dlvEnsure(S); } dlvTrustFill(); }   // v0.52: a heavy job on every board; v1.26.0 ordinary cargo reserved
+
 function dlvActiveIn(a) { a.length = 0; for (let i = 0; i < DLV_STRIPS.length; i++) { const L = DLV.offers[DLV_STRIPS[i].id]; for (let k = 0; k < L.length; k++) if (L[k].st === 'active') a.push(L[k]); } for (let k = 0; k < EMG.jobs.length; k++) if (EMG.jobs[k].st === 'active') a.push(EMG.jobs[k]); return a; }   // v0.58 + an emergency
 const dlvActive = () => dlvActiveIn([]), _dlvA = [], dlvActiveR = () => dlvActiveIn(_dlvA);   // v0.59 R: one shared array for the read-only per-frame loops (no garbage)
 const dlvJob = id => { for (const S of DLV_STRIPS) for (const j of DLV.offers[S.id]) if (j.id === id) return j; for (const j of EMG.jobs) if (j.id === id) return j; if (ST_JOBS) for (const j of ST_JOBS) if (j.id === id) return j; return null; };   // v1.05 + the story jobs (not on a board)
@@ -7053,7 +7076,7 @@ function dlvCheck(it) {   // a piece came to rest on the ground: is its whole jo
   const late = j.dl && DLV.gt > j.due, k = dlvSpPay(j), pay = Math.round((late ? j.pay / 2 : j.pay) * k);
   const why = j.sp === 'fragile' ? ' (DAMAGE ' + Math.round(100 * dlvDmg(j, its)) + '%)' : j.sp === 'perish' ? (j.fresh > 0 ? ' (FRESH ' + Math.ceil(100 * j.fresh) + '%)' : ' (SPOILED)') : j.sp === 'live' ? ' (CALM ' + Math.round(100 * (1 - j.stress)) + '%)' : '';
   DLV.cash += pay; DLV.paid += pay; DLV.done++; for (const o of its) dlvRemove(o);
-  const L = DLV.offers[j.from], i = L.indexOf(j); j.st = 'done'; if (i >= 0) L[i] = dlvGen(j.from, !L.some((q, k) => k !== i && dlvFrt(q)));
+  const L = DLV.offers[j.from], i = L.indexOf(j); j.st = 'done'; if (i >= 0) { L[i] = dlvGen(j.from, !L.some((q, k) => k !== i && dlvFrt(q))); dlvEnsure(dlvS(j.from)); dlvTrustFill(); }
   const rp = repJob(j, late, k);   // v0.56
   sfx('cash'); sayAdd('DELIVERED: ' + j.title + ' TO ' + T.name + ' +$' + pay + (late ? ' (LATE - HALF PAY)' : '') + why + ' - WALLET $' + DLV.cash + repSay(rp)); saveGame('delivered');
   for (const S of DLV_STRIPS) S.key = '';
@@ -7122,6 +7145,7 @@ function dlvTick(dt) {
   DLV.nearS = nd < 60 ? nb : null; DLV.nearD = nd;
   if ((DLV.jbT -= dt) <= 0) { DLV.jbT = 0.5; bushTick(); mapJobs(); if (mode === 'plane' || KB.desk || KB.g) kbDraw();   // v1.18.0 + held on foot (its header has the watch's old lines)   // v0.51.1 job marks on the paper map, the kneeboard
     for (const it of DLV.items) if (it.mesh) it.mesh.visible = it.st !== 'ground' || hyp(PP.x - it.mesh.position.x, PP.z - it.mesh.position.z) < (BINO.on ? 2500 : 350);   // v0.59 cargo left on a pad: not drawn from past 350 m (binoculars: further)
+    if (DLV._ti !== GOAL.si) { DLV._ti = GOAL.si; dlvTrustFill(); }
     let jd = 0; for (const S of DLV_STRIPS) { const near = hyp(PP.x - S.board[0], PP.z - S.board[1]) < 400; S.m.visible = near; if (!near || jd) continue; const k = jbKey(S) + '|' + Math.ceil(DLV.gt); if (k !== S.key) { S.key = k; jbDraw(S); jd = 1; } }   // v0.59 one board repaint per half second (no stacked canvas uploads)
     for (const j of dlvActive()) if (j.dl && DLV.gt > j.due && !DLV.lateSaid[j.id]) { DLV.lateSaid[j.id] = 1; say(j.title + ' TO ' + dlvS(j.to).name + ' IS LATE - HALF PAY NOW'); } }
   if (mode === 'foot' && nd < 6 && DLV.hintS !== nb) { DLV.hintS = nb; say(nb.name + ' JOB BOARD - POKE ACCEPT' + (renderer.xr.isPresenting ? '' : ' (DESKTOP 1-3)')); } else if (nd > 12) DLV.hintS = null;
@@ -9836,7 +9860,7 @@ function dropFinish(j) {   // all bundles down: paid by accuracy + condition (la
   if (j.st !== 'active') return; const R = j.drop.res, f = R.reduce((s, q) => s + dropF(q), 0) / Math.max(1, j.drop.n), late = j.dl && DLV.gt > j.due, pay = Math.round((late ? j.pay / 2 : j.pay) * f), D = DROPS[j.drop.s];
   const got = R.filter(q => !q.lost), avg = got.length ? Math.round(got.reduce((s, q) => s + q.d, 0) / got.length) : 0, cond = got.length ? Math.round(100 * got.reduce((s, q) => s + q.c, 0) / got.length) : 0;
   DLV.cash += pay; DLV.paid += pay; DLV.done++; for (const it of DLV.items.filter(o => o.job === j.id)) dlvRemove(it);
-  const L = DLV.offers[j.from], i = L.indexOf(j); j.st = 'done'; if (i >= 0) L[i] = dlvGen(j.from, !L.some((q, k) => k !== i && dlvFrt(q)));
+  const L = DLV.offers[j.from], i = L.indexOf(j); j.st = 'done'; if (i >= 0) { L[i] = dlvGen(j.from, !L.some((q, k) => k !== i && dlvFrt(q))); dlvEnsure(dlvS(j.from)); dlvTrustFill(); }
   const rp = repDrop(j, f, late);   // v0.56
   sfx('cash'); say('AIRDROP DONE: ' + D.who + ' GOT ' + got.length + '/' + j.drop.n + (got.length ? ' - AVG ' + avg + ' M FROM THE X, CONDITION ' + cond + '%' : '') + ' +$' + pay + (late ? ' (LATE - HALF PAY)' : '') + ' - WALLET $' + DLV.cash + repSay(rp)); saveGame('delivered');
   MAP.key = ''; for (const S of DLV_STRIPS) S.key = '';
@@ -13129,9 +13153,11 @@ CAT.HF = FUEL_ST.find(F => F.id === 'HOME');
   const pL = page(H.m.material, -1), pR = page(UPB.m.material, 1);
   scene.remove(H.G); scene.remove(UPB.G); H.m = pL; H.PW = PW; H.PH = PH; UPB.m = pR; UPB.PW = PW; UPB.PH = PH;
   G.traverse(o => { o.userData.noBatch = true; }); scene.add(G); CAT.G = G; CAT.pages = [pL, pR]; CAT.cov = cov;
-  const F = HANGAR.y + 0.2; CAT.n.set(0, 1, 0); CAT.top = F + 1.08; CAT.rest.set(HANGAR.x + 3.25, CAT.top + 0.012, HANGAR.z + 4.6); CAT.look.copy(CAT.rest).add(CAT.n); }   // v1.25.0 rest origin sits 1.2 cm above the table (the covers' underside)
+  const F = HANGAR.y + 0.2; CAT.n.set(0, 1, 0); CAT.top = F + 1.08; CAT.rest.set(HANGAR.x + 3.25, CAT.top, HANGAR.z + 4.6); CAT.look.copy(CAT.rest).add(CAT.n); CAT._bb = new THREE.Box3(); }   // v1.26.0 rest y is finished by catSit (spine was 7 mm below the origin)
 function catWorld(v) { return CAT.st === 'desk' ? camera.getWorldPosition(v) : CAT.st === 'hand' ? CAT.g.getWorldPosition(v) : v.copy(CAT.G.position); }
-function catPut() { const G = CAT.G; if (!G || CAT.st === 'rest') return; CAT.st = 'rest'; CAT.g = null; CAT.vy = 0; if (G.parent !== scene) scene.add(G); G.position.copy(CAT.rest); G.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ'); }   // v1.25.0 pages-up, flat, titles toward the hangar floor
+function catBBox() { CAT.G.updateWorldMatrix(true, true); return CAT._bb.setFromObject(CAT.G); }
+function catSit(y0) { const G = CAT.G, b = catBBox(); G.position.y += y0 - b.min.y + 0.001; catBBox(); }   // v1.26.0 underside on y0 + 1 mm (no z-fight, never below the top)
+function catPut() { const G = CAT.G; if (!G || CAT.st === 'rest') return; CAT.st = 'rest'; CAT.g = null; CAT.vy = 0; if (G.parent !== scene) scene.add(G); G.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ'); G.position.set(CAT.rest.x, CAT.top, CAT.rest.z); catSit(CAT.top); CAT.rest.y = G.position.y; }
 function catDesk() { const G = CAT.G; CAT.st = 'desk'; CAT.g = null; camera.add(G); G.rotation.set(0, 0, 0); G.position.set(CAT.pg ? -0.188 : 0.188, -0.03, -0.46); sfx('pick');
   if (!CAT.saidD) { CAT.saidD = 1; say('THE HANGAR CATALOG - , / . TURNS TO SERVICE / PARTS, 1-4 OR 1-7 BUYS, E PUTS IT BACK'); } }
 const CAT_MS = new Float64Array(3), _ctA = new THREE.Vector3(), _ctB = new THREE.Vector3(), _ctR = new THREE.Raycaster(), _ctH = [];
@@ -13154,8 +13180,8 @@ function catKey(e) {
 function catTick(dt) { if (CAT.st !== 'rest') catMove(dt); catNear(); }   // (split small so each part stays optimised: no heap numbers per frame)
 function catMove(dt) {
   const G = CAT.G; if (mode !== 'foot' || TRK.in) { catPut(); return; }
-  if (CAT.st === 'fall') { const p = G.position, inH = Math.abs(p.x - HANGAR.x) < 4.6 && Math.abs(p.z - HANGAR.z) < 6, onT = Math.abs(p.x - (HANGAR.x + 3.25)) < 0.5 && Math.abs(p.z - (HANGAR.z + 4.6)) < 0.35, g0 = groundY(p.x, p.z), sa = supAt(p.x, p.z, p.y, true), r = (onT ? CAT.top : (inH && sa < g0 + 0.02 ? Math.max(g0, HANGAR.y + 0.2) : sa)) + 0.012;   // v1.25.0 lands on the catalog table; else the hangar slab
-    CAT.vy -= 9.81 * dt; p.y += CAT.vy * dt; if (p.y <= r) { p.y = r; if (CAT.vy < -1) sfx('thud', p); CAT.vy = 0; CAT.st = 'floor'; G.rotation.set(-Math.PI / 2, onT ? Math.PI : G.rotation.y, 0, 'YXZ'); } }
+  if (CAT.st === 'fall') { const p = G.position, inH = Math.abs(p.x - HANGAR.x) < 4.6 && Math.abs(p.z - HANGAR.z) < 6, onT = Math.abs(p.x - (HANGAR.x + 3.25)) < 0.5 && Math.abs(p.z - (HANGAR.z + 4.6)) < 0.35, g0 = groundY(p.x, p.z), sa = supAt(p.x, p.z, p.y, true), surf = onT ? CAT.top : (inH && sa < g0 + 0.02 ? Math.max(g0, HANGAR.y + 0.2) : sa);   // v1.26.0 land by the mesh bbox, then sit pages-up
+    CAT.vy -= 9.81 * dt; p.y += CAT.vy * dt; if (catBBox().min.y <= surf) { if (CAT.vy < -1) sfx('thud', p); CAT.vy = 0; CAT.st = 'floor'; G.rotation.set(-Math.PI / 2, onT ? Math.PI : G.rotation.y, 0, 'YXZ'); catSit(surf); } }
   else if (CAT.st === 'desk') { const x = CAT.pg ? -0.188 : 0.188; G.position.x += (x - G.position.x) * Math.min(1, dt * 10);
     playerPos(); const ax = PP.x - CAT.rest.x, az = PP.z - CAT.rest.z; if (ax * ax + az * az > 36) { catPut(); say('THE CATALOG IS BACK ON THE TABLE'); } }
 }
