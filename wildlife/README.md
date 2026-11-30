@@ -1,0 +1,40 @@
+# Wildlife (step 1)
+
+Test batch of five low-poly, flat-colour, real-world-size animals for Bush Pilot VR, plus the lab and the design for the full 47-species set.
+
+**This branch does not change the game.** `index.html` is untouched. Play the lab, not a live build, until the sound pass is done and this look is signed off.
+
+## View the lab
+
+From this worktree (or a clone of the `wildlife` branch):
+
+```
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/wildlife-lab.html
+
+Or, if you already use `play-local.bat` on a checkout of this branch, the lab is at http://localhost:8000/wildlife-lab.html.
+
+Framed mode scales each animal to fill the turntable so you can compare them. Real scale is 1:1 metres (the chickadee is tiny next to the moose). Animation buttons run the procedural cycles. "Show LOD" swaps in the cheap distant hull.
+
+## Rebuild the models
+
+Official Blender 5.3.0 on the box:
+
+```
+/home/box/bin/blender -b -P wildlife/blender/build_animals.py
+python3 wildlife/blender/compose_grid.py
+```
+
+The first command writes `wildlife/glb/*.glb` and `/workspace/qa-wild1/shots/`. The second composes `/workspace/qa-wild1/grid-wild1.png` (not committed; `qa-*` stays out of the repo).
+
+Measurements live in `wildlife/species-spec.json`. The model, the silhouette and the species notes all read from that file. Do not trace photographs.
+
+## Layout
+
+- `wildlife/blender/` — mesh kit, species builders, export / render, grid compositor
+- `wildlife/glb/` — GLBs (close skinned mesh + `*_LOD`) and `metadata.json`
+- `wildlife/js/lab.js` — the lab
+- `wildlife/notes/` — design note and the five species sheets
+- `wildlife-lab.html` — standalone viewer, Three.js r160, same import map as the game
