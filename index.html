@@ -296,13 +296,13 @@ function mountain(x, z) {
 }
 const PD_X = PAD.x, PD_Z = PAD.z, MD_X = MEADOW.x, MD_Z = MEADOW.z, MD_HW = MEADOW.hw, MD_HL = MEADOW.hl, MD_B = MEADOW.blend, SH_X = -4020, SH_Z = -5160, SH_HW = 70, SH_HL = 250, SH_B = 150, SH_H = 1015, SH_G = 0.03;   /* v1.05 SH_: Walt's north ice shelf: a 480 x 120 m snow bench, 3 % uphill to the north (ski landing) */   // v0.93.1 plain numbers: V8's Maglev kept deoptimising rawHeight on MEADOW.x (~50 times in a few seconds)
 const RV_X = z => -60 + 40 * Math.sin(z * 0.004) + 25 * Math.sin(z * 0.013) - 120 * smooth(clamp((z + 700) / 400, 0, 1));   // v1.22.0 the river's centre line (was RIVER_X below)
-const RVC = { on: false, z0: 2400, z1: -5900, dz: 12, W: null, C: 3.0, w1: 30 };
+const RVC = { on: false, z0: 2400, z1: -5900, dz: 12, W: null, D: null, C: 3.4, bed: 4, w1: 22, ox: 12, Rb: 12, beach: [{ x: -42, z: -4360, a: 0.258, hl: 18 }] };   // v1.29.0 the channel: C deep, a flat bed out to bed m, banks up to the valley floor at w1 m, water out to ~ox m; Rb = the blend into the coarse grid
 const rvSS = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const rvK = z => Math.min(rvSS((2400 - z) / 150), rvSS((z + 5900) / 400));   // v1.23.0 full channel through the south gorge; ease out in the last 400 m
 function rvTab(T, z) { const u = (RVC.z0 - z) / RVC.dz, i = u < 0 ? 0 : u > T.length - 1.001 ? T.length - 2 : Math.floor(u), f = Math.min(1, Math.max(0, u - i)); return T[i] * (1 - f) + T[i + 1] * f; }
-function rvCarve(x, z, h) {   // the gentle river trough, dipped into the ground heights
-  if (z > 2400 || z < -5900) return h; const lat = Math.abs(x - RV_X(z)); if (lat > RVC.w1) return h;
-  const m = (RV_X(z - 6) - RV_X(z + 6)) / 12, d = lat / Math.sqrt(1 + m * m); return h - RVC.C * rvK(z) * (1 - rvSS(d / RVC.w1)); }
+function rvCarve(x, z, h) {   // v1.29.0 the river channel dipped into the ground (only the RVS fine cells below carry it: rawHeight no longer does)
+  if (z > 2400 || z < -5900) return h; const lat = Math.abs(x - RV_X(z)); if (lat > RVC.w1 * 2) return h;   // (lat is along x; RV_X's slope stays under 1.2)
+  const m = (RV_X(z - 6) - RV_X(z + 6)) / 12, d = lat / Math.sqrt(1 + m * m); if (d >= RVC.w1) return h; return h - (RVC.D ? rvTab(RVC.D, z) : RVC.C) * rvK(z) * (1 - rvSS((d - RVC.bed) / (RVC.w1 - RVC.bed))); }   // D: this reach's depth (C .. 6 m, deeper where the valley floor tilts across the river)
 function rawHeight(x, z) {   // the smooth height formula (mesh vertices sample this)
   let h = baseHeight(x, z) + mountain(x, z);
   let dx = Math.max(0, Math.abs(x - PD_X) - 50), dz = Math.max(0, Math.abs(z - PD_Z) - 85);
@@ -319,7 +319,6 @@ function rawHeight(x, z) {   // the smooth height formula (mesh vertices sample 
   dx = Math.max(0, Math.abs(x - SH_X) - SH_HW); dz = Math.max(0, Math.abs(z - SH_Z) - SH_HL);   // v1.05 the north ice shelf
   if (dx < SH_B && dz < SH_B) { const t = smooth(hyp2(dx, dz) / SH_B); h = h * t + (SH_H + SH_G * (SH_Z - z) + 0.15 * Math.sin(x * 0.05 + z * 0.03)) * (1 - t); }
   if (typeof LAKES !== 'undefined') for (const L of LAKES) { const d = hyp2(x - L.x, z - L.z); if (d < L.r + 500) { const u = Math.min(1, d / L.r); h = Math.min(h, L.h - 2.5 * (1 - u * u) - 9.5 * smooth((0.86 - u) / 0.6) + Math.max(0, d - L.r) * 0.12); } }   // v0.98 deeper: the old 2.5 m shelf, then a drop-off to ~12 m in the middle
-  if (RVC.on) h = rvCarve(x, z, h);   // v1.22.0
   return h;
 }
 const PAD_H = baseHeight(PAD.x, PAD.z);
@@ -335,7 +334,6 @@ const T_IN = 3000, T_OUT = 6000, T_C1 = 40, T_C2 = 120;
 function vertH(X, Z) {
   const ax = Math.abs(X), az = Math.abs(Z);
   if (ax <= T_IN && az <= T_IN && (ax === T_IN || az === T_IN)) {
-    if (az === T_IN && Z < 0 && Math.abs(X - RV_X(Z)) < 48) return rawHeight(X, Z);   // v1.23.0 the southern river crosses this seam: keep the trough, don't flatten it to the 120 m edge
     if (ax === T_IN && (Z + T_IN) % T_C2) { const z0 = Math.floor((Z + T_IN) / T_C2) * T_C2 - T_IN, t = (Z - z0) / T_C2; return rawHeight(X, z0) * (1 - t) + rawHeight(X, z0 + T_C2) * t; }
     if (az === T_IN && (X + T_IN) % T_C2) { const x0 = Math.floor((X + T_IN) / T_C2) * T_C2 - T_IN, t = (X - x0) / T_C2; return rawHeight(x0, Z) * (1 - t) + rawHeight(x0 + T_C2, Z) * t; }
   }
@@ -345,29 +343,77 @@ function vertHc(X, Z) {   // v0.93.1 vertH through a 4096-entry cache of exact g
   if (!VHC_ON || (X | 0) !== X || (Z | 0) !== Z || X === -2147483648) return vertH(X, Z);
   const h = (Math.imul(X, 73856093) ^ Math.imul(Z, 19349663)) >>> 20; if (VHC_X[h] === X && VHC_Z[h] === Z) return VHC_V[h];
   const v = vertH(X, Z); VHC_X[h] = X; VHC_Z[h] = Z; VHC_V[h] = v; return v; }
+// v1.29.0 RVS: the grid cells along the river are split into a fine lattice (5 m across, 10 m / 15 m along z in the 40 m / 120 m grids) that carries the real
+// channel. The mesh draws exactly these fine triangles and terrainHeight reads them, so the ground you see, the wheels, feet and every placed thing agree.
+// A fine cell's edge next to a plain cell keeps the plain cell's straight edge (no cracks); inside, the heights blend from the coarse grid to the smooth formula.
+const RVS = { on: false, I1: new Int32Array(150 * 150).fill(-1), I2: new Int32Array(100 * 100).fill(-1), H: null, n1x: 8, n1z: 4, n2x: 24, n2z: 6, cells: [], tris: 0 };
+function rvsAt(x, z) {   // the fine cell under (x, z): its offset in RVS.H, or -1
+  if (Math.abs(x) <= T_IN && Math.abs(z) <= T_IN) { const i = Math.floor((x + T_OUT) / T_C1) - 75, j = Math.floor((z + T_OUT) / T_C1) - 75; return i >= 0 && i < 150 && j >= 0 && j < 150 ? RVS.I1[j * 150 + i] : -1; }
+  const i = Math.floor((x + T_OUT) / T_C2), j = Math.floor((z + T_OUT) / T_C2); return i >= 0 && i < 100 && j >= 0 && j < 100 ? RVS.I2[j * 100 + i] : -1; }
+function rvsH(o, inr, u, v) {   // height inside a fine cell; u, v = 0..1 across the coarse cell (the same split as the coarse triangles: u + v <= 1)
+  const nx = inr ? RVS.n1x : RVS.n2x, nz = inr ? RVS.n1z : RVS.n2z, H = RVS.H, fx = u * nx, fz = v * nz;
+  let i = Math.floor(fx), j = Math.floor(fz); if (i > nx - 1) i = nx - 1; else if (i < 0) i = 0; if (j > nz - 1) j = nz - 1; else if (j < 0) j = 0;
+  const a = fx - i, b = fz - j, r = nx + 1, k = o + j * r + i;
+  if (a + b <= 1) return H[k] + a * (H[k + 1] - H[k]) + b * (H[k + r] - H[k]);
+  const hc = H[k + r + 1]; return hc + (1 - a) * (H[k + r] - hc) + (1 - b) * (H[k + 1] - hc); }
 function terrainHeight(x, z) {
   const c = Math.abs(x) <= T_IN && Math.abs(z) <= T_IN ? T_C1 : T_C2;
   const fx = (x + T_OUT) / c, fz = (z + T_OUT) / c, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
   const X = ix * c - T_OUT, Z = iz * c - T_OUT;
+  if (RVS.on) { const inr = c === T_C1, ci = inr ? ix - 75 : ix, cj = inr ? iz - 75 : iz, nn = inr ? 150 : 100;
+    if (ci >= 0 && ci < nn && cj >= 0 && cj < nn) { const o = inr ? RVS.I1[cj * 150 + ci] : RVS.I2[cj * 100 + ci]; if (o >= 0) return rvsH(o, inr, u, v); } }
   const ha = vertHc(X, Z), hb = vertHc(X, Z + c), hd = vertHc(X + c, Z);
   if (u + v <= 1) return ha + u * (hd - ha) + v * (hb - ha);
   const hc = vertHc(X + c, Z + c);
   return hc + (1 - u) * (hb - hc) + (1 - v) * (hd - hc);
 }
-function rvInit() {   // the river's water surface table W (every 12 m down the river): level with the lower bank 9 m out, 0.6-3 m over the bed, smoothed, never rising downstream
-  const R = RVC, n = Math.round((R.z0 - R.z1) / R.dz) + 1, m0 = new Float64Array(n), r0 = new Float64Array(n), W = new Float64Array(n); R.on = true; VHC_X.fill(-2147483648);
-  for (let i = 0; i < n; i++) { const z = R.z0 - i * R.dz, xc = RV_X(z), m = (RV_X(z - 6) - RV_X(z + 6)) / 12, ox = 9 / Math.sqrt(1 + m * m);
-    const rvBankH = (x, z) => (z > -T_IN + 24 && Math.abs(z) <= T_IN && Math.abs(x) <= T_IN) ? terrainHeight(x, z) : rawHeight(x, z);   // v1.23.0 south of the 40 m grid, the 120 m ring can't see the 30 m trough
-    m0[i] = rvBankH(xc, z); const bk = Math.min(rvBankH(xc - ox, z), rvBankH(xc + ox, z)); r0[i] = Math.min(m0[i] + 3, Math.max(m0[i] + 0.6, bk - 0.03)); }
-  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { s += r0[j]; c++; } const a = s / c; W[i] = Math.max(m0[i] + 0.2, i ? Math.min(W[i - 1], a) : a); }
-  R.W = W; }
+function rvsBuild() {   // v1.29.0 pick the fine cells (every cell within w1 + Rb of the river, plus 2 m) and fill their lattice heights
+  const R = RVC, B = R.w1 + R.Rb + 2, cells = [];
+  const hit = (X, Z, c) => { if (Z > R.z0 + B || Z + c < R.z1 - B) return false;
+    for (let z = Z; z <= Z + c + 1e-9; z += 4) { const zz = Math.min(z, Z + c), m = (RV_X(zz - 6) - RV_X(zz + 6)) / 12, L = B * Math.sqrt(1 + m * m) + 4 * Math.abs(m), xc = RV_X(zz); if (xc + L >= X && xc - L <= X + c) return true; }   // (+ the slope x 4 m between the samples)
+    return false; };
+  for (let j = 0; j < 150; j++) for (let i = 0; i < 150; i++) { const X = i * T_C1 - T_IN, Z = j * T_C1 - T_IN; if (hit(X, Z, T_C1)) cells.push([1, i, j, X, Z]); }
+  for (let j = 0; j < 100; j++) for (let i = 0; i < 100; i++) { const X = i * T_C2 - T_OUT, Z = j * T_C2 - T_OUT; if (X >= -T_IN && X + T_C2 <= T_IN && Z >= -T_IN && Z + T_C2 <= T_IN) continue; if (hit(X, Z, T_C2)) cells.push([0, i, j, X, Z]); }
+  let tot = 0; for (const C of cells) { C.push(tot); tot += C[0] ? (RVS.n1x + 1) * (RVS.n1z + 1) : (RVS.n2x + 1) * (RVS.n2z + 1); }
+  for (const C of cells) (C[0] ? RVS.I1 : RVS.I2)[C[2] * (C[0] ? 150 : 100) + C[1]] = C[5];
+  const plain = (inr, i, j) => { const n = inr ? 150 : 100; if (i < 0 || j < 0 || i >= n || j >= n) return false; if (!inr) { const X = i * T_C2 - T_OUT, Z = j * T_C2 - T_OUT; if (X >= -T_IN && X + T_C2 <= T_IN && Z >= -T_IN && Z + T_C2 <= T_IN) return false; }
+    return (inr ? RVS.I1[j * 150 + i] : RVS.I2[j * 100 + i]) < 0; };
+  const edgeD = (x, z) => { let d = R.Rb; for (const inr of [1, 0]) { const c = inr ? T_C1 : T_C2, o = inr ? T_IN : T_OUT, i0 = Math.floor((x - R.Rb + o) / c), i1 = Math.floor((x + R.Rb + o) / c), j0 = Math.floor((z - R.Rb + o) / c), j1 = Math.floor((z + R.Rb + o) / c);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!plain(inr, i, j)) continue; const X = i * c - o, Z = j * c - o, dx = Math.max(X - x, 0, x - X - c), dz = Math.max(Z - z, 0, z - Z - c), e = Math.hypot(dx, dz); if (e < d) d = e; } }
+    return d; };   // metres to the nearest plain (unsplit) cell, capped at Rb
+  const base = (x, z) => { const g = terrainHeight(x, z); return g + rvSS(edgeD(x, z) / R.Rb) * (rawHeight(x, z) - g); };   // the ground before the channel: the coarse grid (RVS is still off) blended into the smooth formula
+  { const n = Math.round((R.z0 - R.z1) / R.dz) + 1, need = new Float64Array(n), mx = new Float64Array(n), D = new Float64Array(n), fr = t => 1 - rvSS((t - R.bed) / (R.w1 - R.bed));
+    for (let i = 0; i < n; i++) { const z = R.z0 - i * R.dz, xc = RV_X(z), m = (RV_X(z - 6) - RV_X(z + 6)) / 12, s2 = Math.sqrt(1 + m * m), bc = base(xc, z); let v = R.C;   // deep enough for ~1.2 m of water under the lower bank
+      for (const t of [R.ox, 15, 18]) for (const sd of [-1, 1]) v = Math.max(v, (1.25 - (base(xc + sd * t * s2, z) - bc)) / (1 - fr(t)));
+      need[i] = Math.min(6, v); }
+    for (let i = 0; i < n; i++) { let v = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) v = Math.max(v, need[j]); mx[i] = v; }
+    for (let i = 0; i < n; i++) { let a = 0, c = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { a += mx[j]; c++; } D[i] = a / c; }
+    R.D = D; }
+  const H = new Float64Array(tot);
+  for (const [inr, , , X, Z, o] of cells) { const c = inr ? T_C1 : T_C2, nx = inr ? RVS.n1x : RVS.n2x, nz = inr ? RVS.n1z : RVS.n2z;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X + i * c / nx, z = Z + j * c / nz; H[o + j * (nx + 1) + i] = base(x, z) + rvCarve(x, z, 0); } }
+  RVS.H = H; RVS.cells = cells; RVS.tris = cells.reduce((s, C) => s + 2 * (C[0] ? RVS.n1x * RVS.n1z : RVS.n2x * RVS.n2z), 0); RVS.on = true; }
+function rvInit() {   // the river's water surface table W (every 12 m down the river): level with the lower bank ox m out, 0.6 m - C over the bed, smoothed, never rising downstream
+  const R = RVC, n = Math.round((R.z0 - R.z1) / R.dz) + 1, m0 = new Float64Array(n), r0 = new Float64Array(n), W = new Float64Array(n); R.on = true; rvsBuild();
+  for (let i = 0; i < n; i++) { const z = R.z0 - i * R.dz, xc = RV_X(z), m = (RV_X(z - 6) - RV_X(z + 6)) / 12, ox = R.ox * Math.sqrt(1 + m * m);   // (perpendicular ox m: along x that is ox * sqrt(1 + m^2))
+    m0[i] = terrainHeight(xc, z); const s2 = Math.sqrt(1 + m * m); let bk = Math.min(terrainHeight(xc - ox, z), terrainHeight(xc + ox, z)); r0[i] = Math.min(m0[i] + 6, Math.max(m0[i] + 0.6, bk - 0.05));
+    for (const o of [15, 18]) bk = Math.min(bk, terrainHeight(xc - o * s2, z), terrainHeight(xc + o * s2, z)); r0[i] = Math.max(m0[i] + 0.2, Math.min(r0[i], bk - 0.05)); }   // and never over the ground out to the drawn edge (18 m)
+  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { s += r0[j] - m0[j]; c++; } W[i] = Math.max(m0[i] + 0.2, Math.min(r0[i], m0[i] + s / c)); }   // v1.29.0 the depth over the bed smoothed per reach, never over this row's lower bank (the valley floor along the river rises and falls by up to 50 m: "never rising downstream" left it 0.2 m deep)
+  R.W = W; rvBeach(); }
+function rvBeach() {   // v1.29.0 float sites on the river get a shelving beach on their bank (the channel's bank is ~4 m high): x, z, a, hl = the site's BUSH entry (CARIBOU REACH)
+  for (const B of RVC.beach) { const sa = Math.sin(B.a), ca = Math.cos(B.a), sd = Math.sign(B.x - RV_X(B.z));
+    for (const [inr, , , X, Z, o] of RVS.cells) { const c = inr ? T_C1 : T_C2; if (Math.abs(X + c / 2 - B.x) > B.hl + 120 || Math.abs(Z + c / 2 - B.z) > B.hl + 120) continue; const nx = inr ? RVS.n1x : RVS.n2x, nz = inr ? RVS.n1z : RVS.n2z;
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X + i * c / nx, z = Z + j * c / nz, l = (x - B.x) * sa + (z - B.z) * ca, m = (RV_X(z - 6) - RV_X(z + 6)) / 12, lat = (x - RV_X(z)) * sd / Math.sqrt(1 + m * m);
+        if (lat < 6 || lat > 34 || Math.abs(l) > B.hl + 45) continue; const w = (1 - rvSS((Math.abs(l) - B.hl - 10) / 35)) * (1 - rvSS((lat - 26) / 8)), k = o + j * (nx + 1) + i, t = rvTab(RVC.W, z) + 0.25 + 0.05 * (Math.min(Math.max(lat, 12), 26) - 12);
+        if (RVS.H[k] > t) RVS.H[k] -= w * (RVS.H[k] - t); } } } }
 rvInit();
 const rvWy = z => rvTab(RVC.W, z);   // the water surface at the river's centre
+const rvWet = (x, z) => { const w = rvSurf(x, z); return w !== null && terrainHeight(x, z) < w + 0.1; };   // v1.29.0 under (or right at) the river's surface
 const rvCY = z => { const k = rvK(z); return k > 0 ? rvWy(z) * k + (terrainHeight(RV_X(z), z) + 0.7) * (1 - k) : terrainHeight(RV_X(z), z) + 0.7; };   // the drawn surface on the centre line
 function rvSurf(x, z) {   // the river's water surface here, or null (a point in the water: the real mesh is under it)
-  if (z >= 2400 || z <= -5900) return null; const lat = Math.abs(x - RV_X(z)), k = rvK(z), th = (z <= -T_IN + 80) ? rawHeight(x, z) : terrainHeight(x, z);   // v1.23.0 the 120 m ring can't see the trough
+  if (z >= 2400 || z <= -5900) return null; const lat = Math.abs(x - RV_X(z)), k = rvK(z), th = terrainHeight(x, z);   // v1.29.0 the real ground everywhere (RVS)
   if (k < 0.02) return lat < 8.5 ? th + 0.3 : null; const wy = rvWy(z);
-  if (k > 0.98) return lat < 12 && th < wy - 0.03 ? wy : null;
+  if (k > 0.98) { const m = (RV_X(z - 6) - RV_X(z + 6)) / 12; return lat < RVC.w1 * Math.sqrt(1 + m * m) && th < wy - 0.03 ? wy : null; }   // v1.29.0 in the channel, wherever its bed is under the surface
   return lat < 8.5 ? wy * k + (th + 0.3) * (1 - k) : null; }
 function rvBedCol(x, z, h, cc, j) {   // v1.22.0 the river bed's sand / gravel under the water and a wet sand rim, as the lakes have
   if (z > 2400 || z < -5900 || Math.abs(x - RV_X(z)) > 40 || rvK(z) < 0.5) return null; const dep = rvWy(z) - h;
@@ -796,6 +842,16 @@ function conformPoly(poly, off, pos, uvs = null, uvOf = null, onTri = null) {
       for (let k = Math.floor(lo / T_C1) + 1; k * T_C1 < hi - 1e-6; k++) { if (k * T_C1 - lo < 1e-6) continue; const [a, b] = polySplit(p, nx, nz, k * T_C1); if (a.length > 2) nps.push(a); p = b; if (p.length < 3) break; }
       if (p.length > 2) nps.push(p); }
     ps = nps; }
+  if (RVS.on) { const out = [];   // v1.29.0 a piece in a river fine cell: cut it again along the fine lattice (x every sx, z every sz, and the x/sx + z/sz = n diagonals)
+    for (const p0 of ps) { let cx = 0, cz = 0; for (const q of p0) { cx += q[0]; cz += q[1]; } cx /= p0.length; cz /= p0.length; if (rvsAt(cx, cz) < 0) { out.push(p0); continue; }
+      const inr = Math.abs(cx) <= T_IN && Math.abs(cz) <= T_IN, sx = (inr ? T_C1 : T_C2) / (inr ? RVS.n1x : RVS.n2x), sz = (inr ? T_C1 : T_C2) / (inr ? RVS.n1z : RVS.n2z); let qs = [p0];
+      for (const [nx, nz, st] of [[1, 0, sx], [0, 1, sz], [1 / sx, 1 / sz, 1]]) { const nq = [];
+        for (let p of qs) { let lo = 1e9, hi = -1e9; for (const q of p) { const d = q[0] * nx + q[1] * nz; if (d < lo) lo = d; if (d > hi) hi = d; }
+          for (let k = Math.floor(lo / st) + 1; k * st < hi - 1e-6; k++) { if (k * st - lo < 1e-6) continue; const [a, b] = polySplit(p, nx, nz, k * st); if (a.length > 2) nq.push(a); p = b; if (p.length < 3) break; }
+          if (p.length > 2) nq.push(p); }
+        qs = nq; }
+      for (const q of qs) out.push(q); }
+    ps = out; }
   for (const p of ps) for (let i = 1; i < p.length - 1; i++) { let a = p[0], b = p[i], c = p[i + 1]; if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) { const t = b; b = c; c = t; }   // wind it to face up
     for (const q of [a, b, c]) { pos.push(q[0], terrainHeight(q[0], q[1]) + off, q[1]); if (uvs) uvs.push(...uvOf(q[0], q[1])); } if (onTri) onTri(); }
 }
@@ -866,25 +922,37 @@ function splitTiles(geo, tile) {   // non-indexed triangle soup -> one geometry 
     for (let i = 0; i < p.count; i++) p.setY(i, inner ? vertH(Math.round(p.getX(i)), Math.round(p.getZ(i))) : rawHeight(p.getX(i), p.getZ(i)));
     let geo = g.toNonIndexed(); g.dispose();
     let q = geo.attributes.position;
-    { const keep = [], uv = geo.attributes.uv, kuv = [];   // v1.23.0 also punch inner tris at the south seam: 40 m verts sit on the banks and fill the trough
+    const jit = [], fineOf = new Map();   // v1.29.0 each kept triangle's brightness jitter; the coarse triangles the fine ones replace (their colour inputs)
+    { const keep = [], uv = geo.attributes.uv, kuv = [];   // v1.29.0 the river's fine cells (RVS) replace their coarse triangles
       for (let i = 0; i < q.count; i += 3) {
         const x0 = q.getX(i), z0 = q.getZ(i), x1 = q.getX(i + 1), z1 = q.getZ(i + 1), x2 = q.getX(i + 2), z2 = q.getZ(i + 2);
         const x = (x0 + x1 + x2) / 3, z = (z0 + z1 + z2) / 3;
         if (!inner && Math.abs(x) < T_IN && Math.abs(z) < T_IN) continue;
-        if (Math.min(z0, z1, z2) <= -T_IN + 80) { const l0 = x0 - RV_X(z0), l1 = x1 - RV_X(z1), l2 = x2 - RV_X(z2); if (Math.abs(l0) < 55 || Math.abs(l1) < 55 || Math.abs(l2) < 55 || (l0 > 0) !== (l1 > 0) || (l1 > 0) !== (l2 > 0)) continue; }
-        for (let k = 0; k < 3; k++) { keep.push(q.getX(i + k), q.getY(i + k), q.getZ(i + k)); kuv.push(uv.getX(i + k), uv.getY(i + k)); }
+        // (the world's rand() stream: one draw per triangle the v1.23 ground kept, in the same order, so everything placed after the ground is the same as before)
+        let old = false; if (Math.min(z0, z1, z2) <= -T_IN + 80) { const l0 = x0 - RV_X(z0), l1 = x1 - RV_X(z1), l2 = x2 - RV_X(z2); old = Math.abs(l0) < 55 || Math.abs(l1) < 55 || Math.abs(l2) < 55 || (l0 > 0) !== (l1 > 0) || (l1 > 0) !== (l2 > 0); }   // (v1.23 cut these out: no draw)
+        const j = old ? 0.92 + 0.16 * hash2(Math.floor(x / 7), Math.floor(z / 7)) : 0.92 + 0.16 * rand();
+        if (rvsAt(x, z) >= 0) { const c = inner ? T_C1 : T_C2, ix = Math.floor((x + T_OUT) / c), iz = Math.floor((z + T_OUT) / c), u = (x + T_OUT) / c - ix, v = (z + T_OUT) / c - iz;
+          e1.set(x1 - x0, q.getY(i + 1) - q.getY(i), z1 - z0); e2.set(x2 - x0, q.getY(i + 2) - q.getY(i), z2 - z0);
+          fineOf.set((ix * 4096 + iz) * 2 + (u + v <= 1 ? 0 : 1), [x, z, (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3, Math.abs(n.crossVectors(e1, e2).normalize().y), j]); continue; }
+        jit.push(j); for (let k = 0; k < 3; k++) { keep.push(q.getX(i + k), q.getY(i + k), q.getZ(i + k)); kuv.push(uv.getX(i + k), uv.getY(i + k)); }
       }
+      for (const Cl of RVS.cells) { if (!Cl[0] !== !inner) continue; const X = Cl[3], Z = Cl[4], o = Cl[5], c = inner ? T_C1 : T_C2, nx = inner ? RVS.n1x : RVS.n2x, nz = inner ? RVS.n1z : RVS.n2z, r = nx + 1, H = RVS.H;
+        const vx = i => X + i * c / nx, vz = j => Z + j * c / nz, put = (i, j) => { const x = vx(i), z = vz(j); keep.push(x, H[o + j * r + i], z); kuv.push(x / size + 0.5, 0.5 - z / size); };
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { put(i, j); put(i, j + 1); put(i + 1, j); put(i + 1, j + 1); put(i + 1, j); put(i, j + 1); } }   // the same split as terrainHeight / rvsH, wound to face up
       geo.dispose(); geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(kuv, 2));
       q = geo.attributes.position;
     }
     const col = new Float32Array(q.count * 3);
     for (let i = 0; i < q.count; i += 3) {
-      const x = (q.getX(i) + q.getX(i + 1) + q.getX(i + 2)) / 3, z = (q.getZ(i) + q.getZ(i + 1) + q.getZ(i + 2)) / 3;
-      const h = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3;
+      let x = (q.getX(i) + q.getX(i + 1) + q.getX(i + 2)) / 3, z = (q.getZ(i) + q.getZ(i + 1) + q.getZ(i + 2)) / 3;
+      let h = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3;
       e1.set(q.getX(i + 1) - q.getX(i), q.getY(i + 1) - q.getY(i), q.getZ(i + 1) - q.getZ(i));
       e2.set(q.getX(i + 2) - q.getX(i), q.getY(i + 2) - q.getY(i), q.getZ(i + 2) - q.getZ(i));
-      const ny = Math.abs(n.crossVectors(e1, e2).normalize().y), j = 0.92 + 0.16 * rand();
+      let ny = Math.abs(n.crossVectors(e1, e2).normalize().y), j = 0; const fx = x, fz = z, fh = h;
+      if (i / 3 < jit.length) j = jit[i / 3];
+      else { const c = inner ? T_C1 : T_C2, ix = Math.floor((x + T_OUT) / c), iz = Math.floor((z + T_OUT) / c), u = (x + T_OUT) / c - ix, v = (z + T_OUT) / c - iz, F = fineOf.get((ix * 4096 + iz) * 2 + (u + v <= 1 ? 0 : 1));
+        if (F) { x = F[0]; z = F[1]; h = F[2]; ny = F[3]; j = F[4]; } else j = 0.92 + 0.16 * hash2(Math.floor(x / 7), Math.floor(z / 7)); }   // v1.29.0 a fine triangle wears its coarse triangle's colour (the bed / wet rim below use its own place)
       const snow = 930 + 110 * Math.sin(x * 0.0021 + z * 0.0013);
       // v1.07.1 terrain variety, all baked into the vertex colours at load (no runtime cost; the world's rand() stream is untouched - own value noise):
       // ~150 m (nA) and ~50 m (nB) patches; a ragged snowline with snow streaks on the steep faces above it; banded, warmer / cooler rock and scree;
@@ -898,7 +966,7 @@ function splitTiles(geo, tile) {   // non-indexed triangle soup -> one geometry 
         else cc.setHSL(0.215 - 0.05 * nA, 0.36 + 0.1 * nB, 0.33 * (0.88 + 0.24 * nB) * j); }   // upland meadow grass
       else { const f = Math.abs(Math.floor(x / 260) * 73856093 ^ Math.floor(z / 220) * 19349663) % pal.length;   // valley patchwork fields
         const hp = pal[f]; cc.setHSL(hp[0], hp[1], hp[2] * 1.1 * (0.94 + 0.12 * nB) * j); }
-      if (!lakeBedCol(x, z, h, cc, j) && !rvBedCol(x, z, h, cc, j)) lakeShoreCol(x, z, h, cc, j);   // v0.98 sand / stones / silt under the lakes; v1.07.1 a wet sand rim
+      if (!lakeBedCol(x, z, h, cc, j) && !rvBedCol(fx, fz, fh, cc, j)) lakeShoreCol(x, z, h, cc, j);   // v0.98 sand / stones / silt under the lakes; v1.07.1 a wet sand rim
       for (let k = 0; k < 3; k++) col.set([cc.r, cc.g, cc.b], (i + k) * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -910,40 +978,6 @@ function splitTiles(geo, tile) {   // non-indexed triangle soup -> one geometry 
   };
   terrainMesh = build(2 * T_IN, 2 * T_IN / T_C1, true);
   build(2 * T_OUT, 2 * T_OUT / T_C2, false);
-  { const mat = TERR_M[TERR_M.length - 1].material, pos = [], idx = [], col = [], cc = new THREE.Color();   // v1.23.0 a 20 m corridor along the south river: the 120 m ring can't carry the trough
-    const Ts = [-180, -150, -120, -90, -70, -50, -36, -24, -14, -6, 0, 6, 14, 24, 36, 50, 70, 90, 120, 150, 180], z0 = -T_IN + 80, z1 = -5900, dz = 20, nT = Ts.length;   // starts on a 40 m grid line north of the seam, fills the punched inner + 120 m hole
-    let nr = 0, prev = null;
-    for (let z = z0; z >= z1; z -= dz, nr++) {
-      const p = [RV_X(z + 6), z + 6], q = [RV_X(z - 6), z - 6], dx = q[0] - p[0], dzz = q[1] - p[1], L = Math.hypot(dx, dzz) || 1, tx = dx / L, tz = dzz / L;
-      const row = [], seam = (nr === 0);
-      for (let k = 0; k < nT; k++) { const t = Ts[k], x = RV_X(z) - tz * t, zz = seam ? z0 : z + tx * t, y = seam ? terrainHeight(x, z0) : rawHeight(x, zz); row.push(pos.length / 3); pos.push(x, y, zz); }   // first row sits on the unpunched 40 m surface at z = -T_IN + 80
-      if (prev) for (let k = 0; k < nT - 1; k++) { const a0 = prev[k], a1 = prev[k + 1], b0 = row[k], b1 = row[k + 1]; idx.push(a0, a1, b0, a1, b1, b0); }   // wound to face up
-      prev = row;
-    }
-    for (let i = 0; i < pos.length; i += 3) {
-      const x = pos[i], h = pos[i + 1], z = pos[i + 2], j = 0.92 + 0.08 * hash2(Math.floor(x / 7), Math.floor(z / 7));
-      if (!rvBedCol(x, z, h, cc, j)) cc.setHSL(0.22, 0.32, 0.30 * j);
-      col.push(cc.r, cc.g, cc.b);
-    }
-    const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g0.setIndex(idx); g0.computeVertexNormals();
-    const g = g0.toNonIndexed(); g0.dispose(); const uv = []; for (let i = 0; i < g.attributes.position.count; i++) { const x = g.attributes.position.getX(i), z = g.attributes.position.getZ(i); uv.push(x / T_OUT * 0.5 + 0.5, z / T_OUT * 0.5 + 0.5); } g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const cmat = mat.clone(); cmat.polygonOffset = true; cmat.polygonOffsetFactor = -1; cmat.polygonOffsetUnits = -4;
-    g.computeBoundingBox(); g.computeBoundingSphere();
-    const tm = new THREE.Mesh(g, cmat); tm.userData.noCast = true; tm.userData.lm = cmat; tm.userData.ring = true; tm.frustumCulled = true; scene.add(tm); TERR_M.push(tm); RVC.mesh = tm;   // v1.23.1 one mesh, culled when out of view or far (rvCullCam)
-    { const ppos = [], pidx = [], pcol = [], PTs = [-140, -70, 0, 70, 140], pdz = 80, nP = PTs.length; let pprev = null;   // v1.23.1 cheap plug for the punched hole when the detail corridor is hidden
-      for (let z = z0; z >= z1; z -= pdz) {
-        const p = [RV_X(z + 6), z + 6], q = [RV_X(z - 6), z - 6], dx = q[0] - p[0], dzz = q[1] - p[1], L = Math.hypot(dx, dzz) || 1, tx = dx / L, tz = dzz / L, row = [];
-        for (let k = 0; k < nP; k++) { const t = PTs[k], x = RV_X(z) - tz * t, zz = z + tx * t, y = rawHeight(x, zz); row.push(ppos.length / 3); ppos.push(x, y, zz); }
-        if (pprev) for (let k = 0; k < nP - 1; k++) { const a0 = pprev[k], a1 = pprev[k + 1], b0 = row[k], b1 = row[k + 1]; pidx.push(a0, a1, b0, a1, b1, b0); }
-        pprev = row;
-      }
-      for (let i = 0; i < ppos.length; i += 3) { const x = ppos[i], h = ppos[i + 1], z = ppos[i + 2], j = 0.92 + 0.08 * hash2(Math.floor(x / 7), Math.floor(z / 7)); if (!rvBedCol(x, z, h, cc, j)) cc.setHSL(0.22, 0.32, 0.30 * j); pcol.push(cc.r, cc.g, cc.b); }
-      const pg0 = new THREE.BufferGeometry(); pg0.setAttribute('position', new THREE.Float32BufferAttribute(ppos, 3)); pg0.setAttribute('color', new THREE.Float32BufferAttribute(pcol, 3)); pg0.setIndex(pidx); pg0.computeVertexNormals();
-      const pg = pg0.toNonIndexed(); pg0.dispose(); const puv = []; for (let i = 0; i < pg.attributes.position.count; i++) { const x = pg.attributes.position.getX(i), z = pg.attributes.position.getZ(i); puv.push(x / T_OUT * 0.5 + 0.5, z / T_OUT * 0.5 + 0.5); } pg.setAttribute('uv', new THREE.Float32BufferAttribute(puv, 2));
-      pg.computeBoundingBox(); pg.computeBoundingSphere();
-      const pm = new THREE.Mesh(pg, cmat); pm.userData.noCast = true; pm.userData.lm = cmat; pm.userData.ring = true; pm.frustumCulled = true; scene.add(pm); TERR_M.push(pm); RVC.plug = pm;
-    }
-  }
 }
 // v1.18.0 the road surface (fragment-only maths on the road's own material): k = how much detail this pixel can show (fades with its world size)
 const ROAD_FX = { speck: 0.3, mott: 0.12, rut: 0.17, edge: 0.2 };
@@ -1319,6 +1353,7 @@ const HOLLOW = { x: -430, z: -20 };
     if (Math.abs(x) < 45 && z > -340 && z < 40) continue; if (Math.abs(z - HOLLOW.z) < 5) continue;
     TREES.push([x, groundY(x, z), z, 0.6 + r() * 0.7]); }
 }
+for (let i = TREES.length - 1; i >= 0; i--) if (rvWet(TREES[i][0], TREES[i][2])) TREES.splice(i, 1);   // v1.29.0 none standing in the river channel (after the draws: the streams are unchanged)
 VEG.imOldT = instanced(new THREE.CylinderGeometry(0.25, 0.35, 3, 5), mat(0x4a3520), TREES.map(([x, y, z, sc]) => [x, y + 1.5 * sc, z, 0, sc, sc, sc]), { far: 3000, tree: 1 });   // strip trees (distance-culled in v0.10)
 VEG.imOldC = instanced(new THREE.ConeGeometry(2.2, 7, 6), swayMat(mat(0x2f5a2c), 7, 0.07, -3.5), TREES.map(([x, y, z, sc]) => [x, y + 6 * sc, z, 0, sc, sc, sc]), { lod: 4000, tree: 1 });
 const onStrip = (x, z, m = 0) => Math.abs(x) < 16 + m && z > -315 - m && z < 25 + m;
@@ -1365,7 +1400,7 @@ const lines = [];   // merged line segments (fence wires + power lines): one dra
   // bushes / shrubs (0.4-1.2 m) and rocks, denser near the strip
   const bush = [], rock = [];
   for (let i = 0; i < 1800; i++) { const [x, z] = nearStrip(2600); if (onStrip(x, z, 6)) continue;
-    const s = 0.4 + rand() * 0.8, e = [x, groundY(x, z) + 0.3 * s, z, rand() * 6, s * (0.8 + rand() * 0.5), s * 0.75, s]; if (!inTown(x, z, 5)) bush.push(e); }
+    const s = 0.4 + rand() * 0.8, e = [x, groundY(x, z) + 0.3 * s, z, rand() * 6, s * (0.8 + rand() * 0.5), s * 0.75, s]; if (!inTown(x, z, 5) && !rvWet(x, z)) bush.push(e); }   // v1.29.0 none in the river (the same draws)
   for (let i = 0; i < 700; i++) { const [x, z] = nearStrip(2200); if (onStrip(x, z, 4)) continue;
     const s = 0.2 + rand() * 0.7, e = [x, groundY(x, z) + 0.1 * s, z, rand() * 6, s * (0.7 + rand() * 0.6), s * 0.6, s]; if (!inTown(x, z, 5)) rock.push(e); }
   instanced(new THREE.IcosahedronGeometry(1, 0), mat(0x4d6b32), bush, { far: 1800 });
@@ -3296,13 +3331,13 @@ const WATER = (() => {
   const vert = (x, y, z, d, fx, fz, fm, b) => { pos.push(x, y, z); aD.push(d); aF.push(fx, fz); aFm.push(fm); aB.push(b); return nv++; };
   // rivers + creeks: 7 across (s = -1 .. 1), depth D (1 - s^2) - 0.12 (the edge fades out), flow along the polyline (north -> south; creeks head -> mouth)
   const SS = [-1, -0.7, -0.38, 0, 0.38, 0.7, 1];
-  const RVT = [-13, -10.5, -9, -7, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9, 10.5, 13];   // v1.22.0 the main river's cross-section: out to the banks (the edge is where the real ground rises above the surface)
+  const RVT = [-18, -15.5, -13.5, -12, -10.5, -9, -7, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9, 10.5, 12, 13.5, 15.5, 18];   // v1.29.0 out to the wider channel (v1.22.0 the main river's cross-section: out to the banks (the edge is where the real ground rises above the surface)
   for (const w of WATERWAYS) { const P = w.pts, big = w.hw > 5, D = big ? 2.2 : 0.75, lift = big ? 0.7 : 0.3, TT = big ? RVT : SS.map(s => s * w.hw); let prev = null;
     for (let i = 0; i < P.length; i++) { const [px, pz] = P[i], p = P[Math.max(0, i - 1)], q = P[Math.min(P.length - 1, i + 1)], dx = q[0] - p[0], dz = q[1] - p[1], L = hyp(dx, dz) || 1, tx = dx / L, tz = dz / L;
       const h0 = groundY(p[0], p[1]), h1 = groundY(q[0], q[1]), slope = Math.max(0, (h0 - h1) / L), sp = (big ? 1.1 : 0.7) + clamp(slope * 30, 0, 2.2), fm = clamp((slope - 0.03) / 0.07, 0, 1) * (big ? 1 : 0.85);
       const wet = inLake(px, pz); if (wet) { prev = null; continue; }
       const kk = big ? rvK(pz) : 0, wyc = kk > 0 ? rvWy(pz) : 0;
-      const row = TT.map(t => { const s = t / w.hw, as = Math.min(1, Math.abs(s)), x = px - tz * t, z = pz + tx * t, g = (big && pz <= -T_IN + 80) ? rawHeight(x, z) : groundY(x, z), y0 = g + lift, dO = Math.abs(s) > 1 ? -1 : D * (1 - s * s) - 0.12, hm = wyc - g, dm = big && Math.abs(s) > 1.2 ? -1 : hm > 0 ? hm + 0.9 * rvSS(hm / 0.5) : hm;   // v1.23.0 southern trough depth from the carved bed; (the water looks 0.9 m deeper than it is where it is wet: the bed is a gravel bar, the river reads blue)
+      const row = TT.map(t => { const s = t / w.hw, as = Math.min(1, Math.abs(s)), x = px - tz * t, z = pz + tx * t, g = groundY(x, z), y0 = g + lift, dO = Math.abs(s) > 1 ? -1 : D * (1 - s * s) - 0.12, hm = wyc - g, dm = big && Math.abs(s) > 2.05 ? -1 : hm > 0 ? hm + 0.9 * rvSS(hm / 0.5) : hm;   // v1.23.0 southern trough depth from the carved bed; (the water looks 0.9 m deeper than it is where it is wet: the bed is a gravel bar, the river reads blue)
         return vert(x, kk > 0 ? y0 * (1 - kk) + wyc * kk : y0, z, kk > 0 ? dO * (1 - kk) + dm * kk : dO, tx * sp, tz * sp, fm * (1 - 0.6 * as) + (as > 0.6 ? 0.08 : 0), 1); });
       if (prev) for (let k = 0; k < row.length - 1; k++) { const a0 = prev[k], a1 = prev[k + 1], b0 = row[k], b1 = row[k + 1]; if (Math.max(aD[a0], aD[a1], aD[b0], aD[b1]) < -0.3) continue; tri(a0, b0, a1); tri(a1, b0, b1); }
       prev = row; } }
@@ -9588,14 +9623,15 @@ function gyRun() {   // reads GYO[5], GYO[6] (callers on hot paths write those i
   const c = Math.abs(x) <= T_IN && Math.abs(z) <= T_IN ? T_C1 : T_C2;
   const fx = (x + T_OUT) / c, fz = (z + T_OUT) / c, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, X = ix * c - T_OUT, Z = iz * c - T_OUT;
   let k = 0; const G = GYO;   // G[1..4] = the triangle's corner heights, G[0] = the running height (typed-array slots: no boxed double phis)
-  if (VHC_ON && (X | 0) === X && (Z | 0) === Z && X !== -2147483648) {
+  if (RVS.on && rvsAt(x, z) >= 0) G[0] = terrainHeight(x, z);   // v1.29.0 a river fine cell
+  else { if (VHC_ON && (X | 0) === X && (Z | 0) === Z && X !== -2147483648) {
     k = (Math.imul(X, 73856093) ^ Math.imul(Z, 19349663)) >>> 20; if (VHC_X[k] === X && VHC_Z[k] === Z) G[1] = VHC_V[k]; else G[1] = vertHc(X, Z);
     const Zc = Z + c, Xc = X + c;
     k = (Math.imul(X, 73856093) ^ Math.imul(Zc, 19349663)) >>> 20; if (VHC_X[k] === X && VHC_Z[k] === Zc) G[2] = VHC_V[k]; else G[2] = vertHc(X, Zc);
     k = (Math.imul(Xc, 73856093) ^ Math.imul(Z, 19349663)) >>> 20; if (VHC_X[k] === Xc && VHC_Z[k] === Z) G[3] = VHC_V[k]; else G[3] = vertHc(Xc, Z);
     if (u + v > 1) { k = (Math.imul(Xc, 73856093) ^ Math.imul(Zc, 19349663)) >>> 20; if (VHC_X[k] === Xc && VHC_Z[k] === Zc) G[4] = VHC_V[k]; else G[4] = vertHc(Xc, Zc); }
   } else { G[1] = vertHc(X, Z); G[2] = vertHc(X, Z + c); G[3] = vertHc(X + c, Z); if (u + v > 1) G[4] = vertHc(X + c, Z + c); }
-  if (u + v <= 1) G[0] = G[1] + u * (G[3] - G[1]) + v * (G[2] - G[1]); else G[0] = G[4] + (1 - u) * (G[2] - G[4]) + (1 - v) * (G[3] - G[4]);
+  if (u + v <= 1) G[0] = G[1] + u * (G[3] - G[1]) + v * (G[2] - G[1]); else G[0] = G[4] + (1 - u) * (G[2] - G[4]) + (1 - v) * (G[3] - G[4]); }
   town: for (let ti = 0; ti < TOWNS.length; ti++) { const T = TOWNS[ti], dx = x - T.x, dz = z - T.z; if (dx > 130 || dx < -130 || dz > 130 || dz < -130) continue;   // = the town floors wrapper
     for (let bi = 0; bi < T.bld.length; bi++) { const b = T.bld[bi]; if (!b.enter) continue; const ex = x - b.x, ez = z - b.z; if (ex > b.R || ex < -b.R || ez > b.R || ez < -b.R) continue;
       const cc = Math.cos(b.a), s = Math.sin(b.a), lx = ex * cc - ez * s, lz = ex * s + ez * cc; if (Math.abs(lx) < b.hw && Math.abs(lz) < b.hd) { if (b.y > G[0]) G[0] = b.y; break town; } } }
@@ -12561,7 +12597,7 @@ const TKS = { seg: new Float64Array(5 * 320), ns: 0, tr: new Float64Array(3 * 32
 function trkVert(X, Z) { const h = (Math.imul(X, 73856093) ^ Math.imul(Z, 19349663)) >>> 22; if (TKV_X[h] !== X || TKV_Z[h] !== Z) { TKV_X[h] = X; TKV_Z[h] = Z; TKV_V[h] = vertHc(X, Z); } return h; }
 function trkGroundPose() { const c = Math.cos(TRK.yaw), s = Math.sin(TRK.yaw), hw = TK.TR / 2, hb = TK.WB / 2;
   for (let k = 0; k < 4; k++) { const lx = (k & 1) ? hw : -hw, lz = k < 2 ? -hb : hb, x = TRK.x + lx * c + lz * s, z = TRK.z - lx * s + lz * c;
-    if (TKS.spc) { TKF[k] = groundY(x, z); continue; }
+    if (TKS.spc || rvsAt(x, z) >= 0) { TKF[k] = groundY(x, z); continue; }   // (v1.29.0 + the river's fine cells)
     const cc = Math.abs(x) <= T_IN && Math.abs(z) <= T_IN ? T_C1 : T_C2, fx = (x + T_OUT) / cc, fz = (z + T_OUT) / cc, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, X = ix * cc - T_OUT, Z = iz * cc - T_OUT;
     const ha = TKV_V[trkVert(X, Z)], hb2 = TKV_V[trkVert(X, Z + cc)], hd = TKV_V[trkVert(X + cc, Z)];
     if (u + v <= 1) TKF[k] = ha + u * (hd - ha) + v * (hb2 - ha); else { const hc = TKV_V[trkVert(X + cc, Z + cc)]; TKF[k] = hc + (1 - u) * (hb2 - hc) + (1 - v) * (hd - hc); } }
@@ -13592,8 +13628,8 @@ function ultPrewarm() {   // v1.09.1 staged: 4 compile jobs (one panel-glow / la
   WARM.jobs.push(() => { ULT.warmMs = performance.now() - t0; });
   warmUI();
 }
-function rvCullCam() {   // v1.23.1 detail corridor within 2 km; the cheap plug only when far, so they do not z-fight
-  const m = RVC.mesh, p = RVC.plug, x = camera.position.x, z = camera.position.z, zc = z < -5900 ? -5900 : (z > -2920 ? -2920 : z), dx = x + 60, dz = z - zc;
+function rvCullCam() {   // v1.23.1 detail corridor within 2 km; the cheap plug only when far (v1.29.0: both gone, the fine cells are in the ground mesh)
+  const m = RVC.mesh, p = RVC.plug; if (!m && !p) return; const x = camera.position.x, z = camera.position.z, zc = z < -5900 ? -5900 : (z > -2920 ? -2920 : z), dx = x + 60, dz = z - zc;
   const near = (dx * dx + dz * dz) < 2000 * 2000;
   if (m) m.visible = near; if (p) p.visible = !near;
 }
@@ -14422,13 +14458,14 @@ const LIFE = BP_SAFE ? { tick() { }, wind: 0, on: false, safe: true, n: { crit: 
   const QH = new Float64Array(3), VCX = new Int32Array(4096).fill(-2147483648), VCZ = new Int32Array(4096), VCV = new Float64Array(4096);
   const vq = (X, Z) => { const h = (Math.imul(X, 73856093) ^ Math.imul(Z, 19349663)) >>> 20; if (VCX[h] !== X || VCZ[h] !== Z) { VCX[h] = X; VCZ[h] = Z; VCV[h] = vertHc(X, Z); } return h; };
   let THOK = true;
-  function thQ() { const x = QH[0], z = QH[1]; if (!THOK) { QH[2] = terrainHeight(x, z); return; } const c = Math.abs(x) <= T_IN && Math.abs(z) <= T_IN ? T_C1 : T_C2;
+  function thQ() { const x = QH[0], z = QH[1]; if (!THOK || rvsAt(x, z) >= 0) { QH[2] = terrainHeight(x, z); return; } const c = Math.abs(x) <= T_IN && Math.abs(z) <= T_IN ? T_C1 : T_C2;
     const fx = (x + T_OUT) / c, fz = (z + T_OUT) / c, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, X = ix * c - T_OUT, Z = iz * c - T_OUT;
     const ha = VCV[vq(X, Z)], hb = VCV[vq(X, Z + c)], hd = VCV[vq(X + c, Z)];
     if (u + v <= 1) { QH[2] = ha + u * (hd - ha) + v * (hb - ha); return; }
     const hc = VCV[vq(X + c, Z + c)]; QH[2] = hc + (1 - u) * (hb - hc) + (1 - v) * (hd - hc); }
   L.thQ = (x, z) => { QH[0] = x; QH[1] = z; thQ(); return QH[2]; };   // (tests: must equal terrainHeight)
-  { let worst = 0; for (let k = 0; k < 96; k++) { const x = (hash(k) - 0.5) * 11800, z = (hash(k + 500) - 0.5) * 11800; worst = Math.max(worst, Math.abs(L.thQ(x, z) - terrainHeight(x, z))); } THOK = worst < 1e-6; L.thOK = THOK; }   // if terrainHeight ever changes shape, fall back to it
+  { let worst = 0; for (let k = 0; k < 96; k++) { const x = (hash(k) - 0.5) * 11800, z = (hash(k + 500) - 0.5) * 11800; worst = Math.max(worst, Math.abs(L.thQ(x, z) - terrainHeight(x, z))); }
+    for (let k = 0; k < 48; k++) { const z = 2300 - k * 170, x = RV_X(z) + (hash(k + 900) - 0.5) * 120; worst = Math.max(worst, Math.abs(L.thQ(x, z) - terrainHeight(x, z))); } THOK = worst < 1e-6; L.thOK = THOK; }   // if terrainHeight ever changes shape, fall back to it
   const TH = terrainHeight, snowAt = (x, z) => 930 + 110 * Math.sin(x * 0.0021 + z * 0.0013);
   const SQ = new Float64Array(1);   // smoothstep scratch (the tick inlines sm / bell through it: no boxed doubles)
   const GZ = { x: (WR.x + GLINT.x + SH_X) / 3, z: (WR.z + GLINT.z + SH_Z) / 3, r: 750 };   // Gordon's wreck, the glint and the shelf strip: nothing of ours in here

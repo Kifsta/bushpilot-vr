@@ -2,6 +2,18 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## Wildlife branch – physical rivers (one shared ground height)
+
+The river is now a real carved channel instead of a painted strip. The fix is for floating trees and bushes and for collision sitting above the drawn ground (up to 5.5 m south of z −2900, where the drawn corridor mesh and `terrainHeight` disagreed).
+
+- **One ground height.** The cells within ~36 m of the river are split into a fine lattice (`RVS`: 5 × 10 m inner, 5 × 20 m outer cells, 467 cells, 39,520 triangles) whose heights *are* `terrainHeight`. The terrain mesh, `groundY` / `gyRun`, wheel and foot contact, the truck, and every tree / bush / rock / prop placement read that one function. The separate corridor mesh and its plug are gone. Edges next to plain cells stay straight, so there are no cracks.
+- **Channel.** Sloping banks with a bed 3.4–6 m below them (depth per reach, `RVC.D`). The water surface (`RVC.W`, flat-ish per 12 m reach, never rising downstream) sits ~1.3 m over the bed and a little below the lower bank. The ribbon is draped on `groundY` and shoreline-blended. Bank and wet-sand colours come from the fine triangles themselves.
+- **Vegetation.** Nothing stands in the water (`rvWet`: bushes, strip trees and the forest are filtered).
+- **Caribou Reach.** The float site gets a shelving beach (~0.5 m above the water), so floats can beach and the driftwood and rocks still place.
+- **Water behaviour (unchanged rules).** The bed is solid. The water surface has no collision for wheels, feet or the truck. Floats ride `WATERS.at` buoyancy. A wheeled Cub rolls on the bed (no crash). An amphib landing wheels-down at more than 5 m/s flips, as on the lakes. The truck stops with "TOO DEEP FOR THE TRUCK". On foot you wade on the bed in ~1.3 m of water.
+- **Saves.** No new save keys and no story restart. A plane, truck or item saved on a river bank may settle a little lower onto the corrected ground (up to ~5 m in the old south error zone). The world `rand()` stream is preserved, so the seeded world is the same. Part of the 2D shrub / forest scatter near the river re-rolls; nothing saved references it.
+- QA: `/workspace/bpt/t1290.js` (drawn ground == terrainHeight == groundY, placements, no wet plants, channel depth, the beach). `t931`'s cache check skips the fine river cells. The Cub md5 is unchanged.
+
 ## Wildlife branch – Steller's jays at the home hangar, 3D LOD forest
 
 Test placement on the `wildlife` branch (not a main release). A life-size perched Steller's jay sits on a short post and rail at the home hangar's front-left corner (looking out the door), playing its `idle` clip, and a flying jay circles the base (20 m radius, 9 m up, 9 m/s, banking into the turn, flap/glide crossfades). Both can be spotted with the existing binoculars as STELLER'S JAY (the 40 m minimum range is waived for them). Textures on the in-game copies are 1024. The flyer's `flap` stroke was later increased (upper ±34° → ±60°, tip lag/follow-through, a bit more body bob; loop still 0.30 s; glide unchanged); hangar flap bursts are 2.8 s.
