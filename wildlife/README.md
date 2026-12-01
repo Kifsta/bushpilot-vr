@@ -2,7 +2,7 @@
 
 Test batch of five low-poly, flat-colour, real-world-size animals for Bush Pilot VR, plus the lab and the design for the full 47-species set.
 
-**This branch now also places two test Steller's jays at the home hangar** (a perched idle bird on a post by the entrance, and a flyer circling the base) so they can be viewed in the live build via `play-local.bat`. The lab is unchanged. This is not merged to `main`.
+**This branch now also places two test Steller's jays at the home hangar** (a perched idle bird on a post by the entrance, and a flyer circling the base) **and ten life-size test animals on the north lawn** (hare, great horned owl on a short post, fox, beaver, goose, wolf, mountain goat, brown bear, caribou, sandhill crane), all idle and spottable with binoculars, so they can be viewed in the live build via `play-local.bat`. The lab is unchanged. This is not merged to `main`.
 
 **3D LOD forest:** the live build on this branch draws the sprite-forest placements as 3D LODs + impostors (`wildlife/tree3d.js`, assets in `wildlife/glb/*_lod*.glb` and `forest_impostor*.png`). It matches the 2D ONLY billboard set (including the yellower deciduous card, which reuses the birch with a tint). Meshes and impostors share a brighter, sky-fill lighting path so they don't read darker than the 2D cards in the headset. Trunks are smooth-shaded (no faceted black/tan patches). Trees have a per-placement yaw; impostors stay world-upright under headset roll. Snags use uniform height scale so they keep the original model's slim, flared-base proportions instead of filling the live-tree card. 2D bushes stay 2D. `?tree3d=0` reverts to the previous cones / billboards instantly. The lab is unchanged. This is not merged to `main`.
 

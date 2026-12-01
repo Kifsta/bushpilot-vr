@@ -2,6 +2,10 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## Wildlife branch – 10 hangar-lawn test animals
+
+Test placement on the `wildlife` branch (not a main release), with the Steller's jays. Ten life-size Rodin animals stand idle on the north lawn of the home hangar (more −Z than the building: a near row of hare, owl on a short post, fox, beaver and goose; a far row of wolf, goat, bear, caribou and crane). They face +Z toward the hangar, so they are visible when you walk out the door and look left. Each has a looping 4 s `idle` clip, one `AnimationMixer`, 1024 textures and Lambert flat shading. Lazy-loaded; unused normal/ORM maps are dropped. Binoculars name each species (the 40 m minimum is waived, same as the jays). **No new save keys and no story restart.** Existing story and free-play saves load as before.
+
 ## Wildlife branch – physical rivers (one shared ground height)
 
 The river is now a real carved channel instead of a painted strip. The fix is for floating trees and bushes and for collision sitting above the drawn ground (up to 5.5 m south of z −2900, where the drawn corridor mesh and `terrainHeight` disagreed).

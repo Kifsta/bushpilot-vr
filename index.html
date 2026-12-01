@@ -8728,11 +8728,13 @@ function binoSpot() {   // what's in the middle of the view: deer (count + range
   const jLook = (x, y, z, f) => { const dx = x - _bv.x, dy = y - _bv.y, dz = z - _bv.z, L = hyp(dx, dy, dz); if (L < 1.5 || L > 4000) return; const a = Math.acos(clamp((dx * _bd.x + dy * _bd.y + dz * _bd.z) / L, -1, 1)); if (a < ba) { ba = a; best = [f, L]; } };
   if (JAY.perch) { JAY.perch.getWorldPosition(JAY._p); jLook(JAY._p.x, JAY._p.y + 0.15, JAY._p.z, { jay: 'perch' }); }
   if (JAY.fly) { JAY.fly.getWorldPosition(JAY._p); jLook(JAY._p.x, JAY._p.y, JAY._p.z, { jay: 'fly' }); }
+  for (const a of LAWN.items) if (a.mesh) { a.mesh.getWorldPosition(LAWN._p); jLook(LAWN._p.x, LAWN._p.y + a.spotY, LAWN._p.z, { wild: a }); }
   if (!best) { BINO.last = ''; return; }
   const [f, L] = best, rng = L < 1000 ? Math.round(L / 10) * 10 + ' M' : (L / 1000).toFixed(1) + ' KM';
   let t, key;
   if (f.sar) { emgSpot(f.sar, 'BINOCULARS, ' + rng); BINO.last = 'sar'; return; }   // v0.58
   if (f.jay) { key = 'jay' + f.jay; t = 'BINOCULARS: A STELLER\'S JAY' + (f.jay === 'fly' ? ', IN FLIGHT' : ', PERCHED') + ' - ' + rng; }
+  else if (f.wild) { key = 'w' + f.wild.id; t = 'BINOCULARS: A ' + f.wild.name + ' - ' + rng; }
   else if (f.deer) { const H = DEER_HERDS[f.deer.h], n = DEER.list.filter(a => a.h === f.deer.h && a.state !== 'gone' && a.state !== 'dead').length, st = DEER.list.some(a => a.h === f.deer.h && a.sp === 'stag' && a.state !== 'gone' && a.state !== 'dead');
     key = 'd' + f.deer.h + n; t = 'BINOCULARS: ' + (f.deer.state === 'dead' ? 'YOUR ' + DSP[f.deer.sp].name + ', DOWN' : n + ' DEER' + (st ? ' (A STAG)' : '') + (f.deer.state === 'flee' ? ', RUNNING' : f.deer.head < -1 ? ', GRAZING' : '')) + ' - ' + rng + ' - ' + H.name; }
   else { const S = f.S; key = 's' + S.id + S.found; if (S.site && !S.found && L < 1500) { bushFind(S); return; }
@@ -9673,7 +9675,7 @@ for (const S of FISH.shop) { const it = S.items[0], g = mergeGeometries([['c', 0
 function fScaleGrab(g, p) { for (const S of FISH.shop) if (S.scale && p.distanceTo(S.scale) < 0.18) { fSell(S); HX.pulse(g, 0.4, 20, 'sell'); return true; } return false; }
 fOrderNew();
 function huntExit() { binoPut('hip'); }
-function huntTick(dt, vrOn) { rflTick(dt, vrOn); deerTick(dt); if (typeof faunaTick === 'function') faunaTick(dt); jayTick(dt); binoTick(dt, vrOn); }
+function huntTick(dt, vrOn) { rflTick(dt, vrOn); deerTick(dt); if (typeof faunaTick === 'function') faunaTick(dt); jayTick(dt); lawnTick(dt); binoTick(dt, vrOn); }
 function huntSave() { return { ow: (OWN.r ? 1 : 0) | (OWN.b ? 2 : 0), rp: RFL.place === 'desk' || RFL.place === 'vr' ? 'back' : RFL.place, gp: RFL.place === 'ground' ? RFL.gp.map(r3) : undefined, gry: RFL.place === 'ground' ? r3(RFL.gry) : undefined,
   tube: RFL.tube, ch: RFL.ch ? 1 : 0, ck: RFL.cocked ? 1 : 0, sp: RFL.spare, k: HUNT.kills, sb: STORE.n }; }   // v0.70 sb: boxes waiting on the Dry Fork counter
 function huntLoad(d) {
@@ -9866,6 +9868,7 @@ function jayMat(root) {
     o.castShadow = true; o.receiveShadow = false; o.frustumCulled = true; o.userData.noBatch = true;
     const old = o.material, map = old && old.map;
     if (map) map.colorSpace = THREE.SRGBColorSpace;
+    if (old) for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) { const tex = old[k]; if (tex && tex !== map) { tex.dispose(); old[k] = null; } }
     o.material = new THREE.MeshLambertMaterial({ map: map || null, color: map ? 0xffffff : ((old && old.color) || 0x2244aa), flatShading: true });
     if (old && old !== o.material) old.dispose();
   });
@@ -9918,6 +9921,50 @@ function jayTick(dt) {
   JAY.fly.rotation.copy(JAY._e);
 }
 jayLoad();
+// ================= wildlife branch: 10 hangar-lawn test animals (not a main release) =================
+// No new save keys: they are always here. Existing story / free-play saves load as before (no restart).
+// Face +Z (south, toward the hangar). North lawn is more -Z; walking out the door and looking left sees them.
+const LAWN = {
+  SPEC: [
+    { id: 'snowshoe_hare', name: 'SNOWSHOE HARE', x: -22.0, z: -19.0, spotY: 0.25 },
+    { id: 'great_horned_owl', name: 'GREAT HORNED OWL', x: -24.5, z: -18.5, post: 1.05, spotY: 0.35 },
+    { id: 'red_fox', name: 'RED FOX', x: -19.0, z: -20.0, spotY: 0.4 },
+    { id: 'beaver', name: 'BEAVER', x: -16.0, z: -20.5, spotY: 0.25 },
+    { id: 'canada_goose', name: 'CANADA GOOSE', x: -13.0, z: -21.0, spotY: 0.4 },
+    { id: 'gray_wolf', name: 'GRAY WOLF', x: -22.0, z: -24.0, spotY: 0.7 },
+    { id: 'mountain_goat', name: 'MOUNTAIN GOAT', x: -18.0, z: -25.0, spotY: 0.8 },
+    { id: 'brown_bear', name: 'BROWN BEAR', x: -14.0, z: -25.5, spotY: 0.9 },
+    { id: 'caribou', name: 'CARIBOU', x: -10.0, z: -24.5, spotY: 1.1 },
+    { id: 'sandhill_crane', name: 'SANDHILL CRANE', x: -8.0, z: -21.5, spotY: 1.0 }
+  ],
+  items: [], _p: new THREE.Vector3()
+};
+function lawnPost(x, z, h) {
+  const y0 = groundY(x, z), wood = mat(0x6e5a44), G = new THREE.Group();
+  G.position.set(x, y0, z); G.userData.noBatch = true;
+  const post = box(0.14, h, 0.14, wood, 0, h * 0.5, 0, G), cap = box(0.22, 0.05, 0.22, wood, 0, h + 0.025, 0, G);
+  post.castShadow = post.receiveShadow = cap.castShadow = cap.receiveShadow = true;
+  post.userData.noBatch = cap.userData.noBatch = true; scene.add(G); return G;
+}
+function lawnLoad() {
+  import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+    const L = new GLTFLoader(), fail = e => console.error('lawn glb', e);
+    for (const S of LAWN.SPEC) {
+      const rec = { id: S.id, name: S.name, mesh: null, mx: null, spotY: S.spotY || 0.4 };
+      LAWN.items.push(rec);
+      L.load('wildlife/glb/' + S.id + '.glb', g => {
+        const m = g.scene; jayMat(m);
+        if (S.post) { const G = lawnPost(S.x, S.z, S.post); m.position.set(0, S.post + 0.05, 0); G.add(m); }
+        else m.position.set(S.x, groundY(S.x, S.z), S.z), scene.add(m);
+        m.rotation.y = 0; rec.mesh = m;
+        const clip = jayClip(g, 'idle');
+        if (clip) { rec.mx = new THREE.AnimationMixer(m); const a = rec.mx.clipAction(clip); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); }
+      }, undefined, fail);
+    }
+  }).catch(e => console.error('lawn loader', e));
+}
+function lawnTick(dt) { for (let i = 0, n = LAWN.items.length; i < n; i++) { const mx = LAWN.items[i].mx; if (mx) mx.update(dt); } }
+lawnLoad();
 // ---- the fuel drums: home's is the v0.45 pump; one each by the job boards at the other three main strips ----
 function ecoDrum(p) { const G = new THREE.Group(), red = mat(0xb02a1c), dk = mat(0x2b2b2b);
   G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 12).translate(0, 0.44, 0), red)); for (const y of [0.29, 0.59]) G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12).translate(0, y, 0), dk));
