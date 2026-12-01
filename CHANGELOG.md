@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.30.2 – 3D forest-floor and river-bank props
+
+Eleven instanced, vertex-coloured nature props (the same Lambert + sky-fill look as the 3D trees) dress the forest floor and the river banks. The four shrubs — leafy shrub, juniper, berry bush, sage scrub — replace the 2D bush sprites and keep the existing 140 / 330 m fade (or tighter LODs in front of it). Ferns, stumps and fallen logs scatter through the stands; mossy boulders sit on sloped ground in the valleys and hills; willows and driftwood follow the river (and lake shores), never in the water. Placements use `terrainHeight` so nothing floats, a private deterministic yaw / scale, and a hangar / truck / strip exclusion so they do not block the pickup or the building. They have no collision (the physics block is untouched). `?prop3d=0` reverts to the 2D bushes instantly. The 3D trees, carved rivers and hangar-lawn animals are unchanged.
+
+The leafy shrub is kept but flagged weak: the source Rodin is a grounded mound with thin vertical shoots, and those stems stay jagged at the target triangle budget. The berry bush is a usable yellowish mound; the source albedo did not keep vivid red berries.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed:** no new save keys; existing story and free-play saves load as before.
+
 ## v1.30.1 – 10 more hangar-lawn test animals
 
 Ten more life-size Rodin animals on the north lawn of the home hangar (batch 20: black bear, Dall sheep, Canada lynx, wolverine, river otter, porcupine, hoary marmot, common raven on a short post, trumpeter swan and mallard), in new rows further north and a small/east cluster beside the existing ten. Same rules as the first batch: looping 4 s `idle` clip, one `AnimationMixer` each, 1024 textures, Lambert flat shading, lazy-loaded; unused normal/ORM maps are dropped. Binoculars name each species. The first ten lawn animals, the Steller's jays, the 3D forest and the carved rivers are unchanged. The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed:** no new save keys; existing story and free-play saves load as before.
