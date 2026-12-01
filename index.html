@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.1';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2924,7 +2924,6 @@ function footXR(dt) {
     if (!sq) { HX.ctx = g; handRelease(g); HX.ctx = null; }   // v0.24: let-go clicks buzz this hand
   }
   // smooth locomotion (head-relative) + snap / smooth turn
-  if (CMP.hand) { if (CMP.hand === 'left') { lx = 0; ly = 0; } else { rx = 0; ry = 0; } }   // v1.31.0 the hand holding the field log's page uses its stick to turn the page
   const dz = v => Math.abs(v) < 0.15 ? 0 : v;
   const M = eyeWorld(0); _d.set(0, 0, -1).transformDirection(M); const yaw = Math.atan2(-_d.x, -_d.z);
   const moving = !!(dz(lx) || dz(ly)); vr.moving = moving;
@@ -5138,12 +5137,12 @@ function kbLines() {   // the text, one entry per active job
 }
 // v0.64 clipboard pages: JOBS (the manifest), W&B, CUB (damage / maintenance), PERF (fuel, endurance, V-speeds at this weight). VR: trigger of the hand holding it = next page;
 // desktop: , and . while it is held up (N)
-KB.page = 0; let KB_PAGES = ['JOBS', 'W&B', 'CUB', 'PERF', 'WILD'];   // v0.99 + NOTE (the bank's letter) in a story game
+KB.page = 0; let KB_PAGES = ['JOBS', 'W&B', 'CUB', 'PERF'];   // v0.99 + NOTE (the bank's letter) in a story game
 function kbPage(d = 1) { KB.page = (KB.page + d + KB_PAGES.length) % KB_PAGES.length; KB.key = ''; kbDraw(); sfx('tick'); }
 function kbTabs(x) {   // the page tabs along the clip
-  const w = KB_PAGES.length > 7 ? 47 : KB_PAGES.length > 6 ? 52 : KB_PAGES.length > 5 ? 62 : KB_PAGES.length > 4 ? 74 : 92; x.textBaseline = 'middle'; x.font = KB_PAGES.length > 7 ? 'bold 13px sans-serif' : KB_PAGES.length > 6 ? 'bold 14px sans-serif' : KB_PAGES.length > 5 ? 'bold 15px sans-serif' : 'bold 17px sans-serif'; x.textAlign = 'center';
+  const w = KB_PAGES.length > 6 ? 52 : KB_PAGES.length > 5 ? 62 : KB_PAGES.length > 4 ? 74 : 92; x.textBaseline = 'middle'; x.font = KB_PAGES.length > 6 ? 'bold 14px sans-serif' : KB_PAGES.length > 5 ? 'bold 15px sans-serif' : 'bold 17px sans-serif'; x.textAlign = 'center';
   KB_PAGES.forEach((n, i) => { const X = 10 + i * (w + 4); x.fillStyle = i === KB.page ? '#2a3a5a' : '#d8d2c0'; x.fillRect(X, 4, w, 26); x.fillStyle = i === KB.page ? '#fff' : '#555'; x.fillText((i + 1) + ' ' + n, X + w / 2, 18); });
-  if (KB_PAGES.length < 8) { x.textAlign = 'right'; x.fillStyle = '#777'; x.font = '14px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'TRIGGER: NEXT' : ', . PAGES', KB_W - 10, 18); } x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.textAlign = 'right'; x.fillStyle = '#777'; x.font = '14px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'TRIGGER: NEXT' : ', . PAGES', KB_W - 10, 18); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
 }
 function kbBar(x, X, Y, W, f, col) { x.fillStyle = '#ddd6c4'; x.fillRect(X, Y, W, 14); x.fillStyle = col; x.fillRect(X, Y, W * clamp(f, 0, 1), 14); x.strokeStyle = '#666'; x.lineWidth = 1; x.strokeRect(X, Y, W, 14); }
 function kbVs(P) {   // book PA-18-150 speeds (mph) scaled by the square root of weight / gross; Va comes down with weight too
@@ -5157,7 +5156,6 @@ function kbPerfData() {   // fuel aboard, endurance and the speeds for the weigh
 }
 function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
   const E = ECO, P = WBS.plan, pg = KB.page; x.textAlign = 'left'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif';
-  if (cmpOn()) { cmpBody(x); return; }   // v1.31.0 the field log
   if (pg === 1) {
     x.fillText('WEIGHT & BALANCE', 22, 66); const rows = wbRows(); let y = 104; x.font = '21px sans-serif';
     for (const [n, lb, arm] of rows) { x.fillStyle = (n.startsWith('BAGGAGE') && lb > WNB.BAG_MAX_LB) || n.includes('LOOSE') ? '#b8301e' : '#222'; x.fillText(n, 22, y, 300); x.textAlign = 'right'; x.fillText(lb.toFixed(0) + ' LB', 410, y); x.fillStyle = '#666'; x.fillText(arm, KB_W - 22, y); x.textAlign = 'left'; y += 28; }
@@ -5196,7 +5194,6 @@ function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
 }
 function kbKey() {   // what each page shows, rounded so the canvas only redraws when something you can read changed
   const E = ECO, P = WBS.plan, pg = KB.page;
-  if (cmpOn()) return cmpKey();   // v1.31.0
   if (pg === 1) return WBS.key + '|' + (renderer.xr.isPresenting ? 1 : 0);
   if (pg === 2) return [E.hrs.toFixed(1), E.svc.toFixed(1), E.oil.toFixed(1), Math.round(E.tyre * 100), Math.round(E.brake * 100), Math.round(E.gear * 100), Math.round(E.eng * 100), E.seized, E.ldg, Math.round(E.sink * 196.85), renderer.xr.isPresenting].join('|');
   if (pg === 6) return GOAL.kbk + '|' + MH.key + (STORY.on ? '' : 'F');
@@ -10485,6 +10482,7 @@ function lawnPost(x, z, h) {
 }
 function lawnLoad() {
   import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+    cmpNeedSU();   // (the field guide's clone helper: fetched now so the first wildlife page has it)
     const L = new GLTFLoader(), fail = e => console.error('lawn glb', e);
     for (const S of LAWN.SPEC) {
       const rec = { id: S.id, name: S.name, mesh: null, mx: null, spotY: S.spotY || 0.4, i: LAWN.items.length, lawn: true, g: null, r: 0, p: new THREE.Vector3() };
@@ -10502,13 +10500,13 @@ function lawnLoad() {
 }
 function lawnTick(dt) { for (let i = 0, n = LAWN.items.length; i < n; i++) { const mx = LAWN.items[i].mx; if (mx) mx.update(dt); } cmpTick(dt); }
 lawnLoad();
-// ================= v1.31.0 FIELD LOG (the compendium): a WILD page on the clipboard, spotting by pointing / binoculars =================
-// One species page at a time on the clipboard's last tab: name, a rotating 3D model on a pedestal (the animal's own GLB, cloned, 1 draw), a fact line, SPOTTED / UNSEEN
-// (an unseen species is a flat silhouette and "?"), and where / when it was first spotted. VR-only spotting: a controller ray (either hand, up to 45 m) or the binoculars'
-// centre (up to 200 m, via binoSpot's naming hook) held on an unspotted animal for 1 s, inside your view and with a clear line (terrain + the hangar) - a ring closes in on it,
-// then a chime + one toast. Paging: the holding hand's thumbstick left / right (on foot; that hand's stick doesn't walk / turn while the WILD page is up) or a fingertip poke
-// of the < > buttons / a dot. No new save key: the log rides in the existing game save as one optional field (cmp), absent in older saves = nothing spotted yet.
-// No wander / flee behaviour and no per-species calls yet (the animals only have an idle clip; the calls need a licensed sound set): both are the next step.
+// ================= v1.31.0 FIELD LOG (the compendium): spotting by pointing / binoculars; v1.31.1 its pages are the Wildlife section of the Field Guide =================
+// One species per Field Guide page (the V2 GUIDE block draws them; chapter 12, pages 13-32, two to a spread): name, scientific name, a fact line, SPOTTED / UNSEEN and where / when / how
+// it was first spotted, with the animal's own GLB (cloned, 1 draw) turning on a pedestal standing out of the page (an unseen species is a flat silhouette and "?").
+// VR-only spotting (works with the book stowed): a controller ray (either hand, up to 45 m) or the binoculars' centre (up to 200 m, via binoSpot's naming hook) held on an unspotted
+// animal for 1 s, inside your view and with a clear line (terrain + the hangar) - a ring closes in on it, then a chime + one toast. No new save key: the log rides in the existing
+// game save as one optional field (cmp), absent in older saves = nothing spotted yet. No wander / flee behaviour and no per-species calls yet (the animals only have an idle clip;
+// the calls need a licensed sound set): both are the next step.
 const CMP = {
   INFO: {
     snowshoe_hare: ['Lepus americanus', 'Its coat turns white in winter, and its huge hind feet work like snowshoes. Numbers boom and crash on a cycle of about ten years.'],
@@ -10532,18 +10530,19 @@ const CMP = {
     hoary_marmot: ['Marmota caligata', 'A mountain rodent that whistles an alarm across the scree. It hibernates most of the year.'],
     common_raven: ['Corvus corax', 'Clever and playful, and it can mimic sounds. A heavy beak and a wedge-shaped tail tell it from a crow.']
   },
-  seen: {}, n: 0, ver: 0, sel: 0, cl: {}, SU: null, V: null, T: null, cur: null, cid: '',
-  hold: new Float32Array(32), hit: [-1, -1], clock: 0, bI: -1, bT: -9, lock: -1, lockP: 0, q: [], tq: 0, first: false, sl: false, parm: [true, true], hand: '',
-  RC: 45, RB: 200, HOLD: 1.0, TARGET: 0.052, vrOnly: true, ring: null
+  seen: {}, n: 0, ver: 0, cl: {}, SU: null, suL: false,
+  hold: new Float32Array(32), hit: [-1, -1], clock: 0, bI: -1, bT: -9, lock: -1, lockP: 0, q: [], tq: 0, first: false,
+  RC: 45, RB: 200, HOLD: 1.0, TARGET: 0.052, vrOnly: true, ring: null,
+  P0: 12   // the Field Guide's first wildlife page (0-based): chapters 1-11 take its pages 1-12 (the contents page, then eleven chapters)
 };
-const _cmE = GV3(0, 0, 0), _cmF = GV3(0, 0, 0), _cmP = GV3(0, 0, 0), _cmO = GV3(0, 0, 0), _cmD = GV3(0, 0, 0), _cmQ = new THREE.Quaternion(), _cmL = GV3(0, 0, 0);
+const _cmE = GV3(0, 0, 0), _cmF = GV3(0, 0, 0), _cmP = GV3(0, 0, 0), _cmO = GV3(0, 0, 0), _cmD = GV3(0, 0, 0);
 CMP.n0 = () => LAWN.SPEC.length;
 function cmpSave() { return CMP.n ? { s: CMP.seen } : undefined; }   // the existing save gets one optional field (cmp); nothing spotted = no field
 function cmpLoad(d) {
   CMP.seen = {}; CMP.n = 0; CMP.hold.fill(0);
   const s = d && typeof d === 'object' ? d.s : null;
   if (s && typeof s === 'object') for (const S of LAWN.SPEC) { const e = s[S.id]; if (Array.isArray(e) && typeof e[0] === 'string') { CMP.seen[S.id] = [String(e[0]).slice(0, 48), isFinite(e[1]) ? +e[1] : 12, isFinite(e[2]) ? +e[2] | 0 : 0, e[3] === 'B' ? 'B' : 'R', isFinite(e[4]) ? +e[4] | 0 : 0]; CMP.n++; } }
-  CMP.ver++; KB.key = '';
+  CMP.ver++;
 }
 function cmpHangarBlocks(o, P) {   // the hangar's walls: the segment eye -> animal against its box (about 9 x 12 m, 4.5 m high)
   const x0 = HANGAR.x - 4.2, x1 = HANGAR.x + 4.2, z0 = HANGAR.z - 5.7, z1 = HANGAR.z + 5.7, y0 = HANGAR.y || 0, y1 = y0 + 4.2;
@@ -10567,23 +10566,23 @@ function cmpBinoSee(rec) { CMP.bI = rec.i; CMP.bT = CMP.clock; }   // binoSpot's
 function cmpWhere(rec) { return svPlace() + (rec.lawn ? ' - HANGAR LAWN' : ''); }
 function cmpSpot(rec, how, L) {
   if (CMP.seen[rec.id]) return;
-  CMP.seen[rec.id] = [cmpWhere(rec), Math.round(DAY.h * 100) / 100, STORY.on ? storyDay() : 0, how, Math.round(L)]; CMP.n++; CMP.ver++; CMP.sel = rec.i; KB.key = ''; CMP.q.push(rec.i);
+  CMP.seen[rec.id] = [cmpWhere(rec), Math.round(DAY.h * 100) / 100, STORY.on ? storyDay() : 0, how, Math.round(L)]; CMP.n++; CMP.ver++; CMP.q.push(rec.i);
   for (const g of grips) if (g.userData.src) HX.pulse(g, 0.5, 40, 'ui'); saveSoon();
 }
 function cmpToast() {   // one at a time, 3 s apart: a chime + a short line
   if (!CMP.q.length || CMP.clock < CMP.tq) return; const i = CMP.q.shift(), rec = LAWN.items[i]; CMP.tq = CMP.clock + 3;
-  sfx('spot'); say('NEW SPECIES: ' + rec.name + ' (' + CMP.n + '/' + CMP.n0() + ')' + (CMP.first ? '' : ' - FIELD LOG: CLIPBOARD, WILD PAGE')); CMP.first = true;
+  sfx('spot'); say('NEW SPECIES: ' + rec.name + ' (' + CMP.n + '/' + CMP.n0() + ')' + (CMP.first ? '' : ' - FIELD GUIDE, PAGE ' + (CMP.P0 + rec.i + 1))); CMP.first = true;
 }
 function cmpSpotTick(dt) {
   const vrOn = renderer.xr.isPresenting; let lock = -1, lp = 0;
   if (CMP.n < CMP.n0() && (vrOn || !CMP.vrOnly)) {
-    camera.getWorldPosition(_cmE); camera.getWorldDirection(_cmF);
+    camera.updateWorldMatrix(true, false); _cmE.setFromMatrixPosition(camera.matrixWorld); _cmF.set(0, 0, -1).transformDirection(camera.matrixWorld);   // (matrix reads, not getWorldDirection / Quaternion: those decompose and allocate)
     const nI = LAWN.items.length; CMP.hit[0] = CMP.hit[1] = -1; let bt0 = 1e9, bt1 = 1e9;
     for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue;   // every animal blocks a ray (seen or not): only the first one along it is the one pointed at
       if (!rec.r) { const b = _cmBox.setFromObject(rec.mesh); rec.r = clamp(0.28 * hyp(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), 0.25, 1.4); }
       rec.mesh.getWorldPosition(rec.p); rec.p.y += rec.spotY; }
     for (let h = 0; h < 2; h++) { const src = grips[h].userData.src, ov = window.__ray && window.__ray[h]; if (!src && !ov) continue;
-      if (ov) { _cmO.copy(ov.o); _cmD.copy(ov.d); } else { const c = renderer.xr.getController(h); c.updateWorldMatrix(true, false); c.getWorldPosition(_cmO); _cmD.set(0, 0, -1).applyQuaternion(c.getWorldQuaternion(_cmQ)); }
+      if (ov) { _cmO.copy(ov.o); _cmD.copy(ov.d); } else { const c = renderer.xr.getController(h); c.updateWorldMatrix(true, false); _cmO.setFromMatrixPosition(c.matrixWorld); _cmD.set(0, 0, -1).transformDirection(c.matrixWorld); }
       for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue; const t = cmpAim(_cmO, _cmD, rec.p, rec.r, CMP.RC); if (t > 0 && t < (h ? bt1 : bt0)) { if (h) bt1 = t; else bt0 = t; CMP.hit[h] = i; } } }
     for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (CMP.seen[rec.id] || !rec.mesh) { CMP.hold[i] = 0; continue; }
       _cmP.copy(rec.p); const dx = _cmP.x - _cmE.x, dy = _cmP.y - _cmE.y, dz = _cmP.z - _cmE.z, L = hyp(dx, dy, dz); let how = '';
@@ -10595,16 +10594,18 @@ function cmpSpotTick(dt) {
       else CMP.hold[i] = Math.max(0, CMP.hold[i] - dt * 2); } }
   const R = CMP.ring; CMP.lock = lock;
   if (lock >= 0 && lp > 0.06) {   // the ring is never smaller than about 2 degrees across
-    const rec = LAWN.items[lock]; R.position.copy(rec.p); R.quaternion.copy(camera.getWorldQuaternion(_cmQ));
+    const rec = LAWN.items[lock]; R.position.copy(rec.p); R.quaternion.setFromRotationMatrix(camera.matrixWorld);
     const p = clamp(lp / CMP.HOLD, 0, 1), s = Math.max(rec.r, 0.035 * hyp(rec.p.x - _cmE.x, rec.p.y - _cmE.y, rec.p.z - _cmE.z)) * (1.7 - 0.7 * p * p); R.scale.setScalar(s); R.material.opacity = 0.25 + 0.6 * p; R.visible = true; } else R.visible = false;
 }
 const _cmBox = new THREE.Box3();
 CMP.ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
 CMP.ring.renderOrder = 998; CMP.ring.visible = false; CMP.ring.userData.noBatch = true; CMP.ring.frustumCulled = false; scene.add(CMP.ring);
-// ---- the viewer: a pedestal + turntable standing out of the page, tilted toward you ----
-{ const V = new THREE.Group(), T = new THREE.Group(); V.position.set(0, 0.0275, 0.004); V.rotation.x = 0.72; V.visible = false; V.userData.noBatch = true; T.userData.noBatch = true;
+// ---- the viewer (v1.31.1): a pedestal + turntable standing out of a Field Guide page, tilted toward you; the book (GDE) makes one per page half and parents it to the book ----
+function cmpViewer(parent, x, y) {
+  const V = new THREE.Group(), T = new THREE.Group(); V.position.set(x, y, 0.004); V.rotation.x = 0.72; V.visible = false; V.userData.noBatch = true; T.userData.noBatch = true;
   const ped = new THREE.Mesh(mergeGeometries([['c', 0.036, 0.006, 24, 0, -0.003, 0, 0x6b4a2a], ['c', 0.039, 0.004, 24, 0, -0.008, 0, 0x4a3320], ['r', 0.0345, 0.0014, 24, 0, 0.0004, 0, 0xc9a24a]].map(partGeo)), ITEM_VM);
-  ped.userData.noBatch = true; ped.frustumCulled = false; V.add(ped); V.add(T); KB.m.add(V); CMP.V = V; CMP.T = T; }
+  ped.userData.noBatch = true; ped.frustumCulled = false; ped.castShadow = ped.receiveShadow = false; V.add(ped); V.add(T); parent.add(V); return { V, T, cur: null, cid: '', ri: -1, sn: 0, k: 0 };
+}
 function cmpClone(i) {   // the animal's GLB scene cloned once (shared geometry + textures), fitted to the pedestal; materials: its own, and a flat silhouette
   const rec = LAWN.items[i]; if (!rec.mesh || !CMP.SU) return null; let c = CMP.cl[rec.id]; if (c) return c;
   const root = CMP.SU.clone(rec.mesh); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.set(1, 1, 1); root.updateMatrixWorld(true);
@@ -10613,61 +10614,20 @@ function cmpClone(i) {   // the animal's GLB scene cloned once (shared geometry 
   root.traverse(o => { if (!o.isMesh) return; o.userData.noBatch = true; o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.userData.m0 = o.material; const sm = o.material.clone(); sm.color.set(0x000000); sm.emissive.set(0x2c313c); o.userData.mS = sm; });
   c = { w, root, mx: null }; const clip = rec.g && jayClip(rec.g, 'idle'); if (clip) { c.mx = new THREE.AnimationMixer(root); c.mx.clipAction(clip).play(); } CMP.cl[rec.id] = c; return c;
 }
-function cmpShow() {   // put the selected species on the pedestal (silhouette if unseen)
-  const rec = LAWN.items[CMP.sel]; if (CMP.cur) { CMP.T.remove(CMP.cur.w); CMP.cur = null; }
-  const c = rec && cmpClone(rec.i); if (!c) { CMP.cid = ''; return; }
+function cmpShow(w, rec) {   // put a species on a viewer's pedestal (silhouette if unseen)
+  if (w.cur) { w.T.remove(w.cur.w); w.cur = null; }
+  const c = rec && cmpClone(rec.i); if (!c) { w.cid = ''; w.ri = -1; return; }
   const seen = !!CMP.seen[rec.id]; c.root.traverse(o => { if (o.isMesh) o.material = seen ? o.userData.m0 : o.userData.mS; });
-  CMP.T.add(c.w); CMP.cur = c; CMP.cid = rec.id + (seen ? 1 : 0);
+  w.T.add(c.w); w.cur = c; w.cid = rec.id + (seen ? 1 : 0); w.ri = rec.i; w.sn = seen ? 1 : 0;
 }
-function cmpPage(d) { const n = LAWN.SPEC.length; CMP.sel = (CMP.sel + d + n) % n; CMP.ver++; KB.key = ''; kbDraw(); sfx('tick'); if (KB.g) HX.pulse(KB.g, 0.2, 10, 'ui'); }
-const cmpOn = () => KB_PAGES[KB.page] === 'WILD';
-// ---- the page (512 x 704, drawn only when something changes) ----
-function cmpWrap(x, t, W) { const L = []; let l = ''; for (const w of t.split(' ')) { const k = l ? l + ' ' + w : w; if (l && x.measureText(k).width > W) { L.push(l); l = w; } else l = k; } if (l) L.push(l); return L; }
-const CMP_BTN = { prev: [18, 636, 168, 54], next: [326, 636, 168, 54] };
-function cmpKey() { return 'W' + CMP.sel + '|' + CMP.ver + '|' + CMP.n; }
-function cmpBody(x) {
-  const S = LAWN.SPEC[CMP.sel], I = CMP.INFO[S.id], got = CMP.seen[S.id], N = LAWN.SPEC.length;
-  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1a1a1a'; x.font = 'bold 26px sans-serif'; x.fillText('FIELD LOG', 22, 64);
-  x.textAlign = 'right'; x.fillStyle = CMP.n ? '#2a5a22' : '#777'; x.fillText(CMP.n + ' / ' + N + ' SPOTTED', KB_W - 22, 64); x.textAlign = 'left';
-  x.fillStyle = '#222'; x.font = 'bold ' + (got ? 33 : 40) + 'px sans-serif'; x.fillText(got ? S.name : '? ? ?', 22, 110, KB_W - 44);
-  x.fillStyle = '#e6e0c8'; x.fillRect(22, 122, KB_W - 44, 218); x.strokeStyle = '#8a7a5a'; x.lineWidth = 2; x.strokeRect(22, 122, KB_W - 44, 218);   // the window the pedestal stands in front of
-  if (!got) { x.fillStyle = 'rgba(80,80,90,.28)'; x.font = 'bold 150px sans-serif'; x.textAlign = 'right'; x.fillText('?', KB_W - 38, 262); x.textAlign = 'left'; }
-  x.textAlign = 'right'; x.font = 'bold 20px sans-serif'; x.fillStyle = got ? '#2a7a2a' : '#8a8470'; x.fillText(got ? 'SPOTTED' : 'UNSEEN', KB_W - 34, 150); x.textAlign = 'left';
-  x.fillStyle = '#777'; x.font = 'bold 17px sans-serif'; x.fillText((CMP.sel + 1) + ' / ' + N, 34, 150);
-  let y = 372;
-  if (got) { x.fillStyle = '#4a4030'; x.font = 'italic 20px sans-serif'; x.fillText(I[0], 22, y, KB_W - 44); y += 14; x.fillStyle = '#222'; x.font = '21px sans-serif';
-    for (const l of cmpWrap(x, I[1], KB_W - 44).slice(0, 4)) { y += 26; x.fillText(l, 22, y); }
-    y = 508; x.fillStyle = '#1e5a8a'; x.font = 'bold 17px sans-serif'; x.fillText('FIRST SPOTTED', 22, y); x.fillStyle = '#222'; x.font = '19px sans-serif';
-    x.fillText(got[0], 22, y + 24, KB_W - 44); x.fillText((got[2] ? 'DAY ' + got[2] + ', ' : '') + dayClock(got[1]) + ' - ' + (got[3] === 'B' ? 'BINOCULARS' : 'POINTED') + ', ' + got[4] + ' M', 22, y + 48, KB_W - 44);
-  } else { x.fillStyle = '#666'; x.font = '21px sans-serif'; y += 6; for (const l of cmpWrap(x, 'Not yet spotted. Point a controller at it, or centre it in the binoculars, and hold for a second.', KB_W - 44).slice(0, 4)) { x.fillText(l, 22, y); y += 27; } }
-  for (let i = 0; i < N; i++) { const cx = 46 + (i % 10) * 47, cy = 572 + Math.floor(i / 10) * 30; x.beginPath(); x.arc(cx, cy, 10, 0, 6.2832); x.fillStyle = CMP.seen[LAWN.SPEC[i].id] ? '#4a8a3a' : '#d8d2c0'; x.fill();
-    x.strokeStyle = i === CMP.sel ? '#1a3a6a' : '#8a8470'; x.lineWidth = i === CMP.sel ? 4 : 1.5; x.beginPath(); x.arc(cx, cy, i === CMP.sel ? 13 : 10, 0, 6.2832); x.stroke(); }
-  for (const [k, t] of [['prev', '<  PREV'], ['next', 'NEXT  >']]) { const [bx, by, bw, bh] = CMP_BTN[k]; x.fillStyle = '#2a3a5a'; x.fillRect(bx, by, bw, bh); x.fillStyle = '#fff'; x.font = 'bold 24px sans-serif'; x.textAlign = 'center'; x.fillText(t, bx + bw / 2, by + 36); }
-  x.fillStyle = '#777'; x.font = '15px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'STICK / POKE: SPECIES' : 'VR: STICK / POKE', KB_W / 2, 702 - 2); x.textAlign = 'left';
+function cmpNeedSU(w) { if (!CMP.SU && !CMP.suL) { CMP.suL = true; import('three/addons/utils/SkeletonUtils.js').then(m => { CMP.SU = m; if (w) w.ri = -1; }).catch(e => console.error('cmp SkeletonUtils', e)); } }   // the clone helper, fetched once (at the lawn's load, so the first Wildlife page has it)
+function cmpView(w, i, dt) {   // keep a viewer on species i (-1: none): visible only while its page is up and still; it grows in over a fifth of a second
+  if (i < 0 || i >= LAWN.items.length) { if (w.V.visible) w.V.visible = false; w.k = 0; return; }
+  const rec = LAWN.items[i]; cmpNeedSU(w);
+  const sn = CMP.seen[rec.id] ? 1 : 0; if (w.ri !== i || w.sn !== sn) cmpShow(w, rec);
+  if (w.cur) { w.T.rotation.y += dt * 0.45; if (w.cur.mx) w.cur.mx.update(dt); w.k = Math.min(1, w.k + dt * 5); w.V.scale.setScalar(w.k); if (!w.V.visible) w.V.visible = true; } else if (w.V.visible) w.V.visible = false;
 }
-function cmpPoke() {   // the free hand's fingertip on a button or a dot
-  if (!KB.g || !cmpOn() || !HANDS.st.length) return;
-  for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (!st || !st.vis || grips[i] === KB.g) continue; KB.m.worldToLocal(_cmL.copy(st.tip));
-    const u = (_cmL.x / 0.15 + 0.5) * KB_W, v = (0.5 - (_cmL.y + 0.006) / 0.206) * KB_H, inP = u >= 0 && u <= KB_W && v >= 0 && v <= KB_H, z = _cmL.z;
-    if (!CMP.parm[i] && (!inP || z > 0.04)) CMP.parm[i] = true;
-    if (CMP.parm[i] && inP && z < 0.012 && z > -0.05) { CMP.parm[i] = false; const h = cmpHit(u, v); if (h !== null) { if (h < 0) cmpPage(h === -1 ? -1 : 1); else if (h !== CMP.sel) { CMP.sel = h; CMP.ver++; KB.key = ''; kbDraw(); sfx('tick'); } if (grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); } } }
-}
-function cmpHit(u, v) {   // -1 prev, -2 next, a dot's index, or null
-  const [px, py, pw, ph] = CMP_BTN.prev, [nx, ny, nw, nh] = CMP_BTN.next; if (u >= px && u <= px + pw && v >= py && v <= py + ph) return -1; if (u >= nx && u <= nx + nw && v >= ny && v <= ny + nh) return -2;
-  for (let i = 0; i < LAWN.SPEC.length; i++) { const cx = 46 + (i % 10) * 47, cy = 572 + Math.floor(i / 10) * 30; if (Math.abs(u - cx) < 21 && Math.abs(v - cy) < 15) return i; } return null;
-}
-function cmpStick() {   // the holding hand's thumbstick left / right pages the species (on foot); that stick does not walk / turn meanwhile (footXR reads CMP.hand)
-  CMP.hand = ''; if (mode !== 'foot' || !KB.g || !cmpOn()) { CMP.sl = false; return; }
-  const gp = KB.g.userData.src?.gamepad; if (!gp) return; CMP.hand = KB.g.userData.src.handedness === 'left' ? 'left' : 'right';
-  const ax = gp.axes[2] || 0; if (Math.abs(ax) > 0.7) { if (!CMP.sl) { CMP.sl = true; cmpPage(ax > 0 ? 1 : -1); } } else if (Math.abs(ax) < 0.35) CMP.sl = false;
-}
-function cmpTick(dt) {
-  CMP.clock += dt; cmpSpotTick(dt); cmpToast();
-  const on = cmpOn(), V = CMP.V; if (V.visible !== on) V.visible = on;
-  if (on) { cmpStick(); cmpPoke(); if (!CMP.SU && !CMP.suL) { CMP.suL = true; import('three/addons/utils/SkeletonUtils.js').then(m => { CMP.SU = m; CMP.cid = ''; }).catch(e => console.error('cmp SkeletonUtils', e)); }
-    const rec = LAWN.items[CMP.sel], id = rec.id + (CMP.seen[rec.id] ? 1 : 0); if (id !== CMP.cid) cmpShow();
-    if (CMP.cur) { CMP.T.rotation.y += dt * 0.45; if (CMP.cur.mx) CMP.cur.mx.update(dt); } } else CMP.hand = '';
-}
+function cmpTick(dt) { CMP.clock += dt; cmpSpotTick(dt); cmpToast(); }
 // ---- the fuel drums: home's is the v0.45 pump; one each by the job boards at the other three main strips ----
 function ecoDrum(p) { const G = new THREE.Group(), red = mat(0xb02a1c), dk = mat(0x2b2b2b);
   G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 12).translate(0, 0.44, 0), red)); for (const y of [0.29, 0.59]) G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12).translate(0, y, 0), dk));
@@ -12437,7 +12397,7 @@ function storySnow() { STORY.snow = true; STORY.act = Math.max(STORY.act, 2); co
   stItem('log', [X0 - 4.2, y0 + 0.02, Z0 + 0.2, 0.15], mergeGeometries([['b', 0.23, 0.035, 0.31, 0, 0, 0, 0x2a4a32], ['b', 0.215, 0.028, 0.3, 0.008, 0.001, 0, 0xe8dcc0]].map(partGeo)), 0.62, 0.39, 1024, 640, 2, stDrawLog);
   stItem('photo', [X0 - 4.3, y0 + 0.09, Z0 - 0.12, Math.PI / 2 - 0.35], mergeGeometries([['b', 0.012, 0.18, 0.14, 0, 0, 0, 0x3a2a1a], ['b', 0.004, 0.16, 0.12, 0.007, 0, 0, 0xd8ccb0]].map(partGeo)).rotateZ(-0.12), 0.26, 0.325, 512, 640, 1, (x) => stDrawPhoto(x)); }
 // ---- the clipboard's 5th page: the bank's letter ----
-function storyKbPages() { KB_PAGES = STORY.on ? ['JOBS', 'W&B', 'CUB', 'PERF', 'NOTE', 'LOG', 'GOAL', 'WILD'] : ['JOBS', 'W&B', 'CUB', 'PERF', 'WILD']; if (KB.page >= KB_PAGES.length) KB.page = 0; KB.key = ''; }
+function storyKbPages() { KB_PAGES = STORY.on ? ['JOBS', 'W&B', 'CUB', 'PERF', 'NOTE', 'LOG', 'GOAL'] : ['JOBS', 'W&B', 'CUB', 'PERF']; if (KB.page >= KB_PAGES.length) KB.page = 0; KB.key = ''; }
 function storyKbBody(x) { stDrawLetter(x, KB_W, KB_H, 76); x.fillStyle = '#7a3020'; x.font = 'bold 21px sans-serif'; x.fillText('OWED $' + storyOwed().toLocaleString('en-US') + ' - ' + (STORY.snow && !STORY.ext ? 'THE SNOW IS HERE' : stDays(storyLeft()) + ' LEFT') + ' - PAID $' + STORY.paid.toLocaleString('en-US'), 22, KB_H - 18, KB_W - 44); }
 // ---- start, show, save ----
 function storyShow() { golReset(); const on = STORY.on; SB.desk.visible = SB.m.visible = on; for (const it of SITEMS) it.m.visible = on; storyKbPages(); STORY.key = ''; if (typeof CB !== 'undefined') clueShow(); if (typeof A2 !== 'undefined') act2Show(); if (typeof A3 !== 'undefined') act3Show(); }
@@ -18180,11 +18140,15 @@ const GDE = (() => {
   const LF = mesh(pg(1).translate(PW / 2 + 0.0025, 0, 0.0004), MAT[2], LEAF), LB = mesh(pg(0).translate(-PW / 2 - 0.0025, 0, 0.0004).rotateY(PI), MAT[3], LEAF); LF.visible = LB.visible = true;
   // (LB: the left-half picture, turned to face -z over the right page; the leaf's half turn brings it down over the left page the right way round)
   let FRONT = 0;   // which spread canvas the steady pages show
+  // v1.31.1 the Wildlife chapter: one species a page (CMP.P0 .. CMP.P0 + WN - 1), the animal turning on a pedestal that stands out of the page; hidden while a page turns / the book is stowed
+  const WN = LAWN.SPEC.length, WV = [cmpViewer(BOOK, -PW / 2 - 0.0025, 0.03), cmpViewer(BOOK, PW / 2 + 0.0025, 0.03)];
+  let wver = 0;   // CMP.ver the steady spread was drawn at (a species spotted while the book is open redraws it)
+  const wildAt = p => p >= CMP.P0 && p < CMP.P0 + WN ? p - CMP.P0 : -1;   // book page (0-based) -> species index, or -1
   // ---------------- the pages (bush pilot's handbook voice; facts from CONTROLS.md / CHANGELOG.md / the V2 SURVIVAL README) ----------------
   function pages() {
     const wx = opt(() => WX3), hunt = opt(() => H2), surv = opt(() => SURV.R), crash = opt(() => CRX);   // eslint-disable-line no-undef -- optional modules (V3 WX, V2 HUNT, V2 SURVIVAL, V3 CRASH), read when the book first opens
-    return [
-      { t: 'BUSH PILOT\'S FIELD GUIDE', s: 'MacRae Air Service - read it before the valley teaches you', toc: 1, b: ['CONTENTS', '1  The note on the hangar', '2  Flying the Cub', '3  Checklists', '4  Jobs and cargo', '5  Weight and balance', '6  Pack, rig and belt', '7  Fishing and tackle', '8  Hunting and the knife', '9  Food, water and rest', '10 Crashes, the flare, recovery', '11 Battery and weather'] },
+    const P = [
+      { t: 'BUSH PILOT\'S FIELD GUIDE', s: 'MacRae Air Service - read it before the valley teaches you', toc: 1, b: ['CONTENTS', '1  The note on the hangar', '2  Flying the Cub', '3  Checklists', '4  Jobs and cargo', '5  Weight and balance', '6  Pack, rig and belt', '7  Fishing and tackle', '8  Hunting and the knife', '9  Food, water and rest', '10 Crashes, the flare, recovery', '11 Battery and weather'].concat(LAWN.SPEC.length ? [() => '12 Wildlife: pages ' + (CMP.P0 + 1) + '-' + (CMP.P0 + LAWN.SPEC.length) + ', ' + CMP.n + ' of ' + LAWN.SPEC.length + ' spotted', '', 'Aim a controller or the binoculars at an animal for a second and it is logged here.'] : []) },
       { t: 'THE NOTE ON THE HANGAR', b: ['Valley Credit holds a $40,000 note on MacRae Air Service. They want it before the FIRST SNOW: 14 days, Sep 1 to Sep 14.', '', 'Pay at Walt\'s board on the hangar back wall: poke PAY $500, $1,000 or $5,000 (desktop: 1 / 2 / 3 at the board).', '', 'The snow is not the end. Eleanor Voss gives a 10-day winter extension: free if half is paid and two towns know you, otherwise a $2,000 fee.', '', 'Every job, every fish and every deer goes on the note. Read the bank\'s letter on clipboard page 5; your journal is page 6.'] },
       { t: 'FLYING THE CUB', b: ['STICK: put a hand on it and squeeze. Let go and it stays put.', 'RUDDER: left thumbstick (W S A D, Q E on a desk).', 'THROTTLE: the knob on the left wall. Squeeze, push, pull.', 'FLAPS 0-15-30-50: the T-grip on the roof, pull down a notch at a time.', 'TRIM: the roof crank. Anticlockwise is nose up.', 'BRAKES: the trigger of the hand not on the stick.', '', 'Taxi with the stick back: the tail wheel steers with the rudder. Full brakes with the stick forward stands her on her nose.', '', 'Stopped and idling? Y gets you out.'] },
       { t: 'CHECKLISTS', b: ['START', ' Fuel ON - Master ON', ' Mixture RICH - Carb heat COLD', ' Prime 2-3 strokes cold, 0-1 warm', ' Throttle cracked, about 10 %', ' Mags BOTH, hold START to ~700 rpm', 'FLOODED: throttle full, crank, pull it back when she fires.', '', 'SHUTDOWN', ' Throttle idle - Mixture CUTOFF', ' Mags OFF - Master OFF - Fuel OFF', '', 'The card under the right of the panel has it all. Squeeze it to read.'] },
@@ -18196,21 +18160,37 @@ const GDE = (() => {
       { t: 'FOOD, WATER AND REST', b: surv ? ['Watch the gauges under your wrist watch: FOOD, WATER, REST, HEALTH.', 'They run down slowly: from full you are fine for about a day.', 'WATER: the canteen to your mouth, a sip a time. Dip it in a lake or river to fill it.', 'FOOD: jerky, beans, chocolate, a fish. Raise it to your mouth. The supply crate by the cabin sells them.', 'REST: the cot at the home cabin (grip the blanket) or the tarp anywhere. Asleep at night you wake about 06:00.', 'Worn out, the edges close in and you blink. Hungry or thirsty, you heal slower.'] : ['Eat when you can: fish, jerky. Below 10 % food you walk slower.', 'The canteen rides on your belt: raise it to drink.', 'Sleep when the light goes.'] },
       { t: 'CRASHES, THE FLARE, RECOVERY', b: [crash ? 'Hit the ground at about 16 m/s (15 g) and it is over: you wake 14 hours later on the cot in Walt\'s hangar at 25 %, and the clinic bills $900.' : 'A crash costs salvage and a ferry home: $250 plus $80 a km.', crash ? 'Softer, and you are hurt but alive. The FLARE GUN is on the glare shield: grip it, trigger (desktop G). A rancher sees it; 3 hours on a flatbed brings you and the Cub home. Recovery plus $35 for the flare.' : '', crash ? 'Y climbs out of the wreck, Y climbs back in.' : '', 'The hangar fixes what is bent. A first aid kit patches you up (+40).', '', 'Fly so you never need this page.'] },
       { t: 'BATTERY AND WEATHER', b: (wx ? ['BATTERY: watch the voltmeter. The alternator charges above about 1,000 rpm. The landing light is the big drain. Under 11 V the radio dies, under 7.8 V she will not crank. Parked by the hangar or a fuel pump, it charges.', 'CARB ICE: damp air from -4 to 18 C, worst at low power. Rough running and lost rpm: carb heat HOT, about 20 s clears it.', 'IMC: in cloud you see nothing. Turn back or stay under before you go in.'] : ['MASTER ON before the start, OFF at shutdown.', 'CARB HEAT IN RAIN! says the placard. Rough running in wet air: pull it HOT.']).concat(['Rain fronts drift in from the west-northwest under dark bases; above the base, about 760 m, it is dry. Fog banks come at dawn.']) },
-    ]; }
+    ]; return P.concat(LAWN.SPEC.map((S, i) => ({ w: i }))); }
   // a page: title, a rule, word-wrapped lines (one font for all body text: legible in the headset at arm's length)
   function pageDraw(x, ox, P, n) {
     x.fillStyle = '#f1e8d0'; x.fillRect(ox, 0, CW / 2, CH); x.fillStyle = 'rgba(90,60,30,0.10)'; x.fillRect(n % 2 ? ox : ox + CW / 2 - 18, 0, 18, CH);
+    if (P && P.w !== undefined) { wildDraw(x, ox, P.w, n); return; }
     if (!P) { x.fillStyle = '#8a7a5a'; x.font = 'italic 26px serif'; x.textAlign = 'center'; x.fillText('NOTES', ox + CW / 4, 90); x.strokeStyle = 'rgba(90,70,40,0.25)'; x.lineWidth = 2; for (let y = 140; y < CH - 40; y += 38) { x.beginPath(); x.moveTo(ox + 40, y); x.lineTo(ox + CW / 2 - 40, y); x.stroke(); } return; }
     const L = ox + 34, R = ox + CW / 2 - 34, W = R - L; x.textAlign = 'left'; x.fillStyle = '#3a2612'; x.font = 'bold 30px serif';
     let y = 54; for (const ln of wrap(x, P.t, W)) { x.fillText(ln, L, y); y += 34; }
     if (P.s) { x.font = 'italic 22px serif'; x.fillStyle = '#6a4a2a'; x.fillText(P.s, L, y); y += 30; }
     x.strokeStyle = '#8a5a2a'; x.lineWidth = 3; x.beginPath(); x.moveTo(L, y - 18); x.lineTo(R, y - 18); x.stroke(); y += 12;
     x.font = '25px serif'; x.fillStyle = '#20160c';
-    for (const para of P.b) { if (!para) { y += 14; continue; } for (const ln of wrap(x, para, W)) { if (y > CH - 46) break; x.fillText(ln, L, y); y += 30; } y += P.toc ? 0 : 6; }
+    for (const para0 of P.b) { const para = typeof para0 === 'function' ? para0() : para0; if (!para) { y += 14; continue; } for (const ln of wrap(x, para, W)) { if (y > CH - 46) break; x.fillText(ln, L, y); y += 30; } y += P.toc ? 0 : 6; }
+    x.font = 'italic 20px serif'; x.fillStyle = '#7a6040'; x.textAlign = 'center'; x.fillText(String(n + 1), ox + CW / 4, CH - 18); }
+  function wildDraw(x, ox, i, n) {   // a wildlife page: name, Latin name, the window the pedestal stands in front of, a fact, and where / when it was first spotted
+    const S = LAWN.SPEC[i], I = CMP.INFO[S.id], got = CMP.seen[S.id], L = ox + 34, W = CW / 2 - 68;
+    x.textAlign = 'left'; x.fillStyle = '#3a2612'; x.font = 'bold 30px serif'; x.fillText(got ? S.name : '? ? ?', L, 54, W);
+    x.font = 'italic 22px serif'; x.fillStyle = '#6a4a2a'; x.fillText(got ? I[0] : 'Not yet spotted', L, 88, W);
+    x.strokeStyle = '#8a5a2a'; x.lineWidth = 3; x.beginPath(); x.moveTo(L, 100); x.lineTo(L + W, 100); x.stroke();
+    x.fillStyle = '#e2d6b4'; x.fillRect(L, 118, W, 222); x.strokeStyle = '#a89468'; x.lineWidth = 2; x.strokeRect(L, 118, W, 222);   // the window the pedestal stands in front of
+    if (!got) { x.fillStyle = 'rgba(80,70,50,.22)'; x.font = 'bold 170px serif'; x.textAlign = 'right'; x.fillText('?', L + W - 14, 290); }
+    x.font = 'bold 20px serif'; x.textAlign = 'right'; x.fillStyle = got ? '#2a6a2a' : '#8a7e60'; x.fillText(got ? 'SPOTTED' : 'UNSEEN', L + W - 12, 146);
+    x.textAlign = 'left'; x.fillStyle = '#7a6040'; x.font = 'italic 20px serif'; x.fillText((i + 1) + ' of ' + WN, L + 12, 146);
+    x.font = '25px serif'; let y = 376;
+    if (got) { x.fillStyle = '#20160c'; for (const ln of wrap(x, I[1], W).slice(0, 5)) { x.fillText(ln, L, y); y += 30; }
+      y = 548; x.fillStyle = '#1e5a8a'; x.font = 'bold 19px serif'; x.fillText('FIRST SPOTTED', L, y); x.fillStyle = '#20160c'; x.font = '23px serif';
+      x.fillText(got[0], L, y + 28, W); x.fillText((got[2] ? 'Day ' + got[2] + ', ' : '') + dayClock(got[1]) + ', ' + (got[3] === 'B' ? 'binoculars' : 'pointed') + ', ' + got[4] + ' m', L, y + 58, W); }
+    else { x.fillStyle = '#6a5a3e'; x.font = 'italic 25px serif'; for (const ln of wrap(x, 'Point a controller at it, or centre it in the binoculars, and hold for a second. It is written in here when you do.', W).slice(0, 5)) { x.fillText(ln, L, y); y += 30; } }
     x.font = 'italic 20px serif'; x.fillStyle = '#7a6040'; x.textAlign = 'center'; x.fillText(String(n + 1), ox + CW / 4, CH - 18); }
   function wrap(x, s, W) { const out = []; let cur = ''; for (const w of s.split(' ')) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > W && cur) { out.push(cur); cur = w; } else cur = t; } if (cur || !out.length) out.push(cur); return out; }
-  let PG = null; const NS = () => Math.ceil((PG ? PG.length : 12) / 2);
-  function spread(ci, s) { if (!PG) PG = pages(); const C = CV[ci], x = C.x; pageDraw(x, 0, PG[s * 2], s * 2); pageDraw(x, CW / 2, PG[s * 2 + 1], s * 2 + 1); texDirty(C.t); F[19]++; F[20]++; }
+  let PG = null; const NS = () => Math.ceil((PG ? PG.length : CMP.P0 + WN) / 2);
+  function spread(ci, s) { if (!PG) PG = pages(); const C = CV[ci], x = C.x; pageDraw(x, 0, PG[s * 2], s * 2); pageDraw(x, CW / 2, PG[s * 2 + 1], s * 2 + 1); wver = CMP.ver; texDirty(C.t); F[19]++; F[20]++; }
   function show(ci) { MAT[0].map = MAT[1].map = CV[ci].t; FRONT = ci; }
   // ---------------- the cabin copy: on V2 CABIN's table when that module is in, else on a stump by the home cabin ----------------
   const CAB = (() => { const H0 = window.HCAB, H = H0 && typeof H0.OX === 'number' && typeof H0.OZ === 'number' ? H0 : null;   // the cabin module is optional (guarded hook: window.HCAB)
@@ -18310,6 +18290,8 @@ const GDE = (() => {
     if (F[14]) boxPose(F[14] - 1);
     if (F[15]) bookPose(F[15] - 1);
     if (F[10]) { if (!foot || renderer.xr.isPresenting) { F[10] = 0; BOOK.visible = !!F[15]; BOX.visible = !!F[14] || !!F[2]; } else { deskPose(); if (F[10] === 2 && (F[11] -= dt) <= 0) { F[10] = 0; BOX.visible = !!F[14] || !!F[2]; if (F[2]) setPose(); } } }
+    if (BOOK.visible && PG && F[8] <= 0) { if (wver !== CMP.ver && (F[7] === 0 || wildAt(F[7] * 2) >= 0 || wildAt(F[7] * 2 + 1) >= 0)) spread(FRONT, F[7]);   // v1.31.1 a species spotted with the book open: its page (and the contents count) update now
+      cmpView(WV[0], wildAt(F[7] * 2), dt); cmpView(WV[1], wildAt(F[7] * 2 + 1), dt); } else { cmpView(WV[0], -1, dt); cmpView(WV[1], -1, dt); }
     if (F[8] > 0) { F[8] -= dt; const a = Math.max(0, F[8]) / TURN, th = F[9] > 0 ? PI * (1 - a) : PI * a; LEAF.rotation.y = -th; LEAF.position.z = 0.0022 + 0.03 * Math.sin(th); if (F[8] <= 0) finish(); }
     // the lure dangling at the rod tip dipped into a tray of the open box (both hands busy: rod + box, or the box set down)
     if (BOX.visible && FISH.rod === 'vr' && FISH.st === 'idle') { const t = tray(FISH.lure); if (t >= 0 && t < 5 && t !== (GFX.flure | 0) && lureN(t) > 0) tie(t, FISH.hand); }
@@ -18326,7 +18308,7 @@ const GDE = (() => {
   function save() { return { v: 1, tb: F[0] ? 1 : 0, cb: F[1] ? 1 : 0, set: F[2] ? [r3_(F[3]), r3_(F[4]), r3_(F[5]), r3_(F[6])] : 0, pg: F[7] | 0 }; }
   function load(d) {   // null: a new game or a save from before V2 GUIDE (no box given yet - one comes if you own lures; the cabin copy is on the table)
     const ok = v => typeof v === 'number' && isFinite(v);
-    F[0] = d && d.tb ? 1 : 0; F[1] = d && d.cb ? 1 : 0; F[2] = 0; F[7] = d && ok(d.pg) ? Math.max(0, Math.min(5, d.pg | 0)) : 0; F[14] = F[15] = F[10] = 0; BOX.visible = BOOK.visible = false;
+    F[0] = d && d.tb ? 1 : 0; F[1] = d && d.cb ? 1 : 0; F[2] = 0; F[7] = d && ok(d.pg) ? Math.max(0, Math.min(NS() - 1, d.pg | 0)) : 0; F[14] = F[15] = F[10] = 0; BOX.visible = BOOK.visible = false;
     if (d && Array.isArray(d.set) && d.set.length === 4 && d.set.every(ok)) { F[2] = 1; F[3] = d.set[0]; F[4] = d.set[1]; F[5] = d.set[2]; F[6] = d.set[3]; setPose(); }
     for (let i = 0; i < 2; i++) { PICK[i] = -1; HL[i].visible = false; HK[i] = 0; } CAB.m.visible = !F[1]; F[12] = 0; }
   // ---------------- warm-up: every new mesh with each PL / SL combination; then the GAME's depth programs at every light count (DoubleSide casters too) ----------------
@@ -18352,7 +18334,7 @@ const GDE = (() => {
     W.forEach((o, i) => { o.visible = vis[i]; }); PL.visible = pv; SL.visible = sv; BOX.visible = bv; BOOK.visible = kv; LEAF.visible = lv; warmDepth(); }
   boxRefresh(true); spread(0, 0); PG = null; show(0);   // (the page text is rebuilt when the book first opens: every optional module has run by then)
   renderer.initTexture(CT); renderer.initTexture(CV[0].t); renderer.initTexture(CV[1].t); prewarm();
-  const API = { F, PICK, HK, BOX, BOOK, LEAF, CARD, BM, HL, CAB, CV, MAT, TX, TZF, TZB, pages: () => PG, fns: { tick, tie, rigSet, tray, turn, trigHeld, boxOpen, bookOpen, spread, deskBook, deskBox, prewarm, warmDepth, boxRefresh, nearRod, card, batch },
+  const API = { F, PICK, HK, BOX, BOOK, LEAF, WV, CARD, BM, HL, CAB, CV, MAT, TX, TZF, TZB, pages: () => PG, fns: { tick, tie, rigSet, tray, turn, trigHeld, boxOpen, bookOpen, spread, deskBook, deskBox, prewarm, warmDepth, boxRefresh, nearRod, card, batch },
     tick, save, load, grab, release, let: letGo, trig: trigHeld, tie, turn,
     state() { return { given: F[0], cabinTaken: F[1], setDown: F[2], spread: F[7], spreads: NS(), turning: F[8] > 0, desk: F[10], boxOpen: F[14], bookOpen: F[15], renders: F[19], uploads: F[20], ties: F[22], pick: [PICK[0], PICK[1]], tied: FLURE_IDS[GFX.flure | 0] }; } };
   gdReady = true; load(gdPend || null);

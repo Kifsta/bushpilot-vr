@@ -3,6 +3,20 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.1 – the animal log is now a chapter of the Field Guide
+
+The v1.31.0 log moves off the clipboard into **the Bush Pilot's Field Guide** as a new **chapter 12, Wildlife** (pages 13-32, after Battery and weather). The clipboard goes back to its own tabs (4 in free play, 7 in a story game: NOTE is page 5, LOG 6, GOAL 7 as before); its WILD page, paging code and the stick-steals-the-walk hook are gone.
+
+- **Pages:** one species per page, two to a spread like the rest of the book: name, scientific name, a fact, SPOTTED / UNSEEN, where / when / how it was first spotted, and the animal turning on a pedestal that stands out of the page. An unseen species is a dark silhouette, a big "?" and no name. The contents page lists chapter 12 with how many you have spotted, and a line says how to spot.
+- **Book unchanged:** same hold (grip, `pk_guide` and `pk_guideOpen` Pose Lab poses), same trigger / other-hand-trigger page turns and desktop `L`, `,`, `.`, same `paper` sound, same closed-book mesh. The viewers are two extra children of the open book, shown only while a settled wildlife spread is up (hidden during the 0.45 s page turn and when the book is stowed), so they stay on the page through the whole open / turn / close range.
+- **Live:** spot a species with the book open and its page (and the contents count) redraws that frame; the silhouette turns into the real animal.
+- **Spotting unchanged:** controller ray 45 m, binoculars 200 m, about a second, the ring, one chime, one toast per species (the first toast now names its Field Guide page). It works with the book put away.
+- **Save:** still one optional log field (`cmp`) and no new key. The guide's own saved spread (`pg`) used to stop at 5; it now clamps to the last spread (15), and older values load as they were. Save version stays 55. **No story restart is needed.**
+- **Cost:** with a wildlife spread open, about 4 extra draw calls and 5.3k triangles for the two pedestals and animals; nothing extra while the book is closed or on chapters 1-11.
+- **Not done (still):** animals do not wander, flee or call; only the 20 lawn species can be logged. There is no jump to a page: you turn to chapter 12 with the trigger like any other page.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`).
+
 ## v1.31.0 – field log (compendium), first version
 
 A species log on the clipboard's last tab (**WILD**: page 5 in free play, page 8 in a story game) and VR spotting for the 20 hangar-lawn animals.

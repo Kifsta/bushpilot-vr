@@ -116,14 +116,13 @@ v0.24 haptics: you feel the engine (rpm, rough running, cranking), stall buffet,
 
 v0.44 latches: every window and the door are latched while shut. Squeeze the handle and roll your wrist about 35° until the latch clacks free, then move it. Shut it and let go, and the latch drops back in. The desktop keys work the latch for you.
 
-## Field log (v1.31.0, wildlife branch)
+## Field log (v1.31.0 spotting, v1.31.1 in the Field Guide, wildlife branch)
 | | VR | Desktop |
 |---|---|---|
-| Spot an animal | Aim either controller at it (up to 45 m), or centre it in the binoculars (up to 200 m), and hold for about a second. A ring closes in on it, then a chime and one wrist message. It must be in front of you with a clear line (terrain and the hangar block it); an animal standing in front of another gets the ray | Not available (VR-only) |
-| Open the log | Clipboard, last page (WILD): page 5 in free play, page 8 in a story game. Grip the clipboard as usual; the trigger turns its pages | Hold the clipboard up (N) and page to it with , and . (read-only: it shows one species and has no way to page, since the new features are VR-only) |
-| Page through species | Thumbstick left / right on the hand holding the clipboard (that stick does not walk or turn while the WILD page is up), or poke PREV / NEXT / a dot with a fingertip of the free hand | - |
-| What it shows | Name, scientific name, a fact, the animal turning on a pedestal, SPOTTED / UNSEEN, where / when it was first spotted. An unseen species is a dark silhouette with "?" | - |
-| Saved | In the existing game save (one optional field), so no new save key and no story restart. A new game starts a fresh log | - |
+| Spot an animal | Aim either controller at it (up to 45 m), or centre it in the binoculars (up to 200 m), and hold for about a second. A ring closes in on it, then a chime and one wrist message (the first one says which Field Guide page it went on). It must be in front of you with a clear line (terrain and the hangar block it); an animal standing in front of another gets the ray. You do not need the book in hand | Not available (VR-only) |
+| Read the log | The Field Guide's chapter 12, WILDLIFE (pages 13-32, two to a spread, after Battery and weather). Open and turn the book exactly as before (trigger turns on, the other hand's trigger at a page turns either way, after the last spread it closes). The contents page lists chapter 12 and how many you have spotted | L opens the guide, , and . turn it (read-only; no new keys) |
+| What a page shows | Name, scientific name, a fact, the animal turning on a pedestal standing out of the page, SPOTTED / UNSEEN, where / when / how it was first spotted. An unseen species is a dark silhouette with "?" and no name. A species you spot while the book is open fills in at once | the same |
+| Saved | In the existing game save (one optional field for the log, and the guide's own saved spread now runs to 15), so no new save key and no story restart. A new game starts a fresh log | - |
 
 ## Story (v0.99)
 | | VR | Desktop |
