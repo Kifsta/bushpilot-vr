@@ -14,6 +14,10 @@
 // VR (undersides, trunks, inner volume). Mesh + impostor mix toward that
 // billboard light and apply a modest gain so the stand matches or slightly
 // exceeds the 2D cards under the same sun / hemi, with fades still matched.
+// Each tree gets a deterministic world yaw (and a little lean / scale jitter)
+// so stands do not all face one way; impostors pick the atlas view relative to
+// that yaw. Impostor quads are cylindrical (world-up, yaw-only) so they do not
+// tilt with the player's head roll. 2D crossed-quads were already world-upright.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -72,6 +76,11 @@ function hash01(x, z) {
   return h - Math.floor(h);
 }
 
+function hashK(x, z, k) {
+  const h = Math.sin(x * 12.9898 + z * 78.233 + k * 47.391) * 43758.5453;
+  return h - Math.floor(h);
+}
+
 function mixSpecies(list, x, z) {
   const u = hash01(x, z);
   if (list <= 1) {
@@ -113,11 +122,36 @@ function pickPair(d, bands, prevNear) {
   return [5, -1];
 }
 
-function writeTRS(arr, i, x, y, z, yaw, sx, sy, sz) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), o = i * 16;
-  arr[o] = c * sx; arr[o + 1] = 0; arr[o + 2] = -s * sx; arr[o + 3] = 0;
-  arr[o + 4] = 0; arr[o + 5] = sy; arr[o + 6] = 0; arr[o + 7] = 0;
-  arr[o + 8] = s * sz; arr[o + 9] = 0; arr[o + 10] = c * sz; arr[o + 11] = 0;
+function writeTRS(arr, i, x, y, z, yaw, sx, sy, sz, leanA, lean) {
+  const cy = Math.cos(yaw), syw = Math.sin(yaw);
+  // Ry(yaw): X=(c,0,-s), Z=(s,0,c)
+  let r00 = cy, r01 = 0, r02 = syw;
+  let r10 = 0, r11 = 1, r12 = 0;
+  let r20 = -syw, r21 = 0, r22 = cy;
+  if (lean && Math.abs(lean) > 1e-6) {
+    const ax = Math.cos(leanA || 0), az = Math.sin(leanA || 0);
+    const cl = Math.cos(lean), sl = Math.sin(lean), ic = 1 - cl;
+    // Rodrigues about world-horizontal axis (ax,0,az), applied after yaw
+    const l00 = cl + ax * ax * ic, l01 = -az * sl, l02 = ax * az * ic;
+    const l10 = az * sl, l11 = cl, l12 = -ax * sl;
+    const l20 = az * ax * ic, l21 = ax * sl, l22 = cl + az * az * ic;
+    const n00 = l00 * r00 + l01 * r10 + l02 * r20;
+    const n01 = l00 * r01 + l01 * r11 + l02 * r21;
+    const n02 = l00 * r02 + l01 * r12 + l02 * r22;
+    const n10 = l10 * r00 + l11 * r10 + l12 * r20;
+    const n11 = l10 * r01 + l11 * r11 + l12 * r21;
+    const n12 = l10 * r02 + l11 * r12 + l12 * r22;
+    const n20 = l20 * r00 + l21 * r10 + l22 * r20;
+    const n21 = l20 * r01 + l21 * r11 + l22 * r21;
+    const n22 = l20 * r02 + l21 * r12 + l22 * r22;
+    r00 = n00; r01 = n01; r02 = n02;
+    r10 = n10; r11 = n11; r12 = n12;
+    r20 = n20; r21 = n21; r22 = n22;
+  }
+  const o = i * 16;
+  arr[o] = r00 * sx; arr[o + 1] = r10 * sx; arr[o + 2] = r20 * sx; arr[o + 3] = 0;
+  arr[o + 4] = r01 * sy; arr[o + 5] = r11 * sy; arr[o + 6] = r21 * sy; arr[o + 7] = 0;
+  arr[o + 8] = r02 * sz; arr[o + 9] = r12 * sz; arr[o + 10] = r22 * sz; arr[o + 11] = 0;
   arr[o + 12] = x; arr[o + 13] = y; arr[o + 14] = z; arr[o + 15] = 1;
 }
 
@@ -153,7 +187,7 @@ function makeMeshMaterial() {
       #include <common>
       #include <fog_pars_vertex>
       void main() {
-        vColor = color;
+        vColor = color.rgb;
         vTint = aTint;
         vec3 pos = position;
         #ifdef USE_INSTANCING
@@ -267,20 +301,23 @@ function makeImpostorMaterial(tex, ntex) {
     vertexShader: /* glsl */`
       attribute float aSpecies;
       attribute vec3 aTint;
+      attribute float aYaw;
       uniform float uOutS, uOutE;
       varying float vSpecies;
       varying vec3 vTint;
+      varying float vYaw;
       varying float vFade;
       varying vec3 vTreeCenter;
       varying vec2 vQuad;
-      varying vec3 vCamRight;
-      varying vec3 vCamUp;
-      varying vec3 vCamFwd;
+      varying vec3 vBillRight;
+      varying vec3 vBillUp;
+      varying vec3 vBillFwd;
       #include <common>
       #include <fog_pars_vertex>
       void main() {
         vSpecies = aSpecies;
         vTint = aTint;
+        vYaw = aYaw;
         vec3 instPos = vec3(0.0);
         float instSX = 1.0, instSY = 1.0;
         #ifdef USE_INSTANCING
@@ -289,11 +326,19 @@ function makeImpostorMaterial(tex, ntex) {
           instSY = length(instanceMatrix[1].xyz);
         #endif
         vTreeCenter = (modelMatrix * vec4(instPos, 1.0)).xyz;
-        vCamRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-        vCamUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        vCamFwd   = vec3(-viewMatrix[0][2], -viewMatrix[1][2], -viewMatrix[2][2]);
+        vec3 worldUp = vec3(0.0, 1.0, 0.0);
+        vec3 toCam = cameraPosition - vTreeCenter;
+        vec3 toCamXZ = vec3(toCam.x, 0.0, toCam.z);
+        float xzLen = length(toCamXZ);
+        // Cylindrical billboard: face the camera in yaw only, stay world-upright
+        // (does not inherit the headset's roll). right = worldUp × toCamXZ.
+        vec3 billRight = (xzLen > 1.0e-5) ? normalize(cross(worldUp, toCamXZ)) : vec3(1.0, 0.0, 0.0);
+        vec3 billFwd = (xzLen > 1.0e-5) ? (toCamXZ / xzLen) : vec3(0.0, 0.0, 1.0);
+        vBillRight = billRight;
+        vBillUp = worldUp;
+        vBillFwd = billFwd;
         vQuad = position.xy;
-        vec3 worldPos = vTreeCenter + position.x * vCamRight * instSX + position.y * vCamUp * instSY;
+        vec3 worldPos = vTreeCenter + position.x * billRight * instSX + position.y * worldUp * instSY;
         float d = distance(vTreeCenter, cameraPosition);
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
         vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
@@ -311,12 +356,13 @@ function makeImpostorMaterial(tex, ntex) {
       uniform float uCols, uRows, uNViews, uNYaw;
       varying float vSpecies;
       varying vec3 vTint;
+      varying float vYaw;
       varying float vFade;
       varying vec3 vTreeCenter;
       varying vec2 vQuad;
-      varying vec3 vCamRight;
-      varying vec3 vCamUp;
-      varying vec3 vCamFwd;
+      varying vec3 vBillRight;
+      varying vec3 vBillUp;
+      varying vec3 vBillFwd;
       vec3 toLinear(vec3 c) {
         bvec3 cutoff = lessThanEqual(c, vec3(0.04045));
         vec3 lo = c / 12.92;
@@ -348,8 +394,11 @@ function makeImpostorMaterial(tex, ntex) {
         vec2 local = vQuad + 0.5;
         vec3 dir = normalize(cameraPosition - vTreeCenter);
         float elev = asin(clamp(dir.y, 0.0, 1.0));
-        float yaw = atan(dir.x, dir.z);
+        // Atlas views were baked with the tree at identity yaw; subtract the
+        // instance yaw so a rotated mesh fades to the matching impostor cell.
+        float yaw = atan(dir.x, dir.z) - vYaw;
         if (yaw < 0.0) yaw += 6.28318530718;
+        yaw = mod(yaw, 6.28318530718);
         float yawF = yaw / 6.28318530718 * uNYaw;
         int y0 = int(floor(yawF));
         if (y0 < 0) y0 += int(uNYaw);
@@ -372,7 +421,7 @@ function makeImpostorMaterial(tex, ntex) {
         float et = clamp(ecoord - float(e0), 0.0, 1.0);
         vec2 topLocal = local;
         if (e0 == 1 || e1 == 2) {
-          vec2 upXZ = normalize(vec2(vCamUp.x, vCamUp.z) + 1e-5);
+          vec2 upXZ = normalize(vec2(vBillRight.x, vBillRight.z) + 1e-5);
           float ang = atan(upXZ.x, -upXZ.y);
           float c = cos(ang), s = sin(ang);
           vec2 p = local - 0.5;
@@ -388,7 +437,7 @@ function makeImpostorMaterial(tex, ntex) {
         if (vFade < 0.999) a *= step(worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vFade);
         if (a < 0.5) discard;
         vec3 albedo = toLinear(tex.rgb * vTint);
-        vec3 nWorld = normalize(-nc.x * vCamRight - nc.y * vCamUp + nc.z * (-vCamFwd));
+        vec3 nWorld = normalize(-nc.x * vBillRight - nc.y * vBillUp + nc.z * vBillFwd);
         vec3 nTerm = mix(vlG, vlS, 0.5 + 0.5 * nWorld.y) + vlC * max(dot(nWorld, vlD), 0.0);
         vec3 upTerm = mix(vlG, vlS, 1.0) + vlC * max(vlD.y, 0.0);
         vec3 lit = albedo * mix(nTerm, upTerm, uFill) * 0.3183099 * uGain;
@@ -444,7 +493,8 @@ function buildSoA(rec) {
   const n = rec.length;
   const T = {
     n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
-    yaw: new Float32Array(n), scX: new Float32Array(n), scY: new Float32Array(n), scZ: new Float32Array(n), midY: new Float32Array(n),
+    yaw: new Float32Array(n), leanA: new Float32Array(n), lean: new Float32Array(n),
+    scX: new Float32Array(n), scY: new Float32Array(n), scZ: new Float32Array(n), midY: new Float32Array(n),
     sp: new Uint8Array(n), list: new Uint8Array(n), tag: new Uint8Array(n), near: new Int8Array(n),
     cells: new Map(),
   };
@@ -454,12 +504,18 @@ function buildSoA(rec) {
   for (let i = 0; i < n; i++) {
     const r = rec[i];
     T.x[i] = r.x; T.y[i] = r.y; T.z[i] = r.z;
-    T.yaw[i] = r.yaw; T.sp[i] = r.sp; T.list[i] = r.list; T.tag[i] = r.tag;
+    // Fresh deterministic yaw over a full turn (the 2D card yaw is only 0..π
+    // and crossed quads hid the lack of variation; 3D models have a facing).
+    T.yaw[i] = hashK(r.x, r.z, 1) * Math.PI * 2;
+    T.leanA[i] = hashK(r.x, r.z, 2) * Math.PI * 2;
+    T.lean[i] = hashK(r.x, r.z, 3) * 0.07; // up to ~4°
+    T.sp[i] = r.sp; T.list[i] = r.list; T.tag[i] = r.tag;
     const spn = meta.species[SPECIES[r.sp]] || {};
     const sm = spn.size_m || [4.6, 4.6, UNIT_H[r.sp]];
-    T.scX[i] = r.sx / (sm[0] || 4.6);
-    T.scY[i] = r.sy / (sm[2] || UNIT_H[r.sp]);
-    T.scZ[i] = r.sz / (sm[1] || 4.6);
+    const j = 0.93 + hashK(r.x, r.z, 4) * 0.14;
+    T.scX[i] = r.sx / (sm[0] || 4.6) * j;
+    T.scY[i] = r.sy / (sm[2] || UNIT_H[r.sp]) * j;
+    T.scZ[i] = r.sz / (sm[1] || 4.6) * j;
     const cy = spn.center_y || (UNIT_H[r.sp] * 0.5);
     T.midY[i] = r.y + cy * T.scY[i];
     const cx = Math.floor(r.x / CELL), cz = Math.floor(r.z / CELL);
@@ -502,6 +558,19 @@ function buildSoA(rec) {
       api.groundView = { x: cx, z: cz, lx, lz, ly, n: sn };
     } else {
       api.groundView = { x: 40, z: 40, lx: 160, lz: 80, ly: 20, n: 0 };
+    }
+  }
+  // One close-up tree per species (near the home-strip forest edge) for trunk QA.
+  {
+    const hx = -25.5, hz = -9;
+    api.trunkView = [null, null, null, null];
+    const bestD = [1e9, 1e9, 1e9, 1e9];
+    for (let i = 0; i < n; i++) {
+      if ((T.tag[i] || 0) >= 3) continue;
+      const s = T.sp[i];
+      const d = Math.hypot(T.x[i] - hx, T.z[i] - hz);
+      if (d < 40 || d > 260) continue;
+      if (d < bestD[s]) { bestD[s] = d; api.trunkView[s] = i; }
     }
   }
   // freeze cell lists as Int32Array
@@ -582,6 +651,9 @@ function makeMeshes(glbs, alb, nrm) {
   const aTn = new THREE.InstancedBufferAttribute(aTnArr, 3);
   aTn.setUsage(THREE.DynamicDrawUsage);
   quad.setAttribute('aTint', aTn);
+  const aYw = new THREE.InstancedBufferAttribute(new Float32Array(nImp), 1);
+  aYw.setUsage(THREE.DynamicDrawUsage);
+  quad.setAttribute('aYaw', aYw);
   const im = new THREE.InstancedMesh(quad, mats.imp, nImp);
   im.frustumCulled = false;
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -771,7 +843,7 @@ function pack() {
     const im = meshes[k];
     const slot = packed[k];
     if (slot >= im.instanceMatrix.count) return;
-    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.y[i], T.z[i], T.yaw[i], T.scX[i], T.scY[i], T.scZ[i]);
+    writeTRS(im.instanceMatrix.array, slot, T.x[i], T.y[i], T.z[i], T.yaw[i], T.scX[i], T.scY[i], T.scZ[i], T.leanA[i], T.lean[i]);
     writeTint(im.geometry.attributes.aTint, slot, i);
     packed[k] = slot + 1;
   };
@@ -783,6 +855,7 @@ function pack() {
     const sy = quad * T.scY[i];
     writeTRS(im.instanceMatrix.array, slot, T.x[i], T.midY[i], T.z[i], 0, sx, sy, sx);
     im.geometry.attributes.aSpecies.setX(slot, T.sp[i]);
+    im.geometry.attributes.aYaw.setX(slot, T.yaw[i]);
     writeTint(im.geometry.attributes.aTint, slot, i);
     packed.imp = slot + 1;
   };
@@ -837,6 +910,7 @@ function pack() {
       if (M.addUpdateRange) { M.clearUpdateRanges(); M.addUpdateRange(0, c * 16); }
       M.needsUpdate = true;
       im.geometry.attributes.aSpecies.needsUpdate = true;
+      im.geometry.attributes.aYaw.needsUpdate = true;
       const tn = im.geometry.attributes.aTint;
       if (tn) {
         if (tn.addUpdateRange) { tn.clearUpdateRanges(); tn.addUpdateRange(0, c * 3); }
@@ -881,9 +955,14 @@ function stats() {
   };
 }
 
-function setQA(mode, t0) {
+function setQA(mode, t0, extra) {
   if (!mode) { api.qa = null; api.qaTick = null; return; }
-  api.qa = { mode, t: t0 || 0, path: null };
+  api.qa = { mode, t: t0 || 0, path: null, roll: 0, sp: 0, ang: 0 };
+  if (extra) {
+    if (extra.roll != null) api.qa.roll = extra.roll;
+    if (extra.sp != null) api.qa.sp = extra.sp;
+    if (extra.ang != null) api.qa.ang = extra.ang;
+  }
   api.qaTick = function qaTick(dt) {
     const cam = ctx.camera;
     if (cam.parent) cam.parent.remove(cam);
@@ -891,6 +970,7 @@ function setQA(mode, t0) {
     const gy = ctx.groundY || ctx.terrainHeight;
     const hs = api.hotspot || { x: 400, z: -200, n: 0 };
     const mode = api.qa.mode;
+    const T = trees;
     if (mode === 'ground') {
       const gv = api.groundView || { x: 40, z: 40, lx: 160, lz: 80, ly: 20 };
       const x = gv.x, z = gv.z;
@@ -898,18 +978,32 @@ function setQA(mode, t0) {
       cam.position.set(x, y, z);
       cam.up.set(0, 1, 0);
       cam.lookAt(gv.lx, (gv.ly || gy(gv.lx, gv.lz)) + 8, gv.lz);
-    } else if (mode === 'low' || mode === 'high' || mode === 'fly') {
-      const agl = (mode === 'high') ? 400 : 120;
+    } else if (mode === 'trunk') {
+      const sp = api.qa.sp | 0;
+      const angI = api.qa.ang | 0;
+      const i = (api.trunkView && api.trunkView[sp]);
+      if (T && i != null) {
+        const a = (angI / 3) * Math.PI * 2 + 0.35;
+        const dist = 7.5;
+        const x = T.x[i] + Math.cos(a) * dist;
+        const z = T.z[i] + Math.sin(a) * dist;
+        const y = T.y[i] + 1.55;
+        cam.position.set(x, y, z);
+        cam.up.set(0, 1, 0);
+        cam.lookAt(T.x[i], T.y[i] + 2.15, T.z[i]);
+      }
+    } else if (mode === 'low' || mode === 'high' || mode === 'fly' || mode === 'roll') {
+      const agl = (mode === 'high' || mode === 'roll') ? 400 : 120;
       const speed = 60;
       if (!api.qa.path) {
         const x0 = hs.x - 360, z0 = hs.z - 80;
         api.qa.path = { x0, z0, hx: hs.x, hz: hs.z, heading: Math.atan2(80, 360) };
       }
-      api.qa.t += dt || 0;
-      const t = api.qa.t;
+      if (mode !== 'roll') api.qa.t += dt || 0;
+      const t = (mode === 'roll') ? (api.qa.t || 5) : api.qa.t;
       const p = api.qa.path;
-      const bank = Math.sin(t * 0.35) * 0.18;
-      const head = p.heading + Math.sin(t * 0.25) * 0.12;
+      const bank = (mode === 'roll') ? (api.qa.roll || 0) : Math.sin(t * 0.35) * 0.18;
+      const head = p.heading + ((mode === 'roll') ? 0 : Math.sin(t * 0.25) * 0.12);
       const dist = speed * t;
       const x = p.x0 + Math.cos(head) * dist;
       const z = p.z0 + Math.sin(head) * dist;
@@ -931,7 +1025,15 @@ function setQA(mode, t0) {
 function setupQA() {
   const q = (typeof location !== 'undefined' && location.search) || '';
   const m = /[?&]treeqa=([a-z0-9]+)/.exec(q);
-  if (m) setQA(m[1], 0);
+  if (!m) return;
+  const extra = {};
+  const roll = /[?&]roll=([-0-9.]+)/.exec(q);
+  if (roll) extra.roll = (parseFloat(roll[1]) || 0) * Math.PI / 180;
+  const sp = /[?&]sp=([0-9]+)/.exec(q);
+  if (sp) extra.sp = parseInt(sp[1], 10);
+  const ang = /[?&]ang=([0-9]+)/.exec(q);
+  if (ang) extra.ang = parseInt(ang[1], 10);
+  setQA(m[1], m[1] === 'roll' ? 5 : 0, extra);
 }
 
 export async function init(c) {
