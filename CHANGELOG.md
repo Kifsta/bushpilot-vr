@@ -3,6 +3,10 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.30.1 – 10 more hangar-lawn test animals
+
+Ten more life-size Rodin animals on the north lawn of the home hangar (batch 20: black bear, Dall sheep, Canada lynx, wolverine, river otter, porcupine, hoary marmot, common raven on a short post, trumpeter swan and mallard), in new rows further north and a small/east cluster beside the existing ten. Same rules as the first batch: looping 4 s `idle` clip, one `AnimationMixer` each, 1024 textures, Lambert flat shading, lazy-loaded; unused normal/ORM maps are dropped. Binoculars name each species. The first ten lawn animals, the Steller's jays, the 3D forest and the carved rivers are unchanged. The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed:** no new save keys; existing story and free-play saves load as before.
+
 ## v1.30.0 – recorded sounds for Walt's pickup
 
 A CC0 sample bank for the pickup (`sfx/truck/`), on top of v1.29.0. CLASSIC, `?nosfx` and `?safe` keep the existing procedural synth; a missing file falls back to that layer only. Samples route through the v1.28.0 graph (engine / effects buses, pooled HRTF panners when you're outside, headset high-shelf on the master). Lazy-loaded, six at a time, two seconds after the audio graph, same as the main pack. No new desktop controls. No gameplay wind.
