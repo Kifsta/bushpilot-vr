@@ -19,10 +19,10 @@ const SPECIES = [
 // size_m is [X, Z, Y-height] in metres (glTF Y-up). bury is subtracted from
 // terrainHeight so the base sits in the ground (sage is already shifted in the mesh).
 const SPEC = {
-  leafy_shrub:     { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.03, cap: [16, 48], sway: 0.035, long: 0 },
-  juniper:         { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.03, cap: [16, 48], sway: 0.028, long: 0 },
-  berry_bush:      { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.03, cap: [16, 48], sway: 0.032, long: 0 },
-  sage_scrub:      { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.00, cap: [16, 48], sway: 0.018, long: 0 },
+  leafy_shrub:     { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.03, cap: [24, 96], sway: 0.035, long: 0 },
+  juniper:         { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.03, cap: [24, 96], sway: 0.028, long: 0 },
+  berry_bush:      { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.03, cap: [24, 96], sway: 0.032, long: 0 },
+  sage_scrub:      { kind: 'shrub', near: 55, mid: 140, far: 330, bury: 0.00, cap: [24, 96], sway: 0.018, long: 0 },
   fern_clump:      { kind: 'floor', near: 35, mid:  80, far: 240, bury: 0.02, cap: [20, 56], sway: 0.040, long: 0 },
   fallen_log:      { kind: 'chunk', near: 50, mid: 120, far: 330, bury: 0.05, cap: [12, 28], sway: 0,     long: 3.82 },
   stump:           { kind: 'floor', near: 35, mid:  80, far: 240, bury: 0.04, cap: [14, 32], sway: 0,     long: 0 },
@@ -62,6 +62,7 @@ let meshes = {};
 let mats = {};
 let triPer = {};
 let lastCp = new THREE.Vector3(1e9, 1e9, 1e9);
+let lkS = -1;
 let packAcc = 0;
 const _cp = new THREE.Vector3();
 const _look = new THREE.Vector3();
@@ -473,9 +474,12 @@ function fdens() {
 function pack() {
   if (!api.ready || !enabled || !props) return;
   ctx.camera.getWorldPosition(_cp);
-  const cx = _cp.x, cz = _cp.z;
+  const cx = _cp.x, cy = _cp.y, cz = _cp.z;
   const FD = fdens();
-  const D = (ctx.DYN && ctx.DYN.lk) ? ctx.DYN.lk : 1;
+  // v1.30.3 auto quality (DYN.lk) steps the reach in jumps: follow it smoothly (<= 0.012 per pack) so a step is a dissolve, not a pop
+  const lkT = (ctx.DYN && ctx.DYN.lk) ? ctx.DYN.lk : 1;
+  if (lkS < 0) lkS = lkT; else lkS += Math.max(-0.012, Math.min(0.012, lkT - lkS));
+  const D = lkS;
   const n = props.n;
   const buckets = [];
   for (let s = 0; s < SPECIES.length; s++) buckets[s] = [[], []];
@@ -488,19 +492,14 @@ function pack() {
     const sp = props.sp[i];
     const spec = SPEC[SPECIES[sp]];
     const dx = props.x[i] - cx, dz = props.z[i] - cz;
-    const d = Math.hypot(dx, dz);
+    const d = Math.hypot(dx, props.y[i] - cy, dz);   // 3D, like the fade in the shader (v1.30.3: was flat 2D)
     const far = spec.far * D;
-    const mid = spec.mid * D;
     const near = spec.near * D;
-    if (d >= far) { props.near[i] = -1; continue; }
-    let lod;
-    const prev = props.near[i];
-    if (prev === 0 && d < near + HYST) lod = 0;
-    else if (prev === 1 && d > near - HYST && d < mid + HYST) lod = 1;
-    else if (prev === 1 && d >= mid - HYST) lod = 1;
-    else lod = (d < near) ? 0 : 1;
-    props.near[i] = lod;
-    buckets[sp][lod].push(i);
+    if (d >= far) continue;
+    // v1.30.3 stateless, dithered LOD0 -> LOD1 hand-over over [near-6, near+10] m (was a hard swap at `near`):
+    // LOD0 is drawn until it has faded out (+ HYST), LOD1 from before the fade starts (it is solid behind it)
+    if (d <= near + 10 * D + HYST) buckets[sp][0].push(i);
+    if (d >= near - 6 * D - HYST) buckets[sp][1].push(i);
   }
 
   // Distance-sort and cap; drop farthest if over the triangle budget.
@@ -513,8 +512,8 @@ function pack() {
       const im = meshes[key];
       const list = buckets[s][l];
       list.sort((a, b) => {
-        const da = (props.x[a] - cx) * (props.x[a] - cx) + (props.z[a] - cz) * (props.z[a] - cz);
-        const db = (props.x[b] - cx) * (props.x[b] - cx) + (props.z[b] - cz) * (props.z[b] - cz);
+        const da = (props.x[a] - cx) * (props.x[a] - cx) + (props.y[a] - cy) * (props.y[a] - cy) + (props.z[a] - cz) * (props.z[a] - cz);
+        const db = (props.x[b] - cx) * (props.x[b] - cx) + (props.y[b] - cy) * (props.y[b] - cy) + (props.z[b] - cz) * (props.z[b] - cz);
         return da - db;
       });
       const cap = Math.min(im.instanceMatrix.count, spec.cap[l]);
@@ -539,8 +538,8 @@ function pack() {
       // Fade: lod0 holds until mid, lod1 fades mid→far (bushes keep 140/330).
       const mid = spec.mid * D, far = spec.far * D;
       if (l === 0) {
-        mats[key].uniforms.uOutS.value = mid;
-        mats[key].uniforms.uOutE.value = mid + 40 * D;
+        mats[key].uniforms.uOutS.value = (spec.near - 6) * D;
+        mats[key].uniforms.uOutE.value = (spec.near + 10) * D;
       } else {
         mats[key].uniforms.uOutS.value = mid;
         mats[key].uniforms.uOutE.value = far;

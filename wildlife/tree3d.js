@@ -28,7 +28,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const SPECIES = ['conifer', 'conifer2', 'birch', 'snag'];
 const N_LOD = 5;
 const COLS = 16, ROWS = 8, N_YAW = 8, N_VIEWS = 17;
-const HYST = 10;
+const HYST = 12;                      // m: a LOD is kept this far outside its fade band; > camera step per pack (8 m) + lodScale shift (< 4 m / pack)
 const CELL = 256;
 const BASE_OUT = [
   [22, 40],
@@ -37,10 +37,18 @@ const BASE_OUT = [
   [185, 255],
   [270, 370],
 ];
-// Global per-LOD instance caps (shared across species). Keep near-ground worst
-// case well under ~300k tree tris (fade overlap included).
-const CAP = [36, 80, 120, 200, 320];
-const TRI_BUDGET = 240000;
+// v1.30.3 pop-in fix: the old per-LOD rank caps (36/80/120/200/320) and the hard triangle budget demoted the
+// farthest trees of a LOD to the next one with NO fade, and the set changed on every repack: dense forest
+// flickered (hundreds of 3D <-> impostor and LOD swaps a minute at 120-370 m). Now the cost is held by ONE
+// smooth LOD radius scale (lodScale, in pack): every tree keeps a distance-driven dither fade, so a budget
+// change moves the fade bands, it never swaps a tree. BUF is only the instance-buffer size per mesh.
+const BUF = [128, 640, 800, 1200, 1400];
+const TRI_BUDGET = 220000;            // cost the scale holds (the old hard cap was 240k but sat on top of the pops; the estimate runs ~5 % low in a ramp)
+const TRI_L = [1500, 800, 450, 250, 120];   // mean tris per tree at each LOD (all species within 1 %)
+const SCALE_MIN = 0.35, SCALE_DOWN = 0.4, SCALE_UP = 0.05, SCALE_STEP = 0.015;   // lodScale: shrink <= 40 %/s, grow <= 5 %/s, never more than 1.5 % per pack (a band edge moves <= 7 m per pack)
+const LOOK_S = [2, 4], LOOK_MAX = 300;   // lookahead for the budget: seconds ahead (cost is the max over now + these), max metres per axis
+const TD_RATE = 0.3, LK_RATE = 0.3, DYN_STEP = 0.012;   // auto-quality steps (DYN.tk density, DYN.lk far reach) are slewed (per second, and <= 0.012 per pack: the far band then moves < 35 m, the keep fade < 15 %), so a step is a few-second dissolve, not a pop of thousands of trees
+const HB = 256, BW = 2.5;             // distance histogram (640 m of 2.5 m bins) for the cost estimate
 const UNIT_H = [10.5, 10.5, 9.0, 10.0];
 
 const api = {
@@ -69,6 +77,10 @@ let meta = null;
 let triPer = {};
 let lastCp = new THREE.Vector3(1e9, 1e9, 1e9);
 let packAcc = 0;
+let packDt = 0;                       // seconds since the previous pack (tick), for the lodScale slew
+let lodScale = 1, lodScaleInit = false;
+let tdS = null, lkS = 1;              // slewed tree density (GFX.trees * DYN.tk) and far-reach factor (DYN.lk)
+const distHist = new Float32Array(HB), aheadHist = LOOK_S.map(() => new Float32Array(HB)), farA = LOOK_S.map(() => 0);
 const _cp = new THREE.Vector3();
 const _look = new THREE.Vector3();
 
@@ -104,25 +116,27 @@ function scaledBands(agl, D, LA) {
     const w = (b - a) * wS * sc;
     return { outS: Math.max(8, mid - 0.5 * w), outE: mid + 0.5 * w };
   });
+  // fade bands must not overlap: where one LOD is still dithering out the next must already be solid behind it
+  // (the altitude widening of the bands made them overlap above ~100 m agl, leaving see-through trees)
+  for (let l = 1; l < 5; l++) {
+    if (bands[l].outS < bands[l - 1].outE) bands[l].outS = bands[l - 1].outE;
+    if (bands[l].outE < bands[l].outS + 6) bands[l].outE = bands[l].outS + 6;
+  }
   const far = 2600 * LA * D;
   bands.push({ outS: far * (2200 / 2600), outE: far * (2800 / 2600) });
   return bands;
 }
 
-function pickPair(d, bands, prevNear) {
-  if (prevNear >= 0 && prevNear <= 4) {
-    const b = bands[prevNear];
-    if (d >= b.outS - HYST && d <= b.outE + HYST) return [prevNear, prevNear + 1];
-  }
-  if (d < bands[0].outS) return [0, -1];
-  if (d >= bands[4].outE) return [5, -1];
-  for (let i = 0; i < 5; i++) {
-    const b = bands[i];
-    if (d >= b.outS && d < b.outE) return [i, i + 1];
-    const nextS = (i < 4) ? bands[i + 1].outS : 1e9;
-    if (d >= b.outE && d < nextS) return [i + 1, -1];
-  }
-  return [5, -1];
+// Which LODs a tree at distance d must be drawn in (stateless, no hysteresis state to go stale): LOD l is
+// needed from the start of the band before it (it backs that LOD up while it dithers out) to its own band end.
+// Both ends are widened by HYST, more than the camera moves between packs (8 m), so a tree is never caught
+// between packs with a fading LOD and no LOD behind it. Returns lo | hi << 4 (LOD 5 = impostor); lo <= hi.
+function lodRange(d, bands) {
+  let lo = 5, hi = 0;
+  for (let l = 0; l < 5; l++) if (d <= bands[l].outE + HYST) { lo = l; break; }
+  for (let l = 1; l < 5; l++) if (d >= bands[l - 1].outS - HYST) hi = l;
+  if (d >= bands[4].outS - HYST) hi = 5;
+  return lo | (hi << 4);
 }
 
 function writeTRS(arr, i, x, y, z, yaw, sx, sy, sz, leanA, lean) {
@@ -166,7 +180,7 @@ function makeMeshMaterial() {
     vertexColors: true,
     uniforms: {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
-      uOutS: { value: 0 }, uOutE: { value: 1 },
+      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 },
       uSwT: S.t, uSwK: S.k,
       uSwH: { value: 10.5 }, uSwA: { value: 0.09 }, uSwB: { value: 0 }, uSwF: { value: 1.25 },
       toneMappingExposure: { value: 1 },
@@ -179,6 +193,8 @@ function makeMeshMaterial() {
     },
     vertexShader: /* glsl */`
       attribute vec3 aTint;
+      attribute float aKeep;
+      uniform float uTD;
       uniform float uOutS, uOutE;
       uniform float uSwT, uSwK, uSwH, uSwA, uSwB, uSwF;
       uniform vec3 vlS, vlG, vlC, vlD;
@@ -218,6 +234,7 @@ function makeMeshMaterial() {
         #endif
         float d = distance(origin, cameraPosition);
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
+        vFade *= clamp((uTD * 1.08 - aKeep) / 0.08, 0.0, 1.0);
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -290,7 +307,7 @@ function makeImpostorMaterial(tex, ntex) {
     uniforms: {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
       uMap: { value: tex }, uNMap: { value: ntex },
-      uOutS: { value: 0 }, uOutE: { value: 1 },
+      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 },
       uCols: { value: COLS }, uRows: { value: ROWS },
       uNViews: { value: N_VIEWS }, uNYaw: { value: N_YAW },
       toneMappingExposure: { value: 1 },
@@ -305,6 +322,8 @@ function makeImpostorMaterial(tex, ntex) {
       attribute float aSpecies;
       attribute vec3 aTint;
       attribute float aYaw;
+      attribute float aKeep;
+      uniform float uTD;
       uniform float uOutS, uOutE;
       varying float vSpecies;
       varying vec3 vTint;
@@ -344,6 +363,7 @@ function makeImpostorMaterial(tex, ntex) {
         vec3 worldPos = vTreeCenter + position.x * billRight * instSX + position.y * worldUp * instSY;
         float d = distance(vTreeCenter, cameraPosition);
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
+        vFade *= clamp((uTD * 1.08 - aKeep) / 0.08, 0.0, 1.0);
         vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -498,10 +518,9 @@ function buildSoA(rec) {
     n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
     yaw: new Float32Array(n), leanA: new Float32Array(n), lean: new Float32Array(n),
     scX: new Float32Array(n), scY: new Float32Array(n), scZ: new Float32Array(n), midY: new Float32Array(n),
-    sp: new Uint8Array(n), list: new Uint8Array(n), tag: new Uint8Array(n), near: new Int8Array(n),
+    sp: new Uint8Array(n), list: new Uint8Array(n), tag: new Uint8Array(n), keep: new Float32Array(n), 
     cells: new Map(),
   };
-  T.near.fill(-1);
   const counts = new Map(); // all
   const conCounts = new Map(); // conifer only (L0/L1 species 0/1), for flyover
   for (let i = 0; i < n; i++) {
@@ -513,6 +532,7 @@ function buildSoA(rec) {
     T.leanA[i] = hashK(r.x, r.z, 2) * Math.PI * 2;
     T.lean[i] = hashK(r.x, r.z, 3) * 0.07; // up to ~4°
     T.sp[i] = r.sp; T.list[i] = r.list; T.tag[i] = r.tag;
+    T.keep[i] = hash01(r.x, r.z);   // density thinning: tree shown while keep < density (faded over 0.08)
     const spn = meta.species[SPECIES[r.sp]] || {};
     const sm = spn.size_m || [4.6, 4.6, UNIT_H[r.sp]];
     const j = 0.93 + hashK(r.x, r.z, 4) * 0.14;
@@ -633,7 +653,7 @@ function makeMeshes(glbs, alb, nrm) {
       const idx = g.index;
       const tris = idx ? (idx.count / 3) : (g.attributes.position.count / 3);
       triPer[s + '_' + l] = tris;
-      const cap = CAP[l] * 2 + 8; // headroom: one species can take the whole cap + fade
+      const cap = BUF[l]; // one species can take the whole bucket
       const im = new THREE.InstancedMesh(g, mats['lod' + l], cap);
       im.frustumCulled = false;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -650,11 +670,14 @@ function makeMeshes(glbs, alb, nrm) {
       const tint = new THREE.InstancedBufferAttribute(tintArr, 3);
       tint.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aTint', tint);
+      const keepA = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+      keepA.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute('aKeep', keepA);
       scene.add(im);
       meshes[s + '_' + l] = im;
     }
   }
-  const nImp = Math.min(trees.n, 24576);
+  const nImp = Math.min(trees.n, 40000);
   const quad = new THREE.PlaneGeometry(1, 1);
   const aSp = new THREE.InstancedBufferAttribute(new Float32Array(nImp), 1);
   aSp.setUsage(THREE.DynamicDrawUsage);
@@ -663,6 +686,9 @@ function makeMeshes(glbs, alb, nrm) {
   const aTn = new THREE.InstancedBufferAttribute(aTnArr, 3);
   aTn.setUsage(THREE.DynamicDrawUsage);
   quad.setAttribute('aTint', aTn);
+  const aKp = new THREE.InstancedBufferAttribute(new Float32Array(nImp), 1);
+  aKp.setUsage(THREE.DynamicDrawUsage);
+  quad.setAttribute('aKeep', aKp);
   const aYw = new THREE.InstancedBufferAttribute(new Float32Array(nImp), 1);
   aYw.setUsage(THREE.DynamicDrawUsage);
   quad.setAttribute('aYaw', aYw);
@@ -747,10 +773,15 @@ function pack() {
   ctx.camera.getWorldPosition(_cp);
   const th = ctx.terrainHeight || ctx.groundY;
   const agl = Math.max(0, _cp.y - th(_cp.x, _cp.z));
-  const D = GFX.dist, TD = GFX.trees * (DYN && DYN.tk != null ? DYN.tk : 1);
+  const D = GFX.dist;
+  // auto quality (DYN) and the settings change density / reach in steps: follow them smoothly
+  const tdT = GFX.trees * (DYN && DYN.tk != null ? DYN.tk : 1), lkT = DYN && DYN.lk != null ? DYN.lk : 1;
+  if (tdS === null) { tdS = tdT; lkS = lkT; }
+  else { const dtp = clamp(packDt, 0.02, 0.5); tdS += clamp(tdT - tdS, -Math.min(TD_RATE * dtp, DYN_STEP), Math.min(TD_RATE * dtp, DYN_STEP)); lkS += clamp(lkT - lkS, -Math.min(LK_RATE * dtp, DYN_STEP), Math.min(LK_RATE * dtp, DYN_STEP)); }
+  const TD = tdS;
   const FD = GFX.fdens | 0, FM = GFX.forest | 0;
   const A = clamp((agl - 200) / 1000, 0, 1);
-  const LA = (1 - 0.45 * A) * (DYN && DYN.lk != null ? DYN.lk : 1);
+  const LA = (1 - 0.45 * A) * lkS;
   const bands = scaledBands(agl, D, LA);
   const maxD = bands[5].outE + 40;
   const nC = gatherCandidates(_cp.x, _cp.y, _cp.z, maxD);
@@ -760,6 +791,68 @@ function pack() {
   const buckets = T._bucket;
   for (let b = 0; b < 6; b++) buckets[b].length = 0;
 
+  // LOD radius scale: estimate the tree cost from a distance histogram of what is shown, and
+  // move one smooth scale (shrink fast, grow slowly) so the cost stays at TRI_BUDGET.
+  // The far (impostor) band is not scaled. No tree ever changes LOD except through its fade.
+  {
+    distHist.fill(0);
+    let farN = 0;                     // shown trees beyond the 3D LODs: one 2-tri impostor each
+    const nearEnd = bands[4].outE + 2 * HYST;
+    // where the camera will be in LOOK_S seconds (extrapolated from the last pack): the budget also has to hold there, so
+    // the scale starts closing before a fast flyer reaches dense forest, not after (its slew is deliberately gentle)
+    let vx = 0, vy = 0, vz = 0;
+    if (packDt > 0.02 && lastCp.x < 1e8) { vx = (_cp.x - lastCp.x) / packDt; vy = (_cp.y - lastCp.y) / packDt; vz = (_cp.z - lastCp.z) / packDt; }
+    const nA = (vx * vx + vy * vy + vz * vz > 1) ? LOOK_S.length : 0;
+    const ax = [], ay = [], az = [];
+    for (let a = 0; a < nA; a++) {
+      aheadHist[a].fill(0); farA[a] = 0;
+      ax[a] = _cp.x + clamp(vx * LOOK_S[a], -LOOK_MAX, LOOK_MAX); ay[a] = _cp.y + clamp(vy * LOOK_S[a], -LOOK_MAX, LOOK_MAX); az[a] = _cp.z + clamp(vz * LOOK_S[a], -LOOK_MAX, LOOK_MAX);
+    }
+    if (TD > 0) {
+      for (let k = 0; k < nC; k++) {
+        const i = idx[k], d = dArr[i];
+        const tg = T.tag[i];
+        if ((tg === 3 && FD < 1) || (tg === 4 && FD < 2) || (tg === 5 && FD < 3)) continue;
+        if (T.keep[i] >= TD * 1.08) continue;
+        if (d >= nearEnd) farN++; else { const b = (d / BW) | 0; if (b < HB) distHist[b]++; }
+        for (let a = 0; a < nA; a++) {
+          const ex = T.x[i] - ax[a], ey = T.midY[i] - ay[a], ez = T.z[i] - az[a], da = Math.sqrt(ex * ex + ey * ey + ez * ez);
+          if (da >= nearEnd) farA[a]++; else { const b = (da / BW) | 0; if (b < HB) aheadHist[a][b]++; }
+        }
+      }
+    }
+    // tris of one tree at distance d: each LOD l is drawn from the start of the band before it
+    // (its partner there) to its own band end, both ends widened by the pair hysteresis
+    const gTri = (d) => {
+      let c = 0;
+      for (let l = 0; l < 5; l++) {
+        const a = l ? bands[l - 1].outS - HYST : -1, e = bands[l].outE + HYST;
+        if (d >= a && d <= e) c += TRI_L[l];
+      }
+      return d >= bands[4].outS - HYST ? c + 2 : c;
+    };
+    const histCost = (H, fN, sc) => { let c = 2 * fN; for (let b = 0; b < HB; b++) { const h = H[b]; if (h) c += h * gTri((b + 0.5) * BW / sc); } return c; };
+    const costAt = (sc) => histCost(distHist, farN, sc);
+    const costMax = (sc) => { let c = histCost(distHist, farN, sc); for (let a = 0; a < nA; a++) c = Math.max(c, histCost(aheadHist[a], farA[a], sc)); return c; };
+    const solve = (target) => {
+      if (costMax(1) <= target) return 1;
+      let lo = SCALE_MIN, hi = 1;
+      for (let it = 0; it < 12; it++) { const m = 0.5 * (lo + hi); if (costMax(m) > target) hi = m; else lo = m; }
+      return lo;
+    };
+    const sHi = solve(TRI_BUDGET), sLo = solve(TRI_BUDGET * 0.85);
+    if (!lodScaleInit) { lodScale = sHi; lodScaleInit = true; }
+    else {
+      const dtp = clamp(packDt, 0.02, 0.5);
+      if (lodScale > sHi) lodScale = Math.max(sHi, lodScale * (1 - Math.min(SCALE_DOWN * dtp, SCALE_STEP)));
+      else if (lodScale < sLo) lodScale = Math.min(sLo, lodScale * (1 + Math.min(SCALE_UP * dtp, SCALE_STEP)));
+    }
+    api.lodScale = lodScale;
+    api.costEst = costAt(lodScale);
+    if (lodScale < 0.9999) {
+      for (let l = 0; l < 5; l++) { bands[l].outS = Math.max(8, bands[l].outS * lodScale); bands[l].outE *= lodScale; }
+    }
+  }
   if (TD > 0) {
     for (let k = 0; k < nC; k++) {
       const i = idx[k];
@@ -768,71 +861,13 @@ function pack() {
       if (tg === 3 && FD < 1) continue;
       if (tg === 4 && FD < 2) continue;
       if (tg === 5 && FD < 3) continue;
-      if (TD < 1) {
-        const h = hash01(T.x[i], T.z[i]);
-        if (h >= TD) continue;
-      }
+      if (T.keep[i] >= TD * 1.08) continue;   // thinned out (the shader dissolves it over keep .. keep + 0.08 of density)
       const d = dArr[i];
-      const pair = pickPair(d, bands, T.near[i]);
-      T.near[i] = pair[0] <= 4 ? pair[0] : (pair[0] === 5 && pair[1] < 0 ? -1 : T.near[i]);
-      lodA[i] = pair[0];
-      lodB[i] = pair[1];
-      buckets[pair[0]].push(i);
-      if (pair[1] >= 0) buckets[pair[1]].push(i);
+      const r = lodRange(d, bands);
+      const lo = r & 15, hi = r >> 4;
+      lodA[i] = lo; lodB[i] = hi;
+      for (let l = lo; l <= hi; l++) buckets[l].push(i);
     }
-  }
-
-  // Cap: keep nearest, demote the rest to the next lod (no holes).
-  for (let lod = 0; lod < 5; lod++) {
-    const B = buckets[lod];
-    if (B.length <= CAP[lod]) continue;
-    B.sort((a, b) => dArr[a] - dArr[b]);
-    const drop = B.splice(CAP[lod]);
-    for (const i of drop) {
-      if (lodA[i] === lod) lodA[i] = lod + 1;
-      if (lodB[i] === lod) lodB[i] = -1;
-      if (lodA[i] === lodB[i]) lodB[i] = -1;
-      buckets[lod + 1].push(i);
-    }
-  }
-
-  // Hard tri budget: demote from the high-tri end if we still overflow.
-  const countOf = () => {
-    let t = 0;
-    for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) {
-      // recount later; estimate from buckets * mean tris
-    }
-    // estimate using per-tree
-    let tris = 0, draws = 0;
-    const seen = new Set();
-    for (let lod = 0; lod < 5; lod++) {
-      for (const i of buckets[lod]) {
-        const key = T.sp[i] + '_' + lod;
-        if (!seen.has(key)) { seen.add(key); }
-        tris += triPer[key] || 0;
-      }
-    }
-    tris += buckets[5].length * 2;
-    return tris;
-  };
-  let guard = 0;
-  while (countOf() > TRI_BUDGET && guard++ < 8) {
-    let moved = false;
-    for (let lod = 0; lod < 5 && countOf() > TRI_BUDGET; lod++) {
-      const B = buckets[lod];
-      if (B.length < 8) continue;
-      B.sort((a, b) => dArr[a] - dArr[b]);
-      const nDrop = Math.max(4, (B.length * 0.15) | 0);
-      const drop = B.splice(B.length - nDrop);
-      for (const i of drop) {
-        if (lodA[i] === lod) lodA[i] = lod + 1;
-        if (lodB[i] === lod) lodB[i] = -1;
-        if (lodA[i] === lodB[i]) lodB[i] = -1;
-        buckets[lod + 1].push(i);
-        moved = true;
-      }
-    }
-    if (!moved) break;
   }
 
   // Write instances.
@@ -857,6 +892,7 @@ function pack() {
     if (slot >= im.instanceMatrix.count) return;
     writeTRS(im.instanceMatrix.array, slot, T.x[i], T.y[i], T.z[i], T.yaw[i], T.scX[i], T.scY[i], T.scZ[i], T.leanA[i], T.lean[i]);
     writeTint(im.geometry.attributes.aTint, slot, i);
+    im.geometry.attributes.aKeep.array[slot] = T.keep[i];
     packed[k] = slot + 1;
   };
   const writeImp = (i) => {
@@ -869,6 +905,7 @@ function pack() {
     im.geometry.attributes.aSpecies.setX(slot, T.sp[i]);
     im.geometry.attributes.aYaw.setX(slot, T.yaw[i]);
     writeTint(im.geometry.attributes.aTint, slot, i);
+    im.geometry.attributes.aKeep.array[slot] = T.keep[i];
     packed.imp = slot + 1;
   };
 
@@ -906,9 +943,13 @@ function pack() {
           if (tn.addUpdateRange) { tn.clearUpdateRanges(); tn.addUpdateRange(0, c * 3); }
           tn.needsUpdate = true;
         }
+        const kp = im.geometry.attributes.aKeep;
+        if (kp.addUpdateRange) { kp.clearUpdateRanges(); kp.addUpdateRange(0, c); }
+        kp.needsUpdate = true;
         draws++;
         tris += c * (triPer[k] || 0);
       }
+      mats['lod' + l].uniforms.uTD.value = TD;
       mats['lod' + l].uniforms.uOutS.value = bands[l].outS;
       mats['lod' + l].uniforms.uOutE.value = bands[l].outE;
     }
@@ -928,9 +969,13 @@ function pack() {
         if (tn.addUpdateRange) { tn.clearUpdateRanges(); tn.addUpdateRange(0, c * 3); }
         tn.needsUpdate = true;
       }
+      const kp = im.geometry.attributes.aKeep;
+      if (kp.addUpdateRange) { kp.clearUpdateRanges(); kp.addUpdateRange(0, c); }
+      kp.needsUpdate = true;
       draws++;
       tris += c * 2;
     }
+    mats.imp.uniforms.uTD.value = TD;
     mats.imp.uniforms.uOutS.value = bands[5].outS;
     mats.imp.uniforms.uOutE.value = bands[5].outE;
   }
@@ -947,8 +992,10 @@ function tick(dt) {
   packAcc += dt || 0;
   const moved = _cp.distanceToSquared(lastCp) > 8 * 8;
   if (moved || packAcc > 0.15) {
+    packDt = packAcc;
     packAcc = 0;
     pack();
+    packDt = 0;
   }
 }
 
@@ -960,6 +1007,7 @@ function stats() {
     n: api.n,
     treeDraws: api.draws,
     treeTris: api.tris,
+    lodScale: api.lodScale,
     packed: Object.assign({}, api.packed),
     hotspot: api.hotspot,
     sceneDraws: r ? r.calls : 0,
