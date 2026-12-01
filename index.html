@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.30.3';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.0';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2602,6 +2602,7 @@ function sfx(kind, pos, delay = 0) {
   else if (kind === 'door') { tone('sawtooth', 300, 240, 0.35, 0.04, 0, 700); burst(0.08, 1, 0.45, 'lowpass', 380, 0.42); burst(0.02, 1, 0.25, 'bandpass', 1600, 0.42); }   // v0.83 a screen door creaks and slaps shut
   else if (kind === 'axe') { burst(0.05, 1, 0.5, 'bandpass', 650); ping(300, 0.07, 0.2, 0, 'triangle'); burst(0.08, 1, 0.2, 'highpass', 2600, 0.02); }   // v0.83 splitting wood
   else if (kind === 'hoof') { for (let i = 0; i < 4; i++) burst(0.04, 1, 0.22, 'lowpass', 380, i * 0.09 + Math.random() * 0.03); }   // v0.53 deer bolting
+  else if (kind === 'spot') { ping(1175, 0.2, 0.09); ping(1568, 0.22, 0.09, 0.1); ping(2349, 0.5, 0.06, 0.2); }   // v1.31.0 a species goes in the field log
   else if (kind === 'bell') { ping(1568, 0.5, 0.1); ping(2093, 0.75, 0.07, 0.05); }   // v1.28.0 shop counter bell
   else if (kind === 'gear') { const v = SND.gv || 0.4, soft = SND.gs === 'meadow' || SND.gs === 'rough' || SND.gs === 'pad'; burst(0.1 + 0.12 * v, 1, 0.16 + 0.32 * v, 'lowpass', soft ? 240 : 400); if (v > 0.28) burst(0.07, 1, 0.07 * v, 'highpass', soft ? 1700 : 2300, 0.012); }   // v1.28.0 tyre / terrain contact
   else if (kind === 'handle') { ping(620, 0.08, 0.08, 0, 'triangle'); burst(0.04, 1, 0.2, 'bandpass', 1400); }   // v1.28.0 supply-drop T-handle grab
@@ -2923,6 +2924,7 @@ function footXR(dt) {
     if (!sq) { HX.ctx = g; handRelease(g); HX.ctx = null; }   // v0.24: let-go clicks buzz this hand
   }
   // smooth locomotion (head-relative) + snap / smooth turn
+  if (CMP.hand) { if (CMP.hand === 'left') { lx = 0; ly = 0; } else { rx = 0; ry = 0; } }   // v1.31.0 the hand holding the field log's page uses its stick to turn the page
   const dz = v => Math.abs(v) < 0.15 ? 0 : v;
   const M = eyeWorld(0); _d.set(0, 0, -1).transformDirection(M); const yaw = Math.atan2(-_d.x, -_d.z);
   const moving = !!(dz(lx) || dz(ly)); vr.moving = moving;
@@ -5136,12 +5138,12 @@ function kbLines() {   // the text, one entry per active job
 }
 // v0.64 clipboard pages: JOBS (the manifest), W&B, CUB (damage / maintenance), PERF (fuel, endurance, V-speeds at this weight). VR: trigger of the hand holding it = next page;
 // desktop: , and . while it is held up (N)
-KB.page = 0; let KB_PAGES = ['JOBS', 'W&B', 'CUB', 'PERF'];   // v0.99 + NOTE (the bank's letter) in a story game
+KB.page = 0; let KB_PAGES = ['JOBS', 'W&B', 'CUB', 'PERF', 'WILD'];   // v0.99 + NOTE (the bank's letter) in a story game
 function kbPage(d = 1) { KB.page = (KB.page + d + KB_PAGES.length) % KB_PAGES.length; KB.key = ''; kbDraw(); sfx('tick'); }
 function kbTabs(x) {   // the page tabs along the clip
-  const w = KB_PAGES.length > 6 ? 52 : KB_PAGES.length > 5 ? 62 : KB_PAGES.length > 4 ? 74 : 92; x.textBaseline = 'middle'; x.font = KB_PAGES.length > 6 ? 'bold 14px sans-serif' : KB_PAGES.length > 5 ? 'bold 15px sans-serif' : 'bold 17px sans-serif'; x.textAlign = 'center';
+  const w = KB_PAGES.length > 7 ? 47 : KB_PAGES.length > 6 ? 52 : KB_PAGES.length > 5 ? 62 : KB_PAGES.length > 4 ? 74 : 92; x.textBaseline = 'middle'; x.font = KB_PAGES.length > 7 ? 'bold 13px sans-serif' : KB_PAGES.length > 6 ? 'bold 14px sans-serif' : KB_PAGES.length > 5 ? 'bold 15px sans-serif' : 'bold 17px sans-serif'; x.textAlign = 'center';
   KB_PAGES.forEach((n, i) => { const X = 10 + i * (w + 4); x.fillStyle = i === KB.page ? '#2a3a5a' : '#d8d2c0'; x.fillRect(X, 4, w, 26); x.fillStyle = i === KB.page ? '#fff' : '#555'; x.fillText((i + 1) + ' ' + n, X + w / 2, 18); });
-  x.textAlign = 'right'; x.fillStyle = '#777'; x.font = '14px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'TRIGGER: NEXT' : ', . PAGES', KB_W - 10, 18); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  if (KB_PAGES.length < 8) { x.textAlign = 'right'; x.fillStyle = '#777'; x.font = '14px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'TRIGGER: NEXT' : ', . PAGES', KB_W - 10, 18); } x.textAlign = 'left'; x.textBaseline = 'alphabetic';
 }
 function kbBar(x, X, Y, W, f, col) { x.fillStyle = '#ddd6c4'; x.fillRect(X, Y, W, 14); x.fillStyle = col; x.fillRect(X, Y, W * clamp(f, 0, 1), 14); x.strokeStyle = '#666'; x.lineWidth = 1; x.strokeRect(X, Y, W, 14); }
 function kbVs(P) {   // book PA-18-150 speeds (mph) scaled by the square root of weight / gross; Va comes down with weight too
@@ -5155,6 +5157,7 @@ function kbPerfData() {   // fuel aboard, endurance and the speeds for the weigh
 }
 function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
   const E = ECO, P = WBS.plan, pg = KB.page; x.textAlign = 'left'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif';
+  if (cmpOn()) { cmpBody(x); return; }   // v1.31.0 the field log
   if (pg === 1) {
     x.fillText('WEIGHT & BALANCE', 22, 66); const rows = wbRows(); let y = 104; x.font = '21px sans-serif';
     for (const [n, lb, arm] of rows) { x.fillStyle = (n.startsWith('BAGGAGE') && lb > WNB.BAG_MAX_LB) || n.includes('LOOSE') ? '#b8301e' : '#222'; x.fillText(n, 22, y, 300); x.textAlign = 'right'; x.fillText(lb.toFixed(0) + ' LB', 410, y); x.fillStyle = '#666'; x.fillText(arm, KB_W - 22, y); x.textAlign = 'left'; y += 28; }
@@ -5193,6 +5196,7 @@ function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
 }
 function kbKey() {   // what each page shows, rounded so the canvas only redraws when something you can read changed
   const E = ECO, P = WBS.plan, pg = KB.page;
+  if (cmpOn()) return cmpKey();   // v1.31.0
   if (pg === 1) return WBS.key + '|' + (renderer.xr.isPresenting ? 1 : 0);
   if (pg === 2) return [E.hrs.toFixed(1), E.svc.toFixed(1), E.oil.toFixed(1), Math.round(E.tyre * 100), Math.round(E.brake * 100), Math.round(E.gear * 100), Math.round(E.eng * 100), E.seized, E.ldg, Math.round(E.sink * 196.85), renderer.xr.isPresenting].join('|');
   if (pg === 6) return GOAL.kbk + '|' + MH.key + (STORY.on ? '' : 'F');
@@ -9255,7 +9259,7 @@ function binoSpot() {   // what's in the middle of the view: deer (count + range
   if (f.sar) { emgSpot(f.sar, 'BINOCULARS, ' + rng); BINO.last = 'sar'; return; }   // v0.58
   if (f.msSar) { msSpot(f.msSar, 'BINOCULARS, ' + rng); BINO.last = 'mssar'; return; }   // v1.27.0
   if (f.jay) { key = 'jay' + f.jay; t = 'BINOCULARS: A STELLER\'S JAY' + (f.jay === 'fly' ? ', IN FLIGHT' : ', PERCHED') + ' - ' + rng; }
-  else if (f.wild) { key = 'w' + f.wild.id; t = 'BINOCULARS: A ' + f.wild.name + ' - ' + rng; }
+  else if (f.wild) { cmpBinoSee(f.wild); key = 'w' + f.wild.id; t = 'BINOCULARS: A ' + f.wild.name + ' - ' + rng; }
   else if (f.deer) { const H = DEER_HERDS[f.deer.h], n = DEER.list.filter(a => a.h === f.deer.h && a.state !== 'gone' && a.state !== 'dead').length, st = DEER.list.some(a => a.h === f.deer.h && a.sp === 'stag' && a.state !== 'gone' && a.state !== 'dead');
     key = 'd' + f.deer.h + n; t = 'BINOCULARS: ' + (f.deer.state === 'dead' ? 'YOUR ' + DSP[f.deer.sp].name + ', DOWN' : n + ' DEER' + (st ? ' (A STAG)' : '') + (f.deer.state === 'flee' ? ', RUNNING' : f.deer.head < -1 ? ', GRAZING' : '')) + ' - ' + rng + ' - ' + H.name; }
   else { const S = f.S; key = 's' + S.id + S.found; if (S.site && !S.found && L < 1500) { bushFind(S); return; }
@@ -10483,21 +10487,187 @@ function lawnLoad() {
   import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
     const L = new GLTFLoader(), fail = e => console.error('lawn glb', e);
     for (const S of LAWN.SPEC) {
-      const rec = { id: S.id, name: S.name, mesh: null, mx: null, spotY: S.spotY || 0.4 };
+      const rec = { id: S.id, name: S.name, mesh: null, mx: null, spotY: S.spotY || 0.4, i: LAWN.items.length, lawn: true, g: null, r: 0, p: new THREE.Vector3() };
       LAWN.items.push(rec);
       L.load('wildlife/glb/' + S.id + '.glb', g => {
         const m = g.scene; jayMat(m);
         if (S.post) { const G = lawnPost(S.x, S.z, S.post); m.position.set(0, S.post + 0.05, 0); G.add(m); }
         else m.position.set(S.x, groundY(S.x, S.z), S.z), scene.add(m);
-        m.rotation.y = 0; rec.mesh = m;
+        m.rotation.y = 0; rec.mesh = m; rec.g = g;
         const clip = jayClip(g, 'idle');
         if (clip) { rec.mx = new THREE.AnimationMixer(m); const a = rec.mx.clipAction(clip); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); }
       }, undefined, fail);
     }
   }).catch(e => console.error('lawn loader', e));
 }
-function lawnTick(dt) { for (let i = 0, n = LAWN.items.length; i < n; i++) { const mx = LAWN.items[i].mx; if (mx) mx.update(dt); } }
+function lawnTick(dt) { for (let i = 0, n = LAWN.items.length; i < n; i++) { const mx = LAWN.items[i].mx; if (mx) mx.update(dt); } cmpTick(dt); }
 lawnLoad();
+// ================= v1.31.0 FIELD LOG (the compendium): a WILD page on the clipboard, spotting by pointing / binoculars =================
+// One species page at a time on the clipboard's last tab: name, a rotating 3D model on a pedestal (the animal's own GLB, cloned, 1 draw), a fact line, SPOTTED / UNSEEN
+// (an unseen species is a flat silhouette and "?"), and where / when it was first spotted. VR-only spotting: a controller ray (either hand, up to 45 m) or the binoculars'
+// centre (up to 200 m, via binoSpot's naming hook) held on an unspotted animal for 1 s, inside your view and with a clear line (terrain + the hangar) - a ring closes in on it,
+// then a chime + one toast. Paging: the holding hand's thumbstick left / right (on foot; that hand's stick doesn't walk / turn while the WILD page is up) or a fingertip poke
+// of the < > buttons / a dot. No new save key: the log rides in the existing game save as one optional field (cmp), absent in older saves = nothing spotted yet.
+// No wander / flee behaviour and no per-species calls yet (the animals only have an idle clip; the calls need a licensed sound set): both are the next step.
+const CMP = {
+  INFO: {
+    snowshoe_hare: ['Lepus americanus', 'Its coat turns white in winter, and its huge hind feet work like snowshoes. Numbers boom and crash on a cycle of about ten years.'],
+    great_horned_owl: ['Bubo virginianus', 'Flies in near silence on soft-edged feathers. It nests in late winter, often in another bird\'s old nest.'],
+    red_fox: ['Vulpes vulpes', 'Hears mice moving under the snow and pounces straight down on them. The bushy tail doubles as a blanket.'],
+    beaver: ['Castor canadensis', 'Fells trees and dams streams to make a pond. A slap of its flat tail on the water is the alarm.'],
+    canada_goose: ['Branta canadensis', 'Mates for life and flies in a V, the flock honking to keep in touch. Heads south as the first snow nears.'],
+    gray_wolf: ['Canis lupus', 'Lives in family packs. A howl carries for kilometres across open country.'],
+    mountain_goat: ['Oreamnos americanus', 'Sure-footed on sheer cliffs, with cushioned hooves. Both the billies and the nannies carry black horns.'],
+    brown_bear: ['Ursus arctos', 'A hump of digging muscle over the shoulders gives it away. It fattens on salmon every late summer.'],
+    caribou: ['Rangifer tarandus', 'The only deer where both sexes grow antlers. Herds migrate hundreds of kilometres a year.'],
+    sandhill_crane: ['Antigone canadensis', 'A tall grey crane with a red crown. Its rolling, rattling bugle carries for kilometres.'],
+    wolverine: ['Gulo gulo', 'A stocky, bear-like weasel that ranges over huge country and caches food in the snow.'],
+    dall_sheep: ['Ovis dalli', 'The white wild sheep of the northern mountains. Rams grow heavy, curling horns.'],
+    black_bear: ['Ursus americanus', 'Smaller than a brown bear, with no shoulder hump and a straighter face. Its coat runs from black to cinnamon.'],
+    trumpeter_swan: ['Cygnus buccinator', 'The heaviest flying bird native to North America. Its call sounds like a brass horn.'],
+    river_otter: ['Lontra canadensis', 'A sleek swimmer that stays under for minutes, and slides down snowy banks for fun.'],
+    canada_lynx: ['Lynx canadensis', 'Big furry paws and black ear tufts. It hunts snowshoe hares almost above all else.'],
+    porcupine: ['Erethizon dorsatum', 'Carries thousands of barbed quills. A slow tree-climber that gnaws bark and anything salty.'],
+    mallard: ['Anas platyrhynchos', 'A dabbling duck: the drake has the green head, and the hen gives the classic quack.'],
+    hoary_marmot: ['Marmota caligata', 'A mountain rodent that whistles an alarm across the scree. It hibernates most of the year.'],
+    common_raven: ['Corvus corax', 'Clever and playful, and it can mimic sounds. A heavy beak and a wedge-shaped tail tell it from a crow.']
+  },
+  seen: {}, n: 0, ver: 0, sel: 0, cl: {}, SU: null, V: null, T: null, cur: null, cid: '',
+  hold: new Float32Array(32), hit: [-1, -1], clock: 0, bI: -1, bT: -9, lock: -1, lockP: 0, q: [], tq: 0, first: false, sl: false, parm: [true, true], hand: '',
+  RC: 45, RB: 200, HOLD: 1.0, TARGET: 0.052, vrOnly: true, ring: null
+};
+const _cmE = GV3(0, 0, 0), _cmF = GV3(0, 0, 0), _cmP = GV3(0, 0, 0), _cmO = GV3(0, 0, 0), _cmD = GV3(0, 0, 0), _cmQ = new THREE.Quaternion(), _cmL = GV3(0, 0, 0);
+CMP.n0 = () => LAWN.SPEC.length;
+function cmpSave() { return CMP.n ? { s: CMP.seen } : undefined; }   // the existing save gets one optional field (cmp); nothing spotted = no field
+function cmpLoad(d) {
+  CMP.seen = {}; CMP.n = 0; CMP.hold.fill(0);
+  const s = d && typeof d === 'object' ? d.s : null;
+  if (s && typeof s === 'object') for (const S of LAWN.SPEC) { const e = s[S.id]; if (Array.isArray(e) && typeof e[0] === 'string') { CMP.seen[S.id] = [String(e[0]).slice(0, 48), isFinite(e[1]) ? +e[1] : 12, isFinite(e[2]) ? +e[2] | 0 : 0, e[3] === 'B' ? 'B' : 'R', isFinite(e[4]) ? +e[4] | 0 : 0]; CMP.n++; } }
+  CMP.ver++; KB.key = '';
+}
+function cmpHangarBlocks(o, P) {   // the hangar's walls: the segment eye -> animal against its box (about 9 x 12 m, 4.5 m high)
+  const x0 = HANGAR.x - 4.2, x1 = HANGAR.x + 4.2, z0 = HANGAR.z - 5.7, z1 = HANGAR.z + 5.7, y0 = HANGAR.y || 0, y1 = y0 + 4.2;
+  if (P.x > x0 && P.x < x1 && P.z > z0 && P.z < z1) return false;   // an animal inside is looked at from inside
+  let t0 = 0, t1 = 1; const dx = P.x - o.x, dy = P.y - o.y, dz = P.z - o.z;
+  for (let a = 0; a < 3; a++) { const d = a === 0 ? dx : a === 1 ? dy : dz, s = a === 0 ? o.x : a === 1 ? o.y : o.z, lo = a === 0 ? x0 : a === 1 ? y0 : z0, hi = a === 0 ? x1 : a === 1 ? y1 : z1;
+    if (Math.abs(d) < 1e-9) { if (s < lo || s > hi) return false; continue; }
+    let ta = (lo - s) / d, tb = (hi - s) / d; if (ta > tb) { const t = ta; ta = tb; tb = t; }
+    if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) return false; }
+  return true;
+}
+function cmpLos(o, P) {   // a clear line: terrain along it (8 samples) and the hangar
+  for (let k = 1; k < 8; k++) { const t = k / 8, x = o.x + (P.x - o.x) * t, z = o.z + (P.z - o.z) * t; if (groundY(x, z) > o.y + (P.y - o.y) * t + 0.25) return false; }
+  return !cmpHangarBlocks(o, P);
+}
+function cmpAim(o, d, P, r, range) {   // the distance along the ray (o, d unit) to P if it passes within r of P, in front, inside range; else 0
+  const vx = P.x - o.x, vy = P.y - o.y, vz = P.z - o.z, t = vx * d.x + vy * d.y + vz * d.z; if (t < 0.4 || t > range) return 0;
+  return vx * vx + vy * vy + vz * vz - t * t <= r * r ? t : 0;
+}
+function cmpBinoSee(rec) { CMP.bI = rec.i; CMP.bT = CMP.clock; }   // binoSpot's hook: this animal is what the binoculars' centre is on
+function cmpWhere(rec) { return svPlace() + (rec.lawn ? ' - HANGAR LAWN' : ''); }
+function cmpSpot(rec, how, L) {
+  if (CMP.seen[rec.id]) return;
+  CMP.seen[rec.id] = [cmpWhere(rec), Math.round(DAY.h * 100) / 100, STORY.on ? storyDay() : 0, how, Math.round(L)]; CMP.n++; CMP.ver++; CMP.sel = rec.i; KB.key = ''; CMP.q.push(rec.i);
+  for (const g of grips) if (g.userData.src) HX.pulse(g, 0.5, 40, 'ui'); saveSoon();
+}
+function cmpToast() {   // one at a time, 3 s apart: a chime + a short line
+  if (!CMP.q.length || CMP.clock < CMP.tq) return; const i = CMP.q.shift(), rec = LAWN.items[i]; CMP.tq = CMP.clock + 3;
+  sfx('spot'); say('NEW SPECIES: ' + rec.name + ' (' + CMP.n + '/' + CMP.n0() + ')' + (CMP.first ? '' : ' - FIELD LOG: CLIPBOARD, WILD PAGE')); CMP.first = true;
+}
+function cmpSpotTick(dt) {
+  const vrOn = renderer.xr.isPresenting; let lock = -1, lp = 0;
+  if (CMP.n < CMP.n0() && (vrOn || !CMP.vrOnly)) {
+    camera.getWorldPosition(_cmE); camera.getWorldDirection(_cmF);
+    const nI = LAWN.items.length; CMP.hit[0] = CMP.hit[1] = -1; let bt0 = 1e9, bt1 = 1e9;
+    for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue;   // every animal blocks a ray (seen or not): only the first one along it is the one pointed at
+      if (!rec.r) { const b = _cmBox.setFromObject(rec.mesh); rec.r = clamp(0.28 * hyp(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), 0.25, 1.4); }
+      rec.mesh.getWorldPosition(rec.p); rec.p.y += rec.spotY; }
+    for (let h = 0; h < 2; h++) { const src = grips[h].userData.src, ov = window.__ray && window.__ray[h]; if (!src && !ov) continue;
+      if (ov) { _cmO.copy(ov.o); _cmD.copy(ov.d); } else { const c = renderer.xr.getController(h); c.updateWorldMatrix(true, false); c.getWorldPosition(_cmO); _cmD.set(0, 0, -1).applyQuaternion(c.getWorldQuaternion(_cmQ)); }
+      for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue; const t = cmpAim(_cmO, _cmD, rec.p, rec.r, CMP.RC); if (t > 0 && t < (h ? bt1 : bt0)) { if (h) bt1 = t; else bt0 = t; CMP.hit[h] = i; } } }
+    for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (CMP.seen[rec.id] || !rec.mesh) { CMP.hold[i] = 0; continue; }
+      _cmP.copy(rec.p); const dx = _cmP.x - _cmE.x, dy = _cmP.y - _cmE.y, dz = _cmP.z - _cmE.z, L = hyp(dx, dy, dz); let how = '';
+      if (L < CMP.RB && L > 0.5 && (dx * _cmF.x + dy * _cmF.y + dz * _cmF.z) / L > 0.5) {   // inside your view (60 degrees)
+        if (CMP.hit[0] === i || CMP.hit[1] === i) how = 'R';
+        else if (CMP.bI === i && CMP.clock - CMP.bT < 0.9) how = 'B';
+        if (how && !cmpLos(_cmE, _cmP)) how = ''; }
+      if (how) { CMP.hold[i] += dt; if (CMP.hold[i] > lp) { lp = CMP.hold[i]; lock = i; } if (CMP.hold[i] >= CMP.HOLD) { CMP.hold[i] = 0; cmpSpot(rec, how, L); lock = -1; } }
+      else CMP.hold[i] = Math.max(0, CMP.hold[i] - dt * 2); } }
+  const R = CMP.ring; CMP.lock = lock;
+  if (lock >= 0 && lp > 0.06) {   // the ring is never smaller than about 2 degrees across
+    const rec = LAWN.items[lock]; R.position.copy(rec.p); R.quaternion.copy(camera.getWorldQuaternion(_cmQ));
+    const p = clamp(lp / CMP.HOLD, 0, 1), s = Math.max(rec.r, 0.035 * hyp(rec.p.x - _cmE.x, rec.p.y - _cmE.y, rec.p.z - _cmE.z)) * (1.7 - 0.7 * p * p); R.scale.setScalar(s); R.material.opacity = 0.25 + 0.6 * p; R.visible = true; } else R.visible = false;
+}
+const _cmBox = new THREE.Box3();
+CMP.ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+CMP.ring.renderOrder = 998; CMP.ring.visible = false; CMP.ring.userData.noBatch = true; CMP.ring.frustumCulled = false; scene.add(CMP.ring);
+// ---- the viewer: a pedestal + turntable standing out of the page, tilted toward you ----
+{ const V = new THREE.Group(), T = new THREE.Group(); V.position.set(0, 0.0275, 0.004); V.rotation.x = 0.72; V.visible = false; V.userData.noBatch = true; T.userData.noBatch = true;
+  const ped = new THREE.Mesh(mergeGeometries([['c', 0.036, 0.006, 24, 0, -0.003, 0, 0x6b4a2a], ['c', 0.039, 0.004, 24, 0, -0.008, 0, 0x4a3320], ['r', 0.0345, 0.0014, 24, 0, 0.0004, 0, 0xc9a24a]].map(partGeo)), ITEM_VM);
+  ped.userData.noBatch = true; ped.frustumCulled = false; V.add(ped); V.add(T); KB.m.add(V); CMP.V = V; CMP.T = T; }
+function cmpClone(i) {   // the animal's GLB scene cloned once (shared geometry + textures), fitted to the pedestal; materials: its own, and a flat silhouette
+  const rec = LAWN.items[i]; if (!rec.mesh || !CMP.SU) return null; let c = CMP.cl[rec.id]; if (c) return c;
+  const root = CMP.SU.clone(rec.mesh); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.set(1, 1, 1); root.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(root), sz = b.getSize(new THREE.Vector3()), s = CMP.TARGET / Math.max(sz.x, sz.y, sz.z, 0.05), w = new THREE.Group();
+  root.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); w.add(root); w.scale.setScalar(s); w.userData.noBatch = true;
+  root.traverse(o => { if (!o.isMesh) return; o.userData.noBatch = true; o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.userData.m0 = o.material; const sm = o.material.clone(); sm.color.set(0x000000); sm.emissive.set(0x2c313c); o.userData.mS = sm; });
+  c = { w, root, mx: null }; const clip = rec.g && jayClip(rec.g, 'idle'); if (clip) { c.mx = new THREE.AnimationMixer(root); c.mx.clipAction(clip).play(); } CMP.cl[rec.id] = c; return c;
+}
+function cmpShow() {   // put the selected species on the pedestal (silhouette if unseen)
+  const rec = LAWN.items[CMP.sel]; if (CMP.cur) { CMP.T.remove(CMP.cur.w); CMP.cur = null; }
+  const c = rec && cmpClone(rec.i); if (!c) { CMP.cid = ''; return; }
+  const seen = !!CMP.seen[rec.id]; c.root.traverse(o => { if (o.isMesh) o.material = seen ? o.userData.m0 : o.userData.mS; });
+  CMP.T.add(c.w); CMP.cur = c; CMP.cid = rec.id + (seen ? 1 : 0);
+}
+function cmpPage(d) { const n = LAWN.SPEC.length; CMP.sel = (CMP.sel + d + n) % n; CMP.ver++; KB.key = ''; kbDraw(); sfx('tick'); if (KB.g) HX.pulse(KB.g, 0.2, 10, 'ui'); }
+const cmpOn = () => KB_PAGES[KB.page] === 'WILD';
+// ---- the page (512 x 704, drawn only when something changes) ----
+function cmpWrap(x, t, W) { const L = []; let l = ''; for (const w of t.split(' ')) { const k = l ? l + ' ' + w : w; if (l && x.measureText(k).width > W) { L.push(l); l = w; } else l = k; } if (l) L.push(l); return L; }
+const CMP_BTN = { prev: [18, 636, 168, 54], next: [326, 636, 168, 54] };
+function cmpKey() { return 'W' + CMP.sel + '|' + CMP.ver + '|' + CMP.n; }
+function cmpBody(x) {
+  const S = LAWN.SPEC[CMP.sel], I = CMP.INFO[S.id], got = CMP.seen[S.id], N = LAWN.SPEC.length;
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1a1a1a'; x.font = 'bold 26px sans-serif'; x.fillText('FIELD LOG', 22, 64);
+  x.textAlign = 'right'; x.fillStyle = CMP.n ? '#2a5a22' : '#777'; x.fillText(CMP.n + ' / ' + N + ' SPOTTED', KB_W - 22, 64); x.textAlign = 'left';
+  x.fillStyle = '#222'; x.font = 'bold ' + (got ? 33 : 40) + 'px sans-serif'; x.fillText(got ? S.name : '? ? ?', 22, 110, KB_W - 44);
+  x.fillStyle = '#e6e0c8'; x.fillRect(22, 122, KB_W - 44, 218); x.strokeStyle = '#8a7a5a'; x.lineWidth = 2; x.strokeRect(22, 122, KB_W - 44, 218);   // the window the pedestal stands in front of
+  if (!got) { x.fillStyle = 'rgba(80,80,90,.28)'; x.font = 'bold 150px sans-serif'; x.textAlign = 'right'; x.fillText('?', KB_W - 38, 262); x.textAlign = 'left'; }
+  x.textAlign = 'right'; x.font = 'bold 20px sans-serif'; x.fillStyle = got ? '#2a7a2a' : '#8a8470'; x.fillText(got ? 'SPOTTED' : 'UNSEEN', KB_W - 34, 150); x.textAlign = 'left';
+  x.fillStyle = '#777'; x.font = 'bold 17px sans-serif'; x.fillText((CMP.sel + 1) + ' / ' + N, 34, 150);
+  let y = 372;
+  if (got) { x.fillStyle = '#4a4030'; x.font = 'italic 20px sans-serif'; x.fillText(I[0], 22, y, KB_W - 44); y += 14; x.fillStyle = '#222'; x.font = '21px sans-serif';
+    for (const l of cmpWrap(x, I[1], KB_W - 44).slice(0, 4)) { y += 26; x.fillText(l, 22, y); }
+    y = 508; x.fillStyle = '#1e5a8a'; x.font = 'bold 17px sans-serif'; x.fillText('FIRST SPOTTED', 22, y); x.fillStyle = '#222'; x.font = '19px sans-serif';
+    x.fillText(got[0], 22, y + 24, KB_W - 44); x.fillText((got[2] ? 'DAY ' + got[2] + ', ' : '') + dayClock(got[1]) + ' - ' + (got[3] === 'B' ? 'BINOCULARS' : 'POINTED') + ', ' + got[4] + ' M', 22, y + 48, KB_W - 44);
+  } else { x.fillStyle = '#666'; x.font = '21px sans-serif'; y += 6; for (const l of cmpWrap(x, 'Not yet spotted. Point a controller at it, or centre it in the binoculars, and hold for a second.', KB_W - 44).slice(0, 4)) { x.fillText(l, 22, y); y += 27; } }
+  for (let i = 0; i < N; i++) { const cx = 46 + (i % 10) * 47, cy = 572 + Math.floor(i / 10) * 30; x.beginPath(); x.arc(cx, cy, 10, 0, 6.2832); x.fillStyle = CMP.seen[LAWN.SPEC[i].id] ? '#4a8a3a' : '#d8d2c0'; x.fill();
+    x.strokeStyle = i === CMP.sel ? '#1a3a6a' : '#8a8470'; x.lineWidth = i === CMP.sel ? 4 : 1.5; x.beginPath(); x.arc(cx, cy, i === CMP.sel ? 13 : 10, 0, 6.2832); x.stroke(); }
+  for (const [k, t] of [['prev', '<  PREV'], ['next', 'NEXT  >']]) { const [bx, by, bw, bh] = CMP_BTN[k]; x.fillStyle = '#2a3a5a'; x.fillRect(bx, by, bw, bh); x.fillStyle = '#fff'; x.font = 'bold 24px sans-serif'; x.textAlign = 'center'; x.fillText(t, bx + bw / 2, by + 36); }
+  x.fillStyle = '#777'; x.font = '15px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'STICK / POKE: SPECIES' : 'VR: STICK / POKE', KB_W / 2, 702 - 2); x.textAlign = 'left';
+}
+function cmpPoke() {   // the free hand's fingertip on a button or a dot
+  if (!KB.g || !cmpOn() || !HANDS.st.length) return;
+  for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (!st || !st.vis || grips[i] === KB.g) continue; KB.m.worldToLocal(_cmL.copy(st.tip));
+    const u = (_cmL.x / 0.15 + 0.5) * KB_W, v = (0.5 - (_cmL.y + 0.006) / 0.206) * KB_H, inP = u >= 0 && u <= KB_W && v >= 0 && v <= KB_H, z = _cmL.z;
+    if (!CMP.parm[i] && (!inP || z > 0.04)) CMP.parm[i] = true;
+    if (CMP.parm[i] && inP && z < 0.012 && z > -0.05) { CMP.parm[i] = false; const h = cmpHit(u, v); if (h !== null) { if (h < 0) cmpPage(h === -1 ? -1 : 1); else if (h !== CMP.sel) { CMP.sel = h; CMP.ver++; KB.key = ''; kbDraw(); sfx('tick'); } if (grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); } } }
+}
+function cmpHit(u, v) {   // -1 prev, -2 next, a dot's index, or null
+  const [px, py, pw, ph] = CMP_BTN.prev, [nx, ny, nw, nh] = CMP_BTN.next; if (u >= px && u <= px + pw && v >= py && v <= py + ph) return -1; if (u >= nx && u <= nx + nw && v >= ny && v <= ny + nh) return -2;
+  for (let i = 0; i < LAWN.SPEC.length; i++) { const cx = 46 + (i % 10) * 47, cy = 572 + Math.floor(i / 10) * 30; if (Math.abs(u - cx) < 21 && Math.abs(v - cy) < 15) return i; } return null;
+}
+function cmpStick() {   // the holding hand's thumbstick left / right pages the species (on foot); that stick does not walk / turn meanwhile (footXR reads CMP.hand)
+  CMP.hand = ''; if (mode !== 'foot' || !KB.g || !cmpOn()) { CMP.sl = false; return; }
+  const gp = KB.g.userData.src?.gamepad; if (!gp) return; CMP.hand = KB.g.userData.src.handedness === 'left' ? 'left' : 'right';
+  const ax = gp.axes[2] || 0; if (Math.abs(ax) > 0.7) { if (!CMP.sl) { CMP.sl = true; cmpPage(ax > 0 ? 1 : -1); } } else if (Math.abs(ax) < 0.35) CMP.sl = false;
+}
+function cmpTick(dt) {
+  CMP.clock += dt; cmpSpotTick(dt); cmpToast();
+  const on = cmpOn(), V = CMP.V; if (V.visible !== on) V.visible = on;
+  if (on) { cmpStick(); cmpPoke(); if (!CMP.SU && !CMP.suL) { CMP.suL = true; import('three/addons/utils/SkeletonUtils.js').then(m => { CMP.SU = m; CMP.cid = ''; }).catch(e => console.error('cmp SkeletonUtils', e)); }
+    const rec = LAWN.items[CMP.sel], id = rec.id + (CMP.seen[rec.id] ? 1 : 0); if (id !== CMP.cid) cmpShow();
+    if (CMP.cur) { CMP.T.rotation.y += dt * 0.45; if (CMP.cur.mx) CMP.cur.mx.update(dt); } } else CMP.hand = '';
+}
 // ---- the fuel drums: home's is the v0.45 pump; one each by the job boards at the other three main strips ----
 function ecoDrum(p) { const G = new THREE.Group(), red = mat(0xb02a1c), dk = mat(0x2b2b2b);
   G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 12).translate(0, 0.44, 0), red)); for (const y of [0.29, 0.59]) G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12).translate(0, y, 0), dk));
@@ -12267,7 +12437,7 @@ function storySnow() { STORY.snow = true; STORY.act = Math.max(STORY.act, 2); co
   stItem('log', [X0 - 4.2, y0 + 0.02, Z0 + 0.2, 0.15], mergeGeometries([['b', 0.23, 0.035, 0.31, 0, 0, 0, 0x2a4a32], ['b', 0.215, 0.028, 0.3, 0.008, 0.001, 0, 0xe8dcc0]].map(partGeo)), 0.62, 0.39, 1024, 640, 2, stDrawLog);
   stItem('photo', [X0 - 4.3, y0 + 0.09, Z0 - 0.12, Math.PI / 2 - 0.35], mergeGeometries([['b', 0.012, 0.18, 0.14, 0, 0, 0, 0x3a2a1a], ['b', 0.004, 0.16, 0.12, 0.007, 0, 0, 0xd8ccb0]].map(partGeo)).rotateZ(-0.12), 0.26, 0.325, 512, 640, 1, (x) => stDrawPhoto(x)); }
 // ---- the clipboard's 5th page: the bank's letter ----
-function storyKbPages() { KB_PAGES = STORY.on ? ['JOBS', 'W&B', 'CUB', 'PERF', 'NOTE', 'LOG', 'GOAL'] : ['JOBS', 'W&B', 'CUB', 'PERF']; if (KB.page >= KB_PAGES.length) KB.page = 0; KB.key = ''; }
+function storyKbPages() { KB_PAGES = STORY.on ? ['JOBS', 'W&B', 'CUB', 'PERF', 'NOTE', 'LOG', 'GOAL', 'WILD'] : ['JOBS', 'W&B', 'CUB', 'PERF', 'WILD']; if (KB.page >= KB_PAGES.length) KB.page = 0; KB.key = ''; }
 function storyKbBody(x) { stDrawLetter(x, KB_W, KB_H, 76); x.fillStyle = '#7a3020'; x.font = 'bold 21px sans-serif'; x.fillText('OWED $' + storyOwed().toLocaleString('en-US') + ' - ' + (STORY.snow && !STORY.ext ? 'THE SNOW IS HERE' : stDays(storyLeft()) + ' LEFT') + ' - PAID $' + STORY.paid.toLocaleString('en-US'), 22, KB_H - 18, KB_W - 44); }
 // ---- start, show, save ----
 function storyShow() { golReset(); const on = STORY.on; SB.desk.visible = SB.m.visible = on; for (const it of SITEMS) it.m.visible = on; storyKbPages(); STORY.key = ''; if (typeof CB !== 'undefined') clueShow(); if (typeof A2 !== 'undefined') act2Show(); if (typeof A3 !== 'undefined') act3Show(); }
@@ -12973,7 +13143,7 @@ function cubParked() { return !ac.crashed && acGS() < 1 && ac.gs.some(g => g.Fn 
 function saveGame(why) {
   if (NOSAVE || SV.off) return false;
   if (cubParked()) SV.cub = { p: ac.pos.map(r3), q: ac.q.map(v => Math.round(v * 1e6) / 1e6) };
-  const d = { v: 55, nl: r3(window.NLM ? NLM.lv : 0), gd: gdSave(), surv: survSave(), cab: cabSave(), at: Date.now(), cub: SV.cub, fuel: r3(fuel), h: r3(DAY.h), mode, foot: mode === 'foot' ? [r3(footRig.position.x), r3(footRig.position.z), r3(bodyYaw)] : null, dlv: dlvSave(), hunt: huntSave(), h2: h2Save(), eco: ecoSave(), upg: upgSave(), emg: emgSave(), fish: fishSave(), pack: packSave(), swg: swgSave(), story: storySave(), trk: trkSave(), disc: discSave(), fog: fogSave(), wx: wxSave(), meta: { cash: DLV.cash, loc: svPlace() } };   // v0.68.1 meta: the menu's slot label. v0.55 + the Cub's log (tach, oil, wear, damage)   // v0.53 + rifle / ammo   // v0.50: + wallet, jobs, cargo, straps
+  const d = { v: 55, nl: r3(window.NLM ? NLM.lv : 0), gd: gdSave(), cmp: cmpSave(), surv: survSave(), cab: cabSave(), at: Date.now(), cub: SV.cub, fuel: r3(fuel), h: r3(DAY.h), mode, foot: mode === 'foot' ? [r3(footRig.position.x), r3(footRig.position.z), r3(bodyYaw)] : null, dlv: dlvSave(), hunt: huntSave(), h2: h2Save(), eco: ecoSave(), upg: upgSave(), emg: emgSave(), fish: fishSave(), pack: packSave(), swg: swgSave(), story: storySave(), trk: trkSave(), disc: discSave(), fog: fogSave(), wx: wxSave(), meta: { cash: DLV.cash, loc: svPlace() } };   // v0.68.1 meta: the menu's slot label. v0.55 + the Cub's log (tach, oil, wear, damage)   // v0.53 + rifle / ammo   // v0.50: + wallet, jobs, cargo, straps
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { return false; }
   SV.last = Date.now(); SV.n++; SV.why = why || ''; SV.t = 30; SV.due = -1; return true;
 }
@@ -12995,7 +13165,7 @@ function gameLoad() {
   if (d.mode === 'foot' && Array.isArray(d.foot) && d.foot.slice(0, 3).every(isFinite)) { exitPlane(); const [x, z, yaw] = d.foot; footRig.position.set(x, groundY(x, z) + EYE, z); footRig.rotation.set(0, yaw, 0); bodyYaw = yaw; }   // v0.59.1 checked (a damaged foot entry stopped the page loading)
   upgLoad(d.upg || null);   // v0.57 before the cargo (the pod)
   emgLoad(d.emg || null);   // v0.58 before the cargo (a patient aboard finds their job)
-  wxLoad(d.wx || null); dlvLoad(d.v >= 50 ? d.dlv : null); huntLoad(d.v >= 53 ? d.hunt : null); h2Load(d.h2 || null); fishLoad(d.fish || null); packLoad(d.pack || null); swgLoad(d.swg || null); gdLoad(d.gd || null); if (window.NLM) { NLM.lv = clamp(+d.nl || 0, 0, 1); if (NLM.lv > 0.02) NLM.last = NLM.lv; } survLoad(d.surv || null); cabLoad(d.cab || null); storyLoad(d.story || null); trkLoad(d.trk || null); catPut(); discLoad(d.disc || null); fogLoad(d.fog || null); dropLoadFix(); ecoLoad(d.v >= 55 ? d.eco : null); emgFix();   // v0.54 a save taken mid-drop: the last bundle down settles the job
+  wxLoad(d.wx || null); dlvLoad(d.v >= 50 ? d.dlv : null); huntLoad(d.v >= 53 ? d.hunt : null); h2Load(d.h2 || null); fishLoad(d.fish || null); packLoad(d.pack || null); swgLoad(d.swg || null); gdLoad(d.gd || null); cmpLoad(d.cmp || null); if (window.NLM) { NLM.lv = clamp(+d.nl || 0, 0, 1); if (NLM.lv > 0.02) NLM.last = NLM.lv; } survLoad(d.surv || null); cabLoad(d.cab || null); storyLoad(d.story || null); trkLoad(d.trk || null); catPut(); discLoad(d.disc || null); fogLoad(d.fog || null); dropLoadFix(); ecoLoad(d.v >= 55 ? d.eco : null); emgFix();   // v0.54 a save taken mid-drop: the last bundle down settles the job
   msgT = 0; SV.last = d.at || 0; return true;
 }
 // ===================== v1.19.0 WALT'S PICKUP: a drivable truck, and the story now starts in it at the gates of the strip =====================
@@ -14550,7 +14720,7 @@ function svInPlace(fresh, story) {
   let ok = false;
   if (!fresh) { try { ok = gameLoad(); } catch (e) { ok = false; } }
   if (!ok) { fuel = FUEL_MAX; DAY.h = GFX.tod; SV.cub = null; resetAircraft(ac); ac.gdn = false;
-    try { upgLoad(null); emgLoad(null); wxLoad(null); dlvLoad(null); huntLoad(null); h2Load(null); fishLoad(null); packLoad(null); if (typeof swgLoad === 'function') swgLoad(null); gdLoad(null); if (window.NLM) NLM.lv = 0; survLoad(null); cabLoad(null); storyLoad(null); trkLoad(null); catPut(); STORY.on = false; discLoad(null); fogLoad(null); dropLoadFix(); ecoLoad(null); emgFix(); } catch (e) { console.warn('svInPlace ' + e); }
+    try { upgLoad(null); emgLoad(null); wxLoad(null); dlvLoad(null); huntLoad(null); h2Load(null); fishLoad(null); packLoad(null); if (typeof swgLoad === 'function') swgLoad(null); gdLoad(null); cmpLoad(null); if (window.NLM) NLM.lv = 0; survLoad(null); cabLoad(null); storyLoad(null); trkLoad(null); catPut(); STORY.on = false; discLoad(null); fogLoad(null); dropLoadFix(); ecoLoad(null); emgFix(); } catch (e) { console.warn('svInPlace ' + e); }
     exitPlane(); msgT = 0; STORY.want = !!story; if (story) storyBegin(); else storyShow(); }
   SV.off = false; SV.t = 30; SV.due = -1; needRecenter = renderer.xr.isPresenting ? 2 : 0; saveGame('reset'); return true;
 }

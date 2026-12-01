@@ -3,6 +3,19 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.0 – field log (compendium), first version
+
+A species log on the clipboard's last tab (**WILD**: page 5 in free play, page 8 in a story game) and VR spotting for the 20 hangar-lawn animals.
+
+- **Log page:** one species at a time: name, scientific name, a short fact, the animal's own model turning slowly on a pedestal (the lawn GLB cloned, about two extra draws and 2.7k triangles while the page is up), SPOTTED or UNSEEN, and where / when / how it was first spotted. An unseen species shows as a dark silhouette with a big "?" and the name hidden. A progress count and 20 dots (filled = spotted).
+- **Spotting (VR only):** aim either controller at an animal (up to 45 m) or centre it in the binoculars (up to 200 m, through binoSpot's naming hook) and hold for about a second. It has to be inside your 60° view with a clear line (terrain and the hangar's walls block it). An animal standing in front of another gets the ray, whether or not it is logged. A ring closes in on it while you hold; on the second a chime and one wrist message, queued three seconds apart if several go in at once.
+- **Paging:** thumbstick left / right on the hand holding the clipboard (on foot; that stick does not walk or turn while the WILD page is up), or a fingertip poke of PREV / NEXT / a dot. The trigger still turns the clipboard's own pages. On the desktop the page is read-only (the new features are VR-only).
+- **Hold:** the clipboard's own grip and Pose Lab hold, unchanged; the viewer is a child of the clipboard, so it stays on the page through its whole range of motion.
+- **Save:** no new save key. The log is one optional field (`cmp`) in the existing game save; older saves lack it and start with nothing spotted, a damaged field loads as empty, and older builds ignore it. Save version stays 55. A new game starts a fresh log.
+- **Not done (next step):** wander / flee behaviour and per-species calls. The lawn animals only have an idle clip (a walk or run would slide), and the calls need a licensed sound set chosen first. Only the species on the lawn can be logged; the other 27 are not built.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed.**
+
 ## v1.30.3 – No more trees popping in at a distance
 
 A pop-in check (simulated flights and truck drives, frame by frame, counting trees that change visibly in a single frame) found about 1,800–4,000 pops per 100 s run at 100–400 m, almost all from the 3D tree system rather than from streaming. Causes, worst first: (1) per-LOD rank caps plus a hard triangle budget moved the farthest trees down one LOD with no fade, re-ranked every pack, so trees flipped between 3D and the flat impostor and between the two lowest LODs; (2) the auto-quality steps changed tree density and detail reach instantly, which on a headset dropped or added thousands of trees beyond 800 m in one frame; (3) above about 100 m altitude the widened LOD fade bands overlapped and left see-through trees; (4) forest-floor props swapped LOD 0 to LOD 1 hard at about 55 m, used flat distance, and hit per-species rank caps at 200–250 m.

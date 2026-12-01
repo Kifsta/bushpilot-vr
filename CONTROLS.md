@@ -116,6 +116,15 @@ v0.24 haptics: you feel the engine (rpm, rough running, cranking), stall buffet,
 
 v0.44 latches: every window and the door are latched while shut. Squeeze the handle and roll your wrist about 35° until the latch clacks free, then move it. Shut it and let go, and the latch drops back in. The desktop keys work the latch for you.
 
+## Field log (v1.31.0, wildlife branch)
+| | VR | Desktop |
+|---|---|---|
+| Spot an animal | Aim either controller at it (up to 45 m), or centre it in the binoculars (up to 200 m), and hold for about a second. A ring closes in on it, then a chime and one wrist message. It must be in front of you with a clear line (terrain and the hangar block it); an animal standing in front of another gets the ray | Not available (VR-only) |
+| Open the log | Clipboard, last page (WILD): page 5 in free play, page 8 in a story game. Grip the clipboard as usual; the trigger turns its pages | Hold the clipboard up (N) and page to it with , and . (read-only: it shows one species and has no way to page, since the new features are VR-only) |
+| Page through species | Thumbstick left / right on the hand holding the clipboard (that stick does not walk or turn while the WILD page is up), or poke PREV / NEXT / a dot with a fingertip of the free hand | - |
+| What it shows | Name, scientific name, a fact, the animal turning on a pedestal, SPOTTED / UNSEEN, where / when it was first spotted. An unseen species is a dark silhouette with "?" | - |
+| Saved | In the existing game save (one optional field), so no new save key and no story restart. A new game starts a fresh log | - |
+
 ## Story (v0.99)
 | | VR | Desktop |
 |---|---|---|
