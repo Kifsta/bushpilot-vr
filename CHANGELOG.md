@@ -2,6 +2,20 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+
+## v1.30.0 – recorded sounds for Walt's pickup
+
+A CC0 sample bank for the pickup (`sfx/truck/`), on top of v1.29.0. CLASSIC, `?nosfx` and `?safe` keep the existing procedural synth; a missing file falls back to that layer only. Samples route through the v1.28.0 graph (engine / effects buses, pooled HRTF panners when you're outside, headset high-shelf on the master). Lazy-loaded, six at a time, two seconds after the audio graph, same as the main pack. No new desktop controls. No gameplay wind.
+
+- **Engine:** a 1.40 s starter one-shot (Gerent's pickup); idle is muted until the engine catches (`eng === 2`), then a 30 ms crossfade into the pitched idle loop. `playbackRate` is `clamp(rpm / 1226, 0.75, 1.55)` — an honest stand-in; there is no clean CC0 on-load loop, so rates outside about 920–1900 RPM are clamped and the timbre stretches. Leftover starter is faded out on catch.
+- **Key:** the ignition key turn replaces the generic click (on and off). Lights, wipers and the shifter still use the click.
+- **Doors:** a utility-van open and close, split. Close plays on the existing slam hook (when a door finishes shutting).
+- **Horn:** a real pickup stab on press; if you hold it past about 0.28 s a looped sustain fades in.
+- **Gravel:** a tyre-on-gravel loop when `surf !== 0` (strip or dirt). Sealed road keeps the synth rumble.
+- **Unwired:** handbrake on/off and indicator on/loop/off files are in the folder but not hooked — the game has no handbrake (Park is gear 0) and the turn-signal stalk is visual only.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). The 3D forest, rivers and hangar-lawn animals are unchanged. **No story restart is needed:** no new save keys; existing story and free-play saves load as before.
+
 ## v1.29.0 – wildlife branch takes in v1.25.0–v1.28.0
 
 The `wildlife` branch now includes main's v1.25.0–v1.28.0 work (POI yard dressing and town fades, the hangar catalog sitting flat on its table, Gus and Pete figures hidden, six new board job types, and the headset sound pass) on top of the 3D LOD forest, physical rivers and hangar-lawn animals. **The 3D forest, impostors, lighting, snags, tree facing, the ten lawn animals, binoculars naming, and the carved river stay as they were on wildlife.** Main's denser MIXED-forest default, and the v1.25.0 save migration that would have moved 3D ONLY to MIXED, are not applied here: the default remains 3D ONLY (TREE3D on; `?tree3d=0` reverts to the sprite forest). Sprite fade stays at 2600 m. No gameplay wind. No new desktop controls. **No story restart is needed:** no new top-level save keys. Existing story and free-play saves load as before; a save that already chose MIXED keeps MIXED.

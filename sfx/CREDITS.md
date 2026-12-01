@@ -7,6 +7,8 @@ trimmed, mono, loudness-normalised, loops crossfaded into themselves, Ogg Opus 2
 
 119 files, 52 sounds, 457 KB total (+ pack.json).
 
+The pickup's recorded engine, key, doors, horn and gravel live in `sfx/truck/` (v1.30.0, all CC0). See `sfx/truck/LICENCES.md`.
+
 ## Sources
 
 | source | author | licence | page |
