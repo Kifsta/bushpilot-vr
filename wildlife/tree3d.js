@@ -14,6 +14,9 @@
 // VR (undersides, trunks, inner volume). Mesh + impostor mix toward that
 // billboard light and apply a modest gain so the stand matches or slightly
 // exceeds the 2D cards under the same sun / hemi, with fades still matched.
+// Snags use uniform scale from the placement height (the 2D card they replace
+// is a live-tree billboard, and a per-axis fit was blowing up the flared base).
+// Other species still stretch XZ to the card so crowns match the 2D footprint.
 // Each tree gets a deterministic world yaw (and a little lean / scale jitter)
 // so stands do not all face one way; impostors pick the atlas view relative to
 // that yaw. Impostor quads are cylindrical (world-up, yaw-only) so they do not
@@ -513,9 +516,18 @@ function buildSoA(rec) {
     const spn = meta.species[SPECIES[r.sp]] || {};
     const sm = spn.size_m || [4.6, 4.6, UNIT_H[r.sp]];
     const j = 0.93 + hashK(r.x, r.z, 4) * 0.14;
-    T.scX[i] = r.sx / (sm[0] || 4.6) * j;
-    T.scY[i] = r.sy / (sm[2] || UNIT_H[r.sp]) * j;
-    T.scZ[i] = r.sz / (sm[1] || 4.6) * j;
+    // Height scale is shared. Leafy species still stretch XZ to the 2D card
+    // so crowns fill the billboard footprint. Snags are much skinnier than the
+    // live-tree card they replace; per-axis fit inflated the flared base, so
+    // they use uniform scale from height and keep the model's proportions.
+    const sy = r.sy / (sm[2] || UNIT_H[r.sp]) * j;
+    if (r.sp === 3) {
+      T.scX[i] = T.scY[i] = T.scZ[i] = sy;
+    } else {
+      T.scX[i] = r.sx / (sm[0] || 4.6) * j;
+      T.scY[i] = sy;
+      T.scZ[i] = r.sz / (sm[1] || 4.6) * j;
+    }
     const cy = spn.center_y || (UNIT_H[r.sp] * 0.5);
     T.midY[i] = r.y + cy * T.scY[i];
     const cx = Math.floor(r.x / CELL), cz = Math.floor(r.z / CELL);
@@ -569,7 +581,7 @@ function buildSoA(rec) {
       if ((T.tag[i] || 0) >= 3) continue;
       const s = T.sp[i];
       const d = Math.hypot(T.x[i] - hx, T.z[i] - hz);
-      if (d < 40 || d > 260) continue;
+      if (d < 80 || d > 420) continue;
       if (d < bestD[s]) { bestD[s] = d; api.trunkView[s] = i; }
     }
   }
@@ -983,14 +995,18 @@ function setQA(mode, t0, extra) {
       const angI = api.qa.ang | 0;
       const i = (api.trunkView && api.trunkView[sp]);
       if (T && i != null) {
-        const a = (angI / 3) * Math.PI * 2 + 0.35;
-        const dist = 7.5;
+        const spn = meta.species[SPECIES[sp]] || {};
+        const sm = spn.size_m || [4.6, 4.6, UNIT_H[sp]];
+        const H = (sm[2] || UNIT_H[sp]) * T.scY[i];
+        const W = Math.max((sm[0] || 4.6) * T.scX[i], (sm[1] || 4.6) * T.scZ[i]);
+        const dist = Math.max(6, Math.min(22, Math.max(H * 0.55, W * 1.8)));
+        const a = (angI / 3) * Math.PI * 2 + 0.35 + Math.PI;
         const x = T.x[i] + Math.cos(a) * dist;
         const z = T.z[i] + Math.sin(a) * dist;
-        const y = T.y[i] + 1.55;
+        const y = T.y[i] + Math.max(1.4, H * 0.14);
         cam.position.set(x, y, z);
         cam.up.set(0, 1, 0);
-        cam.lookAt(T.x[i], T.y[i] + 2.15, T.z[i]);
+        cam.lookAt(T.x[i], T.y[i] + H * 0.32, T.z[i]);
       }
     } else if (mode === 'low' || mode === 'high' || mode === 'fly' || mode === 'roll') {
       const agl = (mode === 'high' || mode === 'roll') ? 400 : 120;
