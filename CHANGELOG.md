@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.9 – fix: boot errors for the deer and stag models
+
+Neil's console (t372u) showed `world assets TypeError ... reading 'clone'` (deerMake <- faunaPrewarmDeer <- faunaDeerSrc <- faunaSpawn) and `stag model TypeError ... reading 'clone'` (deerMake <- deerSrc). This is in v1.15.0 and is on main too: two sources fill `DEER.src` (the baked `fauna.bin` stand-in, which has no scene, and the GLB models) and whichever lands last wins, but both ran a shader prewarm through `deerMake`, which needs `HUNT.SU` (the GLB loader, not up yet at boot) and a scene.
+
+- **Fix:** `deerMake` returns nothing when its source has no scene or the loader isn't up (deerAssign already skips that); the two prewarm loops skip a missing model; `faunaDeerSrc` no longer replaces a GLB model that got there first; the dead second prewarm (`faunaPrewarmDeer`) is gone (the GLB path prewarms once both models are in).
+- **Why it mattered:** the throw rejected the `world assets` promise, so the loader retried three times (re-fetching and re-unpacking veg.bin and fauna.bin during boot), and if `fauna.bin` landed after the GLBs the deer were left with no animated models at all, with no message.
+- **Checked** (headless, all three load orders: default, GLB late, fauna late): no console messages, both models have scenes, `HUNT.err` empty, animated deer assigned next to a herd. No new save keys.
+
 ## v1.31.8 – plain tree trunks, branches the same colour as the trunk, leaves green, no orange
 
 Neil (t374u): "Trees still displayed some texture fighting on the trunk and on the pines in the leaves with a strange orange colour. Can we make the trunks more plain coloured and make sure the branches are the same colour as the trunks and the leaves are green."
