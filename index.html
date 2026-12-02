@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.20';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.21';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -12176,6 +12176,16 @@ function emgAccept(from) {   // from: the strip whose sign you poked, or null (b
     : 'SAR - ' + j.emg.name + ': SEARCH THE RED CIRCLE ON YOUR MAP (BINOCULARS: V) - 2 SUPPLY BUNDLES ON THE ' + S0.name + ' PAD - DROP THEM ON THE PARTY OR LAND AND FLY ONE OUT - ' + j.dl + ' MIN')); msgT = 8;
   saveSoon(); return true;
 }
+function emgCanoe(x, z, ry) {   // v1.31.20 the party's canoe: a real ~4.9 m red canoe (pointed ends, cream gunwales, thwarts, a paddle, a signal pole + flag) afloat at the water's edge, long side along the bank; parts in the casualty's group frame (group yaw ry)
+  const e = 1.5, wd = waterDist(x, z), gx = waterDist(x + e, z) - waterDist(x - e, z), gz = waterDist(x, z + e) - waterDist(x, z - e), gl = Math.hypot(gx, gz);
+  const tx = gl > 1e-3 ? -gx / gl : 0, tz = gl > 1e-3 ? -gz / gl : 1, d = clamp(wd + 1.2, 3, 9), wx = x + tx * d, wz = z + tz * d;   // (tx, tz): unit vector toward the water
+  const ox = tx * d, oz = tz * d, c = Math.cos(ry), sn = Math.sin(ry), lx = ox * c - oz * sn, lz = ox * sn + oz * c, psi = Math.atan2(-tz, tx) - ry, cp = Math.cos(psi), sp = Math.sin(psi);
+  const wy = fWaterAt(wx, wz), yl = (wy !== null ? wy + 0.22 : groundY(wx, wz) + 0.3) - groundY(x, z), HULL = 0xd8321e, TRIM = 0xe8d8b0, WOOD = 0xc8a870, P = Math.PI / 2;
+  const parts = [['b', 0.78, 0.34, 2.9, 0, 0.19, 0, HULL], ['k', 0.39, 1.0, 4, 0, 0.19, 1.95, HULL, P], ['k', 0.39, 1.0, 4, 0, 0.19, -1.95, HULL, -P], ['b', 0.52, 0.03, 2.8, 0, 0.37, 0, 0x5a3a22],
+    ['b', 0.05, 0.06, 2.9, 0.385, 0.38, 0, TRIM], ['b', 0.05, 0.06, 2.9, -0.385, 0.38, 0, TRIM], ['b', 0.78, 0.05, 0.12, 0, 0.4, 0.55, WOOD], ['b', 0.78, 0.05, 0.12, 0, 0.4, -0.55, WOOD], ['b', 0.06, 0.04, 1.4, 0.2, 0.43, 0.1, 0xd0a040], ['b', 0.22, 0.03, 0.4, 0.2, 0.43, 0.95, 0xe0b040],
+    ['b', 0.04, 2.6, 0.04, 0, 1.5, -0.9, 0xe8e8e8], ['b', 0.03, 0.55, 1.0, 0, 2.55, -1.42, 0xff5a10]];   // a signal pole + bright flag (seen from the air / 100+ m)
+  const out = parts.map(p => { const q = p.slice(); const px = p[4], pz = p[6]; q[4] = lx + px * cp + pz * sp; q[6] = lz - px * sp + pz * cp; q[5] = p[5] + yl; q[9] = (p[9] || 0) + psi; if (q[8] === undefined) q[8] = 0; return q; });
+  return out; }
 function emgVis(j) {   // the casualty (and their camp / companions) in the world
   emgVisClear(); const L = emgLook(j);
   if (j.emg.t === 'med') { const S = dlvS(j.from), ry = S.ry, rx = Math.cos(ry), rz = -Math.sin(ry), x = S.pad[0] + rx * 2.6, z = S.pad[1] + rz * 2.6;
@@ -12184,7 +12194,7 @@ function emgVis(j) {   // the casualty (and their camp / companions) in the worl
     f.g.children[0].position.y += 0.12; f.g.children[1].position.y += 0.12; f.lift = 0.12; f.cas = 1; EMG.vis.push(f); EMG.cas = { f, x, z, st: j.emg.got ? 'aboard' : 'wait' }; if (j.emg.got) f.g.visible = false; return; }
   const A = sarA(j), x = j.emg.x, z = j.emg.z, ry = Math.atan2(-x, -z), canoe = A.kind === 'canoe';
   if (j.emg.a < 0) epClear(x - 13, z - 13, x + 13, z + 13, (tx, tz) => (tx - x) ** 2 + (tz - z) ** 2 < 144);   // v1.13.0 a procedural party: the trees round them cleared (12 m), like the fixed spots
-  const props = canoe ? [['b', 0.8, 0.35, 4.4, 2.2, 0.18, 0.4, 0x3a8a4a, 0, 0.4], ['b', 2.6, 0.04, 2.0, -1.8, 0.03, -0.6, 0xff6a10], ['b', 0.5, 0.3, 0.3, 1.0, 0.15, -1.6, 0x5a4a3a], ['b', 0.05, 0.05, 2.2, 3.0, 0.03, -0.6, 0xc8a050, 0, 0.3]]
+  const props = canoe ? [...emgCanoe(x, z, ry), ['b', 2.6, 0.04, 2.0, -1.8, 0.03, -0.6, 0xff6a10], ['b', 0.5, 0.3, 0.3, 1.0, 0.15, -1.6, 0x5a4a3a]]
     : [['b', 1.6, 0.9, 2.0, -2.0, 0.45, -1.4, 0xff6a10], ['b', 1.7, 0.06, 2.1, -2.0, 0.92, -1.4, 0xd85a10], ['b', 0.45, 0.6, 0.3, 0.9, 0.3, -0.9, 0x3a5a8a], ['b', 2.4, 0.03, 1.6, 1.5, 0.02, 1.6, 0xff6a10]];
   const f = folkMake(L, 'sit', x, z, ry, props); f.cas = 1; EMG.vis.push(f); EMG.cas = { f, x, z, st: j.emg.got ? 'aboard' : 'wait' }; if (j.emg.got) f.g.children[0].visible = f.g.children[1].visible = false;
   for (let k = 1; k < j.emg.ppl; k++) { const a = ry + 1.2 + k * 0.9, f2 = folkMake(EMG_LOOKS[(j.emg.lk + k) % EMG_LOOKS.length], 'stand', x + Math.sin(a) * 1.8, z + Math.cos(a) * 1.8, ry); f2.waveOn = false; EMG.vis.push(f2); }

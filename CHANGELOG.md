@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.21 – the rescue party's canoe is a real canoe, afloat at the water's edge, easy to see
+
+Neil (pt377u): "...the canoes ... could not be seen."
+
+- **Before:** the "canoe" was a plain 0.8 x 0.35 x 4.4 m green box lying on the grass 6 to 8 m from the water, the same green as the meadow, so from the air it was a dark speck (and in v1.31.20's rock cases it was inside the pillar).
+- **Now (`emgCanoe`):** a ~4.9 m red canoe (pointed bow and stern, cream gunwales, two thwarts, a paddle) floating in the creek / river / lake edge 1.2 m in from the bank, long side along the water, on the real water surface height (`fWaterAt`), 3 to 9 m from the people, inside the 12 m cleared circle. A 2.6 m signal pole with a bright orange flag stands on it so it shows from the air and from 100+ m (a bare red hull only shows 2 px tall at 100 m at a low angle). The tarp, pack and the waving people are as before. Hikers' camps are unchanged.
+- **Cost:** the canoe parts merge into the party's existing one-mesh props geometry (12 more boxes / cones), no new draw call; built once when the call-out is accepted.
+- **Mission rules unchanged:** spot distance, the 60 m drop radius and the rescue / boarding all use the party's position, not the canoe.
+- **Saves:** no new key; a mission in progress on an old save gets the new canoe when it loads.
+- Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25, only 404 is the favicon, `handsexact` `348cc2f00f0127fc393fb0bc0b5e6bc1`.
+
 ## v1.31.20 – rescue parties are never placed inside a rock pillar (the invisible canoes at the arch)
 
 Neil (pt377u): "I did the rescue mission for the canoes near the arch. They could not be seen."
@@ -13,7 +24,6 @@ Neil (pt377u): "I did the rescue mission for the canoes near the arch. They coul
 - **Saves:** no new key (only `emg.x/z/cx/cz` of a call-out already in the save change).
 - **Unchanged:** hikers and fixed rescue areas, rescue / drop rules (60 m), spotting distance, the rock's collision.
 
-## v1.31.18 – the east creek no longer runs through the Needle Eye Arch's pillar
 ## v1.31.19 – the east creek no longer runs through the Needle Eye Arch's pillar
 
 Neil (pt377u): "the river ran through one of the arch pillars."
@@ -24,6 +34,7 @@ Neil (pt377u): "the river ran through one of the arch pillars."
 - **Saves:** no new key; nothing in a save depends on the creek line.
 - **Unchanged:** the arch rock, its collision, the main river and the other four creeks.
 - Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25, only 404 is the favicon, `handsexact` `348cc2f00f0127fc393fb0bc0b5e6bc1`.
+
 ## v1.31.18 – menu + Field Guide: the dot sits on your fingertip; tap it OR pull the trigger
 
 Neil (pt377u): "Make it so the orange dot is always under the tips of the finger. The player can either pull the trigger to select or tap the UI."
