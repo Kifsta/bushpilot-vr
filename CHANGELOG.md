@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.17 – spotting: no beam; a yellow circle round the animal that shrinks to spot it
+
+Neil (pt376u): "Remove the beam when pointing. Instead, if the player is pointing at an animal, when they're within 20 degrees, the yellow circle appears around the animal and as they point closer to the direction of the animal, the circle gets smaller and eventually once the player is centre, the circle continues to get smaller until the animal is spotted."
+
+- **No beam:** the thin ray tube from the finger is gone (`CMP.PT.rays` removed).
+- **The circle (`cmpCircles`):** while a hand makes the pointing gesture and its aim is within `CONE_DEG` = 20 degrees of an animal you have not logged (nearest in angle, within 45 m, clear line), a yellow ring appears round that animal. Its size is an angle on screen (animal's own size plus up to `FAR_DEG` = 7 degrees at the cone edge, fading in brighter as you close in), so it reads the same at 5 m and 45 m. Once the aim is on the animal (inside its aim radius, at least `CENTRE_DEG` = 2 degrees) the hold runs and the ring keeps shrinking, to `END_K` = 45 % of its size, until `SPOT_S` = 1.0 s is up and the animal is spotted. Off-centre the circle shows but nothing progresses. Fades out in 0.1 s when the pose or the aim goes.
+- **Same rules as before:** the pointing gesture is still needed (fist, open hand, trigger, held item: nothing); the old 1 s hold on pointing is replaced by this shrink (binoculars keep their own 1 s hold and ring); logged animals are never circled and only block the aim if you point through them; terrain / hangar line-of-sight as before.
+- **Cost:** one 96-triangle ring per hand (`depthTest` off, one draw each, only while visible), no allocation per frame; the clear-line test (8 terrain samples through the wrapped `groundY`, which boxes its results) is cached per hand for `LOS_S` = 0.4 s and only runs while a circle is up (about 3 B/frame then, 0 otherwise).
+- **Tests:** `tpoint` 65 checks (no beam object, 25 degrees none, 19 / 10 / 5 / 0 shrink monotonically, centred on the animal, off-centre never spots (2.5 s at 12 degrees), spot time 1 s + dwell, fade, logged animals, gestures and tracked hands as before, binoculars unchanged), `tgarb` heap sampling. No new save keys, physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25.
+
 ## v1.31.16 – the watch menu and the Field Guide: point and pull the trigger, the dot is in front of the hand, the menu faces you
 
 Neil (pt376u): "Interacting with the menu is finicky. There's an orange dot ... on a graphic layer where the player can only see it if it's behind the hand. Make the hand gesture always a pointing one and they have to pull the trigger to interact. Same for the guide book. For the menu interface, always have it pointing at the player's face regardless of which direction the player moves their wrist."

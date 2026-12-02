@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.16';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.17';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -10584,9 +10584,10 @@ function cmpToast() {   // one at a time, 3 s apart: a chime + a short line
 // Tracked hands: the index finger straight (chord / path of its three bones >= 0.9) with the middle, ring and little fingers curled (<= 0.75); the thumb is ignored (out or tucked).
 // Controllers (the Quest point pose): the grip squeezed (the other three fingers closed) with the index finger OFF the trigger: not pressed and not resting on it (the capacitive
 // touch, when the runtime reports it; one that does not report touch leaves it false, so the rule falls back to grip squeezed + trigger not pressed). The hand must be free
-// (not carrying, aiming, gripping a control or a held item - st.mode 'free'), and the pose has to hold for 0.12 s. A subtle ray shows only while you point.
-CMP.PT = { on: [false, false], hy: [false, false], dw: [0, 0], vis: [0, 0], len: [3, 3], t: [0, 0], ext: [[0, 0, 0, 0], [0, 0, 0, 0]], touch: [false, false], mode: ['', ''], o: [GV3(0, 0, 0), GV3(0, 0, 0)], d: [GV3(0, 0, -1), GV3(0, 0, -1)],
-  DWELL: 0.12, GRIP_IN: 0.6, GRIP_OUT: 0.35, TRIG: 0.05, EXT_IN: 0.9, EXT_OUT: 0.85, CURL_IN: 0.75, CURL_OUT: 0.82, RAYL: 3, rays: [null, null] };
+// (not carrying, aiming, gripping a control or a held item - st.mode 'free'), and the pose has to hold for 0.12 s. (v1.31.17: no ray; a circle round the animal you aim at, see cmpCircles.)
+CMP.PT = { on: [false, false], hy: [false, false], dw: [0, 0], vis: [0, 0], t: [0, 0], ext: [[0, 0, 0, 0], [0, 0, 0, 0]], touch: [false, false], mode: ['', ''], o: [GV3(0, 0, 0), GV3(0, 0, 0)], d: [GV3(0, 0, -1), GV3(0, 0, -1)],
+  DWELL: 0.12, GRIP_IN: 0.6, GRIP_OUT: 0.35, TRIG: 0.05, EXT_IN: 0.9, EXT_OUT: 0.85, CURL_IN: 0.75, CURL_OUT: 0.82,
+  CONE_DEG: 20, CENTRE_DEG: 2, SPOT_S: 1.0, FAR_DEG: 7, END_K: 0.45, cand: [-1, -1], th: [0, 0], ci: [0, 0], cs: [0, 0], circ: [null, null], LOS_S: 0.4, lk: [-1, -1], lt: [0, 0], lo: [false, false] };   // v1.31.17 no beam: a yellow circle round the animal you point at: CONE_DEG = how far off the animal the aim may be before the circle shows; it shrinks as the aim nears (CENTRE_DEG = centred), then SPOT_S seconds centred to spot it
 function cmpFinger(st, f) {   // how straight finger f (0 index, 1 middle, 2 ring, 3 little) is on a tracked hand: chord / path length of its 3 bones, about 1 straight, about 0.5 curled into the palm
   const k = 2 + f * 3, a = st.cap[k], b = st.cap[k + 1], c = st.cap[k + 2];
   const l = hyp(a.e.x - a.s.x, a.e.y - a.s.y, a.e.z - a.s.z) + hyp(b.e.x - b.s.x, b.e.y - b.s.y, b.e.z - b.s.z) + hyp(c.e.x - c.s.x, c.e.y - c.s.y, c.e.z - c.s.z);
@@ -10615,22 +10616,37 @@ function cmpPointRay(h, o, d) {   // the aim of a pointing hand: a tracked hand'
   if (st.tracked) { const a = st.cap[2], c = st.cap[4]; d.set(c.e.x - a.s.x, c.e.y - a.s.y, c.e.z - a.s.z).normalize(); o.set(c.e.x, c.e.y, c.e.z); return; }
   const c = renderer.xr.getController(h); c.updateWorldMatrix(true, false); o.setFromMatrixPosition(c.matrixWorld); d.set(0, 0, -1).transformDirection(c.matrixWorld);
 }
-function cmpRays(dt, aim) {   // the cue: a thin ray from the pointing finger, only while pointing (brighter, and out to the animal, when it is on one); nothing otherwise
+function cmpCircles(dt, aim) {   // v1.31.17 the cue: a yellow circle round the animal the hand points at, once the aim is within CONE_DEG of it; the nearer the aim, the smaller; centred, it keeps shrinking until SPOT_S is up. Nothing at all otherwise (no beam).
   const P = CMP.PT;
-  for (let h = 0; h < 2; h++) { const m = P.rays[h]; if (!m) continue;
-    const show = aim && P.on[h]; P.vis[h] = show ? Math.min(1, P.vis[h] + dt * 7) : Math.max(0, P.vis[h] - dt * 9);
-    if (P.vis[h] <= 0.01) { if (m.visible) m.visible = false; P.len[h] = P.RAYL; continue; }
-    const hit = CMP.hit[h] >= 0, tl = hit ? P.t[h] : P.RAYL; P.len[h] += (tl - P.len[h]) * Math.min(1, dt * 12);
-    const rec = hit ? LAWN.items[CMP.hit[h]] : null, hot = rec && !CMP.seen[rec.id];
-    m.position.copy(P.o[h]); m.quaternion.setFromUnitVectors(_cmZ, P.d[h]); m.scale.set(1, 1, Math.max(0.05, P.len[h]));
-    m.material.opacity = P.vis[h] * (hot ? 0.8 : hit ? 0.4 : 0.3); m.material.color.setHex(hot ? 0xffe27a : 0x9fd4e8); m.visible = true; }
+  for (let h = 0; h < 2; h++) { const m = P.circ[h]; if (!m) continue;
+    const c = aim && P.on[h] ? P.cand[h] : -1; if (c >= 0) P.ci[h] = c;
+    if (c < 0 && P.vis[h] === 0) { if (m.visible) m.visible = false; continue; }   // idle: nothing to do (and nothing allocated)
+    const was = P.vis[h]; P.vis[h] = c >= 0 ? Math.min(1, was + dt * 8) : was > dt * 10 ? was - dt * 10 : 0;
+    if (P.vis[h] <= 0.01) { if (m.visible) m.visible = false; P.cs[h] = 0; continue; }
+    const rec = LAWN.items[P.ci[h]]; if (!rec || !rec.mesh) { m.visible = false; continue; }
+    const dx = rec.p.x - _cmE.x, dy = rec.p.y - _cmE.y, dz = rec.p.z - _cmE.z, L = Math.max(0.5, hyp(dx, dy, dz));
+    const ac = Math.max(1.25 * Math.atan(rec.r / L) * 57.2958, P.CENTRE_DEG), s = Math.min(1, P.th[h] / P.CONE_DEG), pr = clamp(CMP.hold[P.ci[h]] / P.SPOT_S, 0, 1);
+    const A = (ac + P.FAR_DEG * s) * (1 - (1 - P.END_K) * pr);   // angular radius (deg): wide at the edge of the cone, the animal's size when centred, then down to END_K of that
+    P.cs[h] = P.cs[h] > 0 && was > 0.01 ? P.cs[h] + (A - P.cs[h]) * Math.min(1, dt * 14) : A;
+    m.position.copy(rec.p); m.quaternion.setFromRotationMatrix(camera.matrixWorld); m.scale.setScalar(L * Math.tan(P.cs[h] * 0.0174533));
+    m.material.opacity = P.vis[h] * (0.4 + 0.55 * (1 - s)); m.visible = true; }
 }
-const _cmZ = GV3(0, 0, -1);
+function cmpPick(h, nI) {   // v1.31.17 the animal the pointing hand h aims nearest to (inside CONE_DEG): CMP.PT.cand / th, and CMP.hit when the aim passes through it (a small function of its own so it gets optimised: no per-frame garbage)
+  let bc = Math.cos(CMP.PT.CONE_DEG * 0.0174533), bi = -1;   // the nearest in angle, inside the cone
+  let bl = 1e9;   // the animal nearest the aim in angle among those not yet logged (a logged one only gets in the way when the aim passes through its body, in front of the candidate)
+  for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh || CMP.seen[rec.id]) continue; const vx = rec.p.x - _cmO.x, vy = rec.p.y - _cmO.y, vz = rec.p.z - _cmO.z, L = hyp(vx, vy, vz); if (L < 0.5 || L > CMP.RC) continue;
+    const cs = (vx * _cmD.x + vy * _cmD.y + vz * _cmD.z) / L; if (cs > bc) { bc = cs; bi = i; bl = L; } }
+  if (bi >= 0) for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh || !CMP.seen[rec.id]) continue; const L = hyp(rec.p.x - _cmO.x, rec.p.y - _cmO.y, rec.p.z - _cmO.z); if (L < bl && cmpAim(_cmO, _cmD, rec.p, rec.r, bl)) { bi = -1; break; } }
+  if (bi >= 0) { const rec = LAWN.items[bi], L = bl; CMP.PT.th[h] = Math.acos(clamp(bc, -1, 1)) * 57.2958;
+    _cmP.copy(rec.p); const P = CMP.PT;   // the clear-line test (8 terrain samples through the wrapped groundY, which boxes its results) is cached per hand for LOS_S seconds, so pointing costs next to no garbage
+    if (P.lk[h] !== bi || CMP.clock - P.lt[h] > P.LOS_S || CMP.clock < P.lt[h]) { P.lo[h] = cmpLos(_cmE, _cmP); P.lk[h] = bi; P.lt[h] = CMP.clock; }
+    if (P.lo[h]) { CMP.PT.cand[h] = bi; const t = cmpAim(_cmO, _cmD, rec.p, Math.max(rec.r, L * Math.tan(CMP.PT.CENTRE_DEG * 0.0174533)), CMP.RC); if (t > 0) { CMP.hit[h] = bi; CMP.PT.t[h] = t; } } }
+}
 function cmpSpotTick(dt) {
   const vrOn = renderer.xr.isPresenting; let lock = -1, lp = 0; const aim = CMP.n < CMP.n0() && (vrOn || !CMP.vrOnly);
   if (aim) {
     camera.updateWorldMatrix(true, false); _cmE.setFromMatrixPosition(camera.matrixWorld); _cmF.set(0, 0, -1).transformDirection(camera.matrixWorld);   // (matrix reads, not getWorldDirection / Quaternion: those decompose and allocate)
-    const nI = LAWN.items.length; CMP.hit[0] = CMP.hit[1] = -1; let bt0 = 1e9, bt1 = 1e9;
+    const nI = LAWN.items.length; CMP.hit[0] = CMP.hit[1] = -1; CMP.PT.cand[0] = CMP.PT.cand[1] = -1;
     for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue;   // every animal blocks a ray (seen or not): only the first one along it is the one pointed at
       if (!rec.r) { const b = _cmBox.setFromObject(rec.mesh); rec.r = clamp(0.28 * hyp(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), 0.25, 1.4); }
       rec.mesh.getWorldPosition(rec.p); rec.p.y += rec.spotY; }
@@ -10638,17 +10654,17 @@ function cmpSpotTick(dt) {
       if (!cmpPointing(h, dt, ov)) continue;   // v1.31.4 only a hand that is making the pointing gesture aims (a fist, an open hand, a squeezed trigger or a held item never does)
       if (ov) { _cmO.copy(ov.o); _cmD.copy(ov.d); } else cmpPointRay(h, _cmO, _cmD);
       CMP.PT.o[h].copy(_cmO); CMP.PT.d[h].copy(_cmD);
-      for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue; const t = cmpAim(_cmO, _cmD, rec.p, rec.r, CMP.RC); if (t > 0 && t < (h ? bt1 : bt0)) { if (h) bt1 = t; else bt0 = t; CMP.hit[h] = i; CMP.PT.t[h] = t; } } }
+      cmpPick(h, nI); }
     for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (CMP.seen[rec.id] || !rec.mesh) { CMP.hold[i] = 0; continue; }
       _cmP.copy(rec.p); const dx = _cmP.x - _cmE.x, dy = _cmP.y - _cmE.y, dz = _cmP.z - _cmE.z, L = hyp(dx, dy, dz); let how = '';
       if (L < CMP.RB && L > 0.5 && (dx * _cmF.x + dy * _cmF.y + dz * _cmF.z) / L > 0.5) {   // inside your view (60 degrees)
         if (CMP.hit[0] === i || CMP.hit[1] === i) how = 'R';
         else if (CMP.bI === i && CMP.clock - CMP.bT < 0.9) how = 'B';
-        if (how && !cmpLos(_cmE, _cmP)) how = ''; }
-      if (how) { CMP.hold[i] += dt; if (CMP.hold[i] > lp) { lp = CMP.hold[i]; lock = i; } if (CMP.hold[i] >= CMP.HOLD) { CMP.hold[i] = 0; cmpSpot(rec, how, L); lock = -1; } }
+        if (how === 'B' && !cmpLos(_cmE, _cmP)) how = ''; }   // (a pointed-at animal's line was checked in cmpPick)
+      if (how) { CMP.hold[i] += dt; if (how === 'B' && CMP.hold[i] > lp) { lp = CMP.hold[i]; lock = i; } if (CMP.hold[i] >= (how === 'R' ? CMP.PT.SPOT_S : CMP.HOLD)) { CMP.hold[i] = 0; cmpSpot(rec, how, L); lock = -1; } }
       else CMP.hold[i] = Math.max(0, CMP.hold[i] - dt * 2); } }
   if (!aim) { CMP.PT.on[0] = CMP.PT.on[1] = false; CMP.PT.dw[0] = CMP.PT.dw[1] = 0; CMP.hit[0] = CMP.hit[1] = -1; }
-  cmpRays(dt, aim);
+  cmpCircles(dt, aim);
   const R = CMP.ring; CMP.lock = lock;
   if (lock >= 0 && lp > 0.06) {   // the ring is never smaller than about 2 degrees across
     const rec = LAWN.items[lock]; R.position.copy(rec.p); R.quaternion.setFromRotationMatrix(camera.matrixWorld);
@@ -10656,8 +10672,8 @@ function cmpSpotTick(dt) {
 }
 const _cmBox = new THREE.Box3();
 CMP.ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
-for (let h = 0; h < 2; h++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
-  m.renderOrder = 997; m.visible = false; m.userData.noBatch = true; m.frustumCulled = false; scene.add(m); CMP.PT.rays[h] = m; }   // v1.31.4 the pointing rays (one thin 6-sided tube each, visible only while pointing)
+for (let h = 0; h < 2; h++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+  m.renderOrder = 997; m.visible = false; m.userData.noBatch = true; m.frustumCulled = false; scene.add(m); CMP.PT.circ[h] = m; }   // v1.31.17 the spotting circles (one 96-triangle ring per hand, shown only while pointing within the cone of an animal)
 CMP.ring.renderOrder = 998; CMP.ring.visible = false; CMP.ring.userData.noBatch = true; CMP.ring.frustumCulled = false; scene.add(CMP.ring);
 // ---- the viewer (v1.31.1): a pedestal + turntable standing out of a Field Guide page, tilted toward you; the book (GDE) makes one per page half and parents it to the book ----
 function cmpViewer(parent, x, y) {
