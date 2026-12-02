@@ -41,7 +41,7 @@ VR - on foot: left stick walks (click = run), right stick turns (snap / smooth i
   Camp (v1.12.0): grip the swag under the worn pack, trigger rolls it out in front of you; a hand on it + trigger = sleep (tired; to dawn, saves there), grip it = roll it up. Pack: reach over your LEFT shoulder.
   Airdrops: unlatch + open both halves of the right door, reach back and grip a bundle, put your hand out through the door and let go.
   Running costs: carry the drum's nozzle to a wing cap (trigger pumps) to buy fuel; poke a price in the hangar catalog (or on a fuel board) for oil, tyres, repairs, the 100-hour.
-MENU (Esc / F2 on desktop, the wrist MENU button in VR; poke, point + trigger, or click): resume, save / load (3 slots), graphics + presets, comfort, controls (dominant hand), audio volumes. ` = old settings list.
+MENU (Esc / F2 on desktop, the MENU pill on the wrist watch in VR; poke, point + trigger, or click): resume, save / load (3 slots), graphics + presets, comfort, controls (dominant hand), audio volumes. ` = old settings list.
 </div>
 <div id="hud"></div><div id="cross"></div>
 <script>
@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.2';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.3';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2805,15 +2805,17 @@ function footDesktop(dt) {
 
 // VR controllers (grip space; parented to the cockpit rig, or to the foot rig when walking)
 const STICK_RANGE = 0.12, THROTTLE_TRAVEL = 0.15, STICK_R = 0.16, THR_R = 0.14;   // v0.23: grab radius around the stick / throttle knobs  // m of hand travel for full deflection / full throttle
-const wc = document.createElement('canvas'); wc.width = 256; wc.height = 128;
+const wc = document.createElement('canvas'); wc.width = 320; wc.height = 160;   // v1.32.0 the awake watch card's canvas (was the 256 x 128 board)
 const wctx = wc.getContext('2d'), wtex = new THREE.CanvasTexture(wc); wtex.colorSpace = THREE.SRGBColorSpace; wtex.generateMipmaps = false; wtex.minFilter = THREE.LinearFilter;
-const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshBasicMaterial({ map: wtex }));
-wrist.visible = false;   // v0.77.4 the watch face is on the INSIDE of the wrist (palm side of the forearm) and only shows while that faces your eyes - see wristPose / wristFace
+const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ visible: false }));   // v1.32.0 the wrist ROOT: no pixels of its own - the awake card, the MENU pill and the gauges plate hang off it
+wrist.visible = false;   // v0.77.4 the watch face is on the INSIDE of the wrist (palm side of the forearm) and only shows while that faces your eyes - see wristPose / wristFace (v1.32.0: awake = visible; the case + dial ride WRIST_EXTRA)
 const WRIST_POSE = { p: [0, 0.125, 0], lift: 0.006 };   // hand space (x toward the back of the hand, -y the fingers): centred on the inner cuff, 6 mm proud of it
 const WRIST_TURN = [new THREE.Matrix4().makeRotationZ(-Math.PI / 2), new THREE.Matrix4().makeRotationZ(Math.PI / 2)];   // v0.77.15 about the face normal: left wrist 90 deg clockwise seen from the front, the right wrist its mirror image
+const WRIST_EXTRA = [], _wxM = new THREE.Matrix4();   // v1.32.0 [object, offset matrix]: the watch case + dial and the hover panel ride the wrist pose too
 function wristPose(sx) {   // face out of the palm side; v0.77.15 turned 90 deg (was: text along the forearm, up toward the thumb), so it reads across the wrist with its top toward the fingers on either hand
   const M = new THREE.Matrix4().makeBasis(GV3(0, sx, 0), GV3(0, 0, -1), GV3(-sx, 0, 0)).setPosition(sx * (WRIST_POSE.p[0] - WRIST_POSE.lift), WRIST_POSE.p[1], WRIST_POSE.p[2]);
-  M.multiply(WRIST_TURN[sx < 0 ? 0 : 1]); M.premultiply(HOFF); M.decompose(wrist.position, wrist.quaternion, wrist.scale); }
+  M.multiply(WRIST_TURN[sx < 0 ? 0 : 1]); M.premultiply(HOFF); M.decompose(wrist.position, wrist.quaternion, wrist.scale); WRIST_POSE.q0 = wrist.quaternion.clone();   // (q0: the pose before watchLevel's turn about the face normal)
+  for (const e of WRIST_EXTRA) { _wxM.multiplyMatrices(M, e[1]); _wxM.decompose(e[0].position, e[0].quaternion, e[0].scale); } }
 const grips = [0, 1].map(i => {
   const g = renderer.xr.getControllerGrip(i);
   g.addEventListener('connected', e => { g.userData.src = e.data; wristAttach(); });   // v0.68.1 the watch on your off hand (Dominant hand)
@@ -3031,16 +3033,10 @@ function statusText() {
   return '$' + DLV.cash.toLocaleString('en-US') + (nx ? '  ' + A.length + ' JOB' + (A.length > 1 ? 'S' : '') + ' >' + dlvS(nx.to).name.replace(' STRIP', '') + (nx.sp ? dlvMeter(nx).replace(' - ', ' ').replace('DAMAGE', 'DMG') : nx.dl ? ' ' + Math.max(0, Math.ceil(dlvLeft(nx))) + 'M' : '') : '  NO JOBS') + '\n' + `FUEL ${(fuel / FUEL_MAX * 100).toFixed(0)}% ${(fuel / 3.785).toFixed(1)} GAL${UPG.tank ? ' +' + (UPG.aux / 3.785).toFixed(1) + ' AUX' : ''}${FUELP.on ? ' FILLING' : ''}\n` +
     (mode === 'plane' ? `ENG ${ENG.running ? 'RUN ' + Math.round(ENG.rpm) : ENG.cranking ? 'CRANK' : 'OFF'}  ${Math.round(kt)} KT` : 'ON FOOT') + '  ' + dayClock() + (ecoWarn() ? '\n' + ecoWarn() : '') + (msgT > 0 ? '\n' + msg : '') + (repLine() ? '\n' + repLine() : '');   // v0.55 maintenance warnings
 }
-let wristKey = '';
-function drawWrist() {   // v0.10: only re-uploads when something on it changed
-  const st = statusText(), mb = WBTN.on || SETP.open, key = DLV.cash + '|' + SETP.open + '|' + mb + '|' + (msgT > 0 ? msgPage(26).join() : '');
-  if (key === wristKey) return; wristKey = key;
-  wctx.fillStyle = '#111'; wctx.fillRect(0, 0, 256, 128); wctx.font = '16px monospace';
-  const W = ['$' + DLV.cash.toLocaleString('en-US')].concat(msgT > 0 ? msgPage(26) : []);   // v1.18.0 money + the message (the rest is on the clipboard)   // v0.59.1 five lines above the button; the message (paged, two lines) before the warnings
-  W.forEach((l, i) => { wctx.fillStyle = i ? '#fff' : '#ffd84a'; wctx.font = i ? '15px monospace' : 'bold 26px monospace'; wctx.fillText(l.slice(0, i ? 27 : 18), i ? 4 : 8, i ? 44 + i * 20 : 32); });   // v0.50: line 1 = wallet + jobs (gold)
-  if (mb) { wctx.fillStyle = SETP.open ? '#ffd84a' : '#3a3a3a'; wctx.fillRect(8, 100, 240, 22); wctx.fillStyle = SETP.open ? '#111' : '#ddd'; wctx.font = 'bold 15px monospace'; wctx.textAlign = 'center';   // v0.68 the menu hint only while the wrist is turned to you (or the menu is open)
-    wctx.fillText(SETP.open ? 'MENU BELOW: CLOSE MENU' : 'MENU BELOW: OPEN MENU', 128, 116); wctx.textAlign = 'left'; }
-  texDirty(wtex); hud.textContent = st;
+let hudKey = '';
+function drawWrist() {   // v0.10: only re-uploads when something on it changed (v1.32.0: the dial, card and pill each have their own key - see watchRedraw)
+  const st = statusText(); if (st !== hudKey) { hudKey = st; hud.textContent = st; }
+  watchRedraw();
 }
 
 await bootYield('wrist board + hands built');   // v1.10.1 boot stage (v1.09.1 load yield)
@@ -14626,7 +14622,7 @@ const SETP = (() => { const c = document.createElement('canvas'); c.width = 1024
   m.visible = false; xrOffset.add(m);
   const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 176; const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pt.generateMipmaps = false; pt.minFilter = THREE.LinearFilter;
   const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.1375), new THREE.MeshBasicMaterial({ map: pt })); pm.position.set(0, 0.5 / 2 + 0.08, 0); m.add(pm);   // v0.48 live PERF strip above the board
-  return { open: false, m, c, x: c.getContext('2d'), t, W: 0.8, H: 0.5, wArm: true, arm: [true, true], trg: [false, false], lit: -1, pc, px: pc.getContext('2d'), pt, pT: 0, pm, tab: (() => { try { const t = localStorage.getItem('bp_menutab'); return MENU_IDS.includes(t) ? t : 'gfx'; } catch (e) { return 'gfx'; } })(), conf: null, desk: null, dcv: null }; })();
+  return { open: false, m, c, x: c.getContext('2d'), t, W: 0.8, H: 0.5, wArm: true, arm: [true, true], trg: [false, false], lit: -1, pc, px: pc.getContext('2d'), pt, pT: 0, pm, tab: (() => { try { const t = localStorage.getItem('bp_menutab'); return MENU_IDS.includes(t) ? t : 'gfx'; } catch (e) { return 'gfx'; } })(), conf: null, desk: null, dcv: null, vrp: false }; })();
 function xrLayerInfo() {   // v0.48: what the XR layer actually reports (foveation, framebuffer, refresh)
   const ses = renderer.xr.isPresenting ? renderer.xr.getSession() : null, L = ses && renderer.xr.getBaseLayer ? renderer.xr.getBaseLayer() : null;
   if (!L) return { ffr: 'not in VR', fb: '-', hz: '-', kind: '-' };
@@ -14642,27 +14638,215 @@ function perfLines() {
       '   inst ' + CHS.up + '   ground ' + (VL.key & 1 ? 'vertex-lit' : 'per-pixel'), '#5a4630']];
 }
 function setpPerf(dt) {   // twice a second while the board is open
-  SETP.pm.visible = SETP.tab === 'gfx'; if (!SETP.open || SETP.tab !== 'gfx' || (SETP.pT -= dt) > 0) return; SETP.pT = 0.5;
+  SETP.pm.visible = SETP.tab === 'gfx' && !SETP.vrp; if (!SETP.open || SETP.vrp || SETP.tab !== 'gfx' || (SETP.pT -= dt) > 0) return; SETP.pT = 0.5;
   const x = SETP.px; x.fillStyle = '#e9dcb8'; x.fillRect(0, 0, 1024, 176); x.strokeStyle = '#5a4630'; x.lineWidth = 6; x.strokeRect(3, 3, 1018, 170);
   x.fillStyle = '#2e2418'; x.font = 'bold 22px Georgia, serif'; x.fillText('PERF', 22, 36); x.font = '14px Georgia, serif'; x.fillStyle = '#6a5638'; x.fillText('live - try one row at a time', 90, 36);
   perfLines().forEach(([t, c], i) => { x.fillStyle = c; x.font = (i ? '20px' : 'bold 24px') + ' monospace'; x.fillText(t, 22, 76 + i * 38, 980); }); texDirty(SETP.pt);
 }
 const _spL = new THREE.Vector3(), _wfN = new THREE.Vector3(), _wfP = new THREE.Vector3(), _wfE = new THREE.Vector3(), _wfQ = new THREE.Quaternion();
 // v0.62 the MENU button under the wrist screen: only there while you turn that wrist to your face (inner wrist toward the headset, close enough to read), with hysteresis
-const WBTN = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 48; const x = c.getContext('2d');
-  x.fillStyle = '#2e2418'; x.fillRect(0, 0, 128, 48); x.strokeStyle = '#f2d878'; x.lineWidth = 4; x.strokeRect(2, 2, 124, 44); x.fillStyle = '#f2d878'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MENU', 64, 25);
+const WBTN = (() => { const c = document.createElement('canvas'); c.width = 160; c.height = 64; const x = c.getContext('2d');   // v1.32.0 a pill (5.2 x 2.2 cm) drawn by watchPill: MENU, or CLOSE while the panel is up
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.046, 0.017), new THREE.MeshBasicMaterial({ map: t })); m.position.set(0, -0.0395, 0.0005); m.visible = false; wrist.add(m);
-  return { m, on: false, dot: 0, d: 9, IN: [0.7, 0.6], OUT: [0.55, 0.65], W: 0.026, H: 0.0115 }; })();   // v0.77.4 show: face . to-eye > 0.7 within 60 cm; hide < 0.55 or past 65 cm
-function wristFace() {   // the wrist screen's face toward the eye: cosine of the angle and the distance; the button shows / hides with hysteresis
-  if (!wrist.parent) { WBTN.on = WBTN.m.visible = wrist.visible = false; return false; }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.022), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.position.set(0, -0.0405, 0.0165); m.renderOrder = 20; m.userData.noBatch = true; wrist.add(m);
+  return { m, x, t, on: false, dot: 0, d: 9, IN: [0.7, 0.6], OUT: [0.55, 0.65], W: 0.028, H: 0.0125 }; })();   // v0.77.4 show: face . to-eye > 0.7 within 60 cm; hide < 0.55 or past 65 cm
+function wristFace() {   // the wrist's inside toward the eye: cosine of the angle and the distance, with hysteresis (v1.32.0: it wakes the watch - see watchTick)
+  if (!wrist.parent) { WBTN.on = false; return false; }
   wrist.updateWorldMatrix(true, false); wrist.getWorldPosition(_wfP); _wfN.set(0, 0, 1).applyQuaternion(wrist.getWorldQuaternion(_wfQ));
   camera.getWorldPosition(_wfE); _wfE.sub(_wfP); const d = _wfE.length(), dot = d > 1e-4 ? _wfN.dot(_wfE) / d : 0; WBTN.dot = dot; WBTN.d = d;
   const on = WBTN.on ? dot > WBTN.OUT[0] && d < WBTN.OUT[1] : dot > WBTN.IN[0] && d < WBTN.IN[1];
-  if (on !== WBTN.on) { WBTN.on = on; WBTN.m.visible = on; if (!on) SETP.wArm = false; wristKey = ''; }
-  wrist.visible = on;   // v0.77.4 the whole watch, not just its MENU button
+  if (on !== WBTN.on) { WBTN.on = on; if (!on) SETP.wArm = false; }
   return on;
 }
+// ======================= v1.32.0 THE WRIST WATCH =======================
+// The left (off-hand) wrist now wears a small watch: a low-poly case, bezel and strap (one draw call) and a glass dial (one more) that shows the in-game time, dim.
+// Turn the inside of the wrist to your face (the same test as before: facing > 0.7 within 60 cm, hysteresis) and the dial wakes: a short glow, and a card grows out of
+// it with the time, the wallet, a heading / altitude / speed line and the say() messages, and the MENU pill below it. Poke MENU and a compact panel (22 x 26 cm) opens
+// over the wrist, riding the wrist rigidly (a child of the same grip); its tabs and pages hold everything the old big board held. Unlit canvas materials are dimmed by
+// the night factor (TOD.night) so nothing glows in the dark. Canvas textures are redrawn only when their text changes.
+const WATCH = { a: 0, p: 0, g: 0, lv: 0, t0: 0, closeT: 0, stT: 0, stat: '', dk: '', ck: '', pk: '', hw: null, dial: null, card: null, gm: null, ex: [] };
+const WP = { W: 0.22, H: 0.26, CW: 440, CH: 520, PY: 0.125, PZ: 0.075, pg: 0, hits: [], dirty: true, cf: false, perfT: 0, lastKey: '' };
+{
+  const clampv = (v, a, b) => v < a ? a : v > b ? b : v;
+  // ---- hardware: strap (an elliptical band round the forearm), lugs, case, bezel: vertex colours, ONE mesh
+  const P = [], C = [], tc = new THREE.Color();
+  const band = (cz, ax, az, y0, y1, seg, col) => { tc.set(col);
+    const pt = (i, y) => { const a = i / seg * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), sh = 0.55 + 0.45 * c; return [ax * s, y, cz + az * c, tc.r * sh, tc.g * sh, tc.b * sh]; };
+    for (let i = 0; i < seg; i++) { const A = pt(i, y0), B = pt(i + 1, y0), D = pt(i, y1), E = pt(i + 1, y1);
+      for (const q of [A, B, E, A, E, D]) { P.push(q[0], q[1], q[2]); C.push(q[3], q[4], q[5]); } } };
+  band(-0.0328, 0.0378, 0.0298, -0.0095, 0.0095, 28, 0x221f1a);
+  band(-0.0328, 0.0384, 0.0304, -0.0108, -0.0095, 28, 0x37322a); band(-0.0328, 0.0384, 0.0304, 0.0095, 0.0108, 28, 0x37322a);   // the strap's two edges, a shade lighter
+  const gs = [new THREE.BufferGeometry()]; gs[0].setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gs[0].setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); gs[0].computeVertexNormals();
+  for (const p of [['b', 0.011, 0.021, 0.0065, 0.0222, 0, -0.0012, 0x1e2328], ['b', 0.011, 0.021, 0.0065, -0.0222, 0, -0.0012, 0x1e2328],
+    ['c', 0.0218, 0.0092, 20, 0, 0, 0.0004, 0x1c2125, Math.PI / 2], ['c', 0.0224, 0.0016, 20, 0, 0, 0.0049, 0x4a545d, Math.PI / 2],
+    ['c', 0.0035, 0.0055, 8, 0.0238, 0.0075, 0.0004, 0x5a646d, 0, 0, Math.PI / 2]]) gs.push(partGeo(p));
+  const hw = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  hw.userData.noBatch = true; hw.userData.noCast = true; hw.frustumCulled = false; hw.name = 'WATCH_CASE';
+  // ---- the dial: a 128 px canvas on a 3.6 cm disc, redrawn once the shown minute changes
+  const dc = document.createElement('canvas'); dc.width = 128; dc.height = 128;
+  const dt = new THREE.CanvasTexture(dc); dt.colorSpace = THREE.SRGBColorSpace; dt.generateMipmaps = false; dt.minFilter = THREE.LinearFilter;
+  const dial = new THREE.Mesh(new THREE.CircleGeometry(0.0182, 24), new THREE.MeshBasicMaterial({ map: dt, color: 0x888888 }));
+  dial.position.z = 0.0059; dial.userData.noBatch = true; dial.userData.noCast = true; dial.name = 'WATCH_DIAL';
+  const G = new THREE.Group(); G.add(hw); G.add(dial); G.name = 'WATCH'; G.userData.noBatch = true;
+  Object.assign(WATCH, { hw, hwG: G, dial, dc, dx: dc.getContext('2d'), dt });
+  WRIST_EXTRA.push([G, new THREE.Matrix4()]);
+  // ---- the awake card (child of the wrist root: it grows out of the dial)
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.092, 0.046).translate(0, 0, 0.016), new THREE.MeshBasicMaterial({ map: wtex, transparent: true, depthWrite: false, color: 0xffffff }));
+  card.userData.noBatch = true; card.userData.noCast = true; card.renderOrder = 20; card.name = 'WATCH_CARD'; wrist.add(card); WATCH.card = card;
+  // ---- the panel: root rides the wrist pose; the pivot scales out of the dial; the mesh hovers over the wrist
+  const pc = document.createElement('canvas'); pc.width = WP.CW; pc.height = WP.CH;
+  const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pt.generateMipmaps = false; pt.minFilter = THREE.LinearFilter; pt.anisotropy = 4;
+  const pm = new THREE.Mesh(new THREE.PlaneGeometry(WP.W, WP.H), new THREE.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, color: 0xffffff }));
+  pm.position.set(0, WP.PY, WP.PZ); pm.renderOrder = 21; pm.userData.noBatch = true; pm.userData.noCast = true; pm.name = 'WATCH_PANEL';
+  const piv = new THREE.Group(); piv.add(pm); piv.visible = false; const root = new THREE.Group(); root.add(piv); root.userData.noBatch = true;
+  WRIST_EXTRA.push([root, new THREE.Matrix4()]);
+  Object.assign(WP, { m: pm, piv, root, c: pc, x: pc.getContext('2d'), t: pt });
+  void clampv;
+}
+// ---- the card / dial / pill drawing: each redrawn only when its text changes (drawWrist calls this ten times a second)
+function wRR(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
+const _wsv = new THREE.Vector3();
+function watchStat() {   // 'HDG 270  ALT 1,250 FT  95 KT' - what is already known, rounded so it rarely changes
+  const f = mode === 'plane' ? _wsv.set(0, 0, -1).applyQuaternion(plane.quaternion) : camera.getWorldDirection(_wsv);
+  const hd = Math.round(((Math.atan2(f.x, -f.z) * 180 / Math.PI) + 360) % 360 / 5) * 5 % 360, alt = mode === 'plane' ? ac.pos[1] : footRig.position.y - EYE;
+  return 'HDG ' + String(hd).padStart(3, '0') + '  ALT ' + (Math.round(alt * 3.281 / 10) * 10).toLocaleString('en-US') + ' FT' + (mode === 'plane' ? '  ' + Math.round((ac.out.V || 0) * 1.944) + ' KT' : ''); }
+function watchDial() {   // the resting face: the time (dim amber), a dot while a message is waiting
+  const T = dayClock(), k = T + '|' + (msgT > 0 ? 1 : 0) + '|' + (STORY.on ? storyDay() : 0); if (k === WATCH.dk) return; WATCH.dk = k;
+  const x = WATCH.dx; x.fillStyle = '#04080a'; x.fillRect(0, 0, 128, 128);
+  x.strokeStyle = '#2a4650'; x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 58, 0, 6.2832); x.stroke();
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r0 = i % 3 ? 52 : 47; x.strokeStyle = i % 3 ? '#1f343c' : '#3d6572'; x.lineWidth = i % 3 ? 2 : 3; x.beginPath(); x.moveTo(64 + Math.sin(a) * r0, 64 - Math.cos(a) * r0); x.lineTo(64 + Math.sin(a) * 56, 64 - Math.cos(a) * 56); x.stroke(); }
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd17a'; x.font = 'bold 36px monospace'; x.fillText(T, 64, 60);
+  if (STORY.on) { x.fillStyle = '#7fa9b4'; x.font = 'bold 14px monospace'; x.fillText('DAY ' + storyDay(), 64, 88); }
+  if (msgT > 0) { x.fillStyle = '#7fe0ff'; x.beginPath(); x.arc(64, 32, 5, 0, 6.2832); x.fill(); }
+  x.textBaseline = 'alphabetic'; texDirty(WATCH.dt); }
+function watchCard(force) {   // the awake card: time, wallet, status, the say() lines (grows upward from the pill)
+  const st = WATCH.stat, M = msgT > 0 ? msgPage(26) : [], T = dayClock(), k = T + '|' + DLV.cash + '|' + st + '|' + M.join('|') + '|' + (STORY.on ? 1 : 0); if (k === WATCH.ck && !force) return; WATCH.ck = k;
+  const x = wctx; x.clearRect(0, 0, 320, 160); const H = M.length ? 160 : 100, y0 = 160 - H; x.save(); x.translate(0, y0);
+  wRR(x, 3, 3, 314, H - 6, 18); x.fillStyle = 'rgba(6,14,18,0.86)'; x.fill(); x.strokeStyle = 'rgba(110,215,245,0.6)'; x.lineWidth = 3; x.stroke();
+  x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = '#bff4ff'; x.font = 'bold 44px monospace'; x.fillText(T, 16, 52);
+  x.textAlign = 'right'; x.fillStyle = '#ffd84a'; x.font = 'bold 30px monospace'; x.fillText('$' + DLV.cash.toLocaleString('en-US'), 304, 50);
+  x.fillStyle = 'rgba(110,215,245,0.35)'; x.fillRect(14, 62, 292, 2);
+  x.textAlign = 'left'; x.fillStyle = '#8fc4d2'; x.font = 'bold 17px monospace'; x.fillText(st, 16, 86, 288);
+  M.forEach((l, i) => { x.fillStyle = '#ffffff'; x.font = '19px monospace'; x.fillText(l.slice(0, 26), 16, 116 + i * 26, 288); });
+  x.restore(); texDirty(wtex); }
+function watchPill() {   // the MENU / CLOSE pill under the card
+  const o = SETP.open ? 1 : 0; if (WATCH.pk === o) return; WATCH.pk = o; const x = WBTN.x, W = 160, H = 64;
+  x.clearRect(0, 0, W, H); wRR(x, 3, 3, W - 6, H - 6, 28); x.fillStyle = o ? '#e0a92a' : '#15303a'; x.fill(); x.strokeStyle = o ? '#fff0b0' : '#6fd0ea'; x.lineWidth = 4; x.stroke();
+  x.fillStyle = o ? '#241a04' : '#bff4ff'; x.font = 'bold 32px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o ? 'CLOSE' : 'MENU', W / 2, H / 2 + 2); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; texDirty(WBTN.t); }
+function watchRedraw() {   // from drawWrist, ten times a second
+  const W = WATCH; if (!wrist.parent) return;
+  watchDial(); watchPill();
+  if (W.a > 0.01 || W.p > 0.01) { if (performance.now() - W.stT > 250) { W.stT = performance.now(); W.stat = watchStat(); } watchCard(false); }
+}
+// ---- the per-frame part: wake / sleep, the glow, the night dim, the hover panel's grow-in
+const _ease = a => a * (2 - a), _wlq = new THREE.Quaternion(), _wlq2 = new THREE.Quaternion(), _wlv = new THREE.Vector3(), _wln = new THREE.Vector3(), _wlu = new THREE.Vector3(), _wlc = new THREE.Vector3(), _wlZ = new THREE.Vector3(0, 0, 1);
+function watchLevel(dt, snap) {   // everything with text on it turns about the wrist's face normal to stand upright for your head (readable whichever way the forearm lies); the case and strap stay put
+  if (!wrist.parent || !WRIST_POSE.q0) return; const W = WATCH;
+  wrist.parent.getWorldQuaternion(_wlq).multiply(WRIST_POSE.q0); _wln.set(0, 0, 1).applyQuaternion(_wlq); _wlv.set(0, 1, 0).applyQuaternion(_wlq);
+  _wlu.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(_wlq2)); _wlu.addScaledVector(_wln, -_wln.dot(_wlu));
+  if (_wlu.lengthSq() > 0.09) { const ang = Math.atan2(_wln.dot(_wlc.copy(_wlv).cross(_wlu)), _wlv.dot(_wlu)); let d = ang - W.lv; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; W.lv += snap ? d : Math.max(-dt * 9, Math.min(dt * 9, d)); W.lv -= Math.round(W.lv / (2 * Math.PI)) * 2 * Math.PI; }
+  wrist.quaternion.copy(WRIST_POSE.q0).multiply(_wlq.setFromAxisAngle(_wlZ, W.lv)); W.dial.rotation.z = W.lv; WP.piv.rotation.z = W.lv; }
+function watchTick() {
+  const W = WATCH, now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (W.t0 || now - 14)) / 1000)); W.t0 = now;
+  const on = wristFace(), vrp = !!(SETP.open && SETP.vrp && wrist.parent);
+  if (on && !W.was) { W.g = 1; } W.was = on;
+  const ta = on ? 1 : 0, tp = vrp ? 1 : 0;
+  W.a += (ta - W.a) * Math.min(1, dt * (ta ? 14 : 8)); if (Math.abs(ta - W.a) < 0.004) W.a = ta;
+  W.p += (tp - W.p) * Math.min(1, dt * 12); if (Math.abs(tp - W.p) < 0.004) W.p = tp;
+  W.g = Math.max(0, W.g - dt * 2.5);
+  if (vrp) { if (on) W.closeT = 0; else if ((W.closeT += dt) > 4) { setpOpen(false); } } else W.closeT = 0;   // a menu left behind when the wrist drops closes itself
+  watchLevel(dt, W.a < 0.05 && W.p === 0);
+  wrist.visible = W.a > 0.01 && !!wrist.parent; wrist.scale.setScalar(0.4 + 0.6 * _ease(W.a)); wrist.updateWorldMatrix(true, false);
+  W.card.visible = !vrp; W.dial.visible = !(W.a > 0.5 && !vrp);
+  WP.piv.visible = W.p > 0.01 && !!wrist.parent; WP.piv.scale.setScalar(0.15 + 0.85 * _ease(W.p));
+  const n = TOD.night, g = W.g;   // night: nothing here may glow (the paper rules of the night-light pass apply to these unlit canvases)
+  W.dial.material.color.setScalar(Math.min(1, 0.62 * (1 - 0.72 * n) * (1 + 1.4 * g)));
+  W.card.material.color.setScalar(Math.min(1, 0.92 * (1 - 0.6 * n) * (1 + 0.35 * g))); WBTN.m.material.color.setScalar(0.9 * (1 - 0.6 * n));
+  WP.m.material.color.setScalar(0.95 * (1 - 0.5 * n)); W.hw.material.color.setScalar(0.85 * (1 - 0.5 * n));
+  if (!W.gm) { W.gm = wrist.getObjectByName('SURV_GAUGES'); if (W.gm) W.gm.position.set(0, -0.0665, 0.0165); }
+  if (vrp) { const k = WP.pg + '|' + SETP.tab + '|' + SETP.open; if (SETP.tab === "gfx" && WP.np - 1 === WP.pg) { if ((WP.perfT -= dt) <= 0) { WP.perfT = 0.5; WP.dirty = true; } }
+    const cf = !!(SETP.conf && SETP.conf.t > performance.now()); if (cf !== WP.cf) { WP.cf = cf; WP.dirty = true; } void k;
+    if (WP.dirty) wpDraw(); }
+}
+// ---- the hover panel (22 x 26 cm, 440 x 520 px = 2 px per mm): header, 6 tabs, 8 rows of 2.2 cm, a footer with PREV / NEXT / CLOSE. Pages are built from the same
+// settings table and the same actions as the old board (setpPoke), so every setting, save slot and control line is still there.
+const WP_TAB = { resume: 'GAME', save: 'SAVE', gfx: 'GRAPHICS', comfort: 'COMFORT', controls: 'CONTROLS', audio: 'AUDIO' };
+const WP_NOTE = { recentre: 'look ahead as you play, then poke (A / X too)', 'save:now': 'autosave also runs every 30 s', hxtest: 'one buzz a second, results below', hxapi: 'what every buzz uses' };
+const WP_RY = 108, WP_RH = 44, WPC = { ln: 'rgba(110,215,245,0.7)', tx: '#e2f6fa', dim: '#82aab5', acc: '#ffd04a', btn: '#16323d', hot: '#2f7f96', red: '#93301e', cy: '#bff4ff' };
+function wpPages() {
+  const T = SETP.tab, cf = SETP.conf && SETP.conf.t > performance.now() ? SETP.conf.k : '';
+  const rows = ks => ks.map(k => ({ r: GFX_OPT.findIndex(o => o[0] === k), n: 1 }));
+  const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+  const rowPages = (base, ks, extra) => { const C = chunk(rows(ks), 8).map(c => c.map((o, i) => Object.assign(o, { s: i }))), out = [];   // the settings rows 8 a page; the extras (buttons / text, slots relative to 0) follow them, on a page of their own when they do not fit
+    if (extra) { const span = Math.max(...extra.map(e => e.s + e.n)), last = C[C.length - 1], k0 = last ? last.length : 8; if (last && k0 + span <= 8) extra.forEach(e => last.push(Object.assign(e, { s: e.s + k0 }))); else C.push(extra); }
+    C.forEach(c => out.push(Object.assign(c, { name: base, num: 1 }))); return out; };
+  const B = (id, lab, s, n, o) => Object.assign({ b: id, lab, s, n: n || 1 }, o), X = (lines, s, n, o) => Object.assign({ x: lines, s, n: n || 1 }, o), P = (name, items) => Object.assign(items, { name });
+  const pages = [], story = STORY.on ? 'THIS GAME: STORY - DAY ' + storyDay() + ', $' + storyOwed().toLocaleString('en-US') + ' OWED' : 'THIS GAME: FREE PLAY (NO STORY)';
+  if (T === 'resume') pages.push(P('GAME', [B('close', 'RESUME', 0, 2, { big: 1 }), B('restart', cf === 'restart' ? 'AGAIN: RESTART' : 'RESTART FLIGHT', 2, 2, { tone: cf === 'restart' ? 'red' : '' }),
+    X(wrapText(SETP.rhint ? SETP.rhint() : 'Back to the home strip, cold and dark. Poke twice.', 44), 4, 2, { f: 13 }), X([story], 6, 1, { f: 13 }), X(['Saves and settings are kept in this browser.'], 7, 1, { f: 12, c: WPC.dim })]));
+  else if (T === 'save') {
+    const A = svInfo(SAVE_KEY);
+    pages.push(P('SAVE / LOAD', [B('save:now', 'SAVE NOW', 0), B('save:load', 'LOAD LAST SAVE', 1), X(['AUTOSAVE  ' + (A ? A.txt : 'none yet')], 2, 1, { f: 14, c: WPC.cy }),
+      X(['Saves itself every 30 s, after each job step, on', 'landing and when you take the headset off.'], 3, 1, { f: 12, c: WPC.dim }),
+      B('new', cf === 'new' ? 'AGAIN: START' : 'NEW STORY', 4, 2, { h: 0, tone: cf === 'new' ? 'red' : '' }), B('new:free', cf === 'new:free' ? 'AGAIN: START' : 'NEW FREE PLAY', 4, 2, { h: 1, tone: cf === 'new:free' ? 'red' : '' }),
+      X([story], 6, 1, { f: 12 }), NOSAVE ? X(['SAVING IS OFF IN THIS SESSION (?nosave)'], 7, 1, { f: 13, c: '#ff8a70' }) : X(['A load or a new game resets in place: you stay in VR.'], 7, 1, { f: 12, c: WPC.dim })]));
+    const S = []; for (let n = 1; n <= 3; n++) { const I = svInfo(svSlotKey(n)), s0 = (n - 1) * 2;
+      S.push(X(['SLOT ' + n + '   ' + (I ? I.txt : 'EMPTY')], s0, 1, { f: 14, c: I ? WPC.tx : WPC.dim }), B('slot:' + n, 'SAVE HERE', s0 + 1, 1, { h: 0 }));
+      if (I) S.push(B('load:' + n, cf === 'load:' + n ? 'AGAIN: LOAD' : 'LOAD', s0 + 1, 1, { h: 1, tone: cf === 'load:' + n ? 'red' : '' })); }
+    S.push(X(['Poke SAVE HERE to keep this game in a slot;', 'LOAD asks twice.'], 6, 2, { f: 12, c: WPC.dim })); pages.push(P('SLOTS', S)); }
+  else if (T === 'gfx') { pages.push(...rowPages('GRAPHICS', MENU_ROWS.gfx));
+    const PB = (GQ.pc ? ['PERFORMANCE', 'BALANCED', 'QUALITY', 'PC ULTRA'] : ['PERFORMANCE', 'BALANCED', 'QUALITY']).map((n, i) => B(n, n, i, 1, {})); pages.push(P('PRESETS + PERF', PB.concat([{ perf: 1, s: 4, n: 4 }]))); }   // (GFX rows, then the presets)
+  else if (T === 'comfort') pages.push(...rowPages('COMFORT', MENU_ROWS.comfort, [B('recentre', 'RECENTRE + SET HEIGHT', 0, 1)]));
+  else if (T === 'controls') { pages.push(...rowPages('CONTROLS', MENU_ROWS.controls, [B('hxtest', HXT.on ? 'TESTING ' + HXT.i + '/8' : 'HAPTICS TEST', 0, 1, { h: 0 }), B('hxapi', 'API: ' + HX.API_N[HX.api], 0, 1, { h: 1 }), { hxt: 1, s: 1, n: 5 }]));
+    pages.push(Object.assign([X(['QUEST CONTROLLERS'], 0, 1, { f: 15, bold: 1, c: WPC.cy }), X(MENU_HELP.concat(['Dominant hand: the watch is on the other wrist.']), 0, 8, { f: 13, mono: 1, lh: 28, oy: 34 })], { name: 'CONTROLS', num: 1 })); }
+  else if (T === 'audio') pages.push(...rowPages('AUDIO', MENU_ROWS.audio));
+  const tot = pages.filter(p => p.num).length; if (tot > 1) pages.filter(p => p.num).forEach((p, i) => { p.name += ' ' + (i + 1) + '/' + tot; });   // GRAPHICS 1/3 ... (the presets page has its own name)
+  return pages;
+}
+function wpDraw() {
+  WP.dirty = false; const x = WP.x, CW = WP.CW, CH = WP.CH, H = WP.hits = [], pages = wpPages(); WP.np = pages.length; if (!pages.length) return;
+  WP.pg = ((WP.pg % pages.length) + pages.length) % pages.length; const items = pages[WP.pg];
+  x.clearRect(0, 0, CW, CH); wRR(x, 2, 2, CW - 4, CH - 4, 24); x.fillStyle = 'rgba(6,13,17,0.97)'; x.fill(); x.strokeStyle = WPC.ln; x.lineWidth = 3; x.stroke();
+  const hit = (X, Y, W, Hh, id) => H.push({ x: X, y: Y, w: W, h: Hh, id }), tx = (s, X, Y, f, c, al, mw, fam) => { x.font = f; x.fillStyle = c; x.textAlign = al || 'left'; x.fillText(s, X, Y, mw); x.textAlign = 'left'; void fam; };
+  const btn = (X, Y, W, Hh, lab, on, col, f) => { wRR(x, X, Y, W, Hh, 10); x.fillStyle = on ? WPC.hot : col || WPC.btn; x.fill(); x.strokeStyle = on ? '#d8f6ff' : 'rgba(110,215,245,0.55)'; x.lineWidth = 2; x.stroke();
+    tx(lab, X + W / 2, Y + Hh / 2 + 6, 'bold ' + (f || 17) + 'px sans-serif', on ? '#04141a' : WPC.tx, 'center', W - 10); };
+  // header: time + wallet on the left, the message (or the status line) on the right
+  const M = msgT > 0 ? msgPage(30) : [];
+  tx(dayClock(), 16, 30, 'bold 26px monospace', WPC.cy); tx('$' + DLV.cash.toLocaleString('en-US'), 16, 48, 'bold 15px monospace', WPC.acc);
+  if (M.length) M.forEach((l, i) => tx(l.slice(0, 30), 132, 24 + i * 20, '15px monospace', '#ffffff', 'left', 300));
+  else { tx(WATCH.stat || watchStat(), 132, 24, '13px monospace', WPC.dim, 'left', 300); tx(BP_VERSION, 132, 46, 'bold 13px monospace', WPC.dim); }
+  // tabs
+  const tw = (CW - 16) / MENU_TABS.length; MENU_TABS.forEach(([id], i) => { const X0 = 8 + i * tw, on = SETP.tab === id;
+    wRR(x, X0 + 1.5, 54, tw - 3, 50, 9); x.fillStyle = on ? WPC.hot : '#0f232b'; x.fill(); x.strokeStyle = on ? '#d8f6ff' : 'rgba(110,215,245,0.4)'; x.lineWidth = 2; x.stroke();
+    tx(WP_TAB[id], X0 + tw / 2, 85, 'bold 14px sans-serif', on ? '#04141a' : WPC.tx, 'center', tw - 6); hit(X0, 48, tw, 58, 'tab:' + id); });   // v1.31.3 3 cm tall, 3.6 cm wide targets
+  // the page body
+  for (const it of items) { const Y = WP_RY + it.s * WP_RH, Hh = it.n * WP_RH;
+    if (it.r !== undefined) { const gi = it.r, [k, lab] = GFX_OPT[gi], ch = k !== 'hx' && GFX[k] !== GFX_DEF[k], lt = SETP.lit === gi;
+      if (lt) { wRR(x, 6, Y + 1, CW - 12, WP_RH - 2, 8); x.fillStyle = 'rgba(80,170,200,0.18)'; x.fill(); }
+      tx(lab, 16, Y + 28, 'bold 16px sans-serif', WPC.tx, 'left', 214);
+      wRR(x, 236, Y + 4, 196, 36, 9); x.fillStyle = lt ? WPC.hot : WPC.btn; x.fill(); x.strokeStyle = ch ? WPC.acc : 'rgba(110,215,245,0.5)'; x.lineWidth = ch ? 3 : 2; x.stroke();
+      tx(gfxLabel(k), 334, Y + 29, 'bold 16px sans-serif', lt ? '#04141a' : WPC.tx, 'center', 176); hit(8, Y, CW - 16, WP_RH, gi); }
+    else if (it.b) { const half = it.h === 0 || it.h === 1, bx = half ? 8 + it.h * 216 : 8, bw = half ? 208 : CW - 16;
+      btn(bx, Y + 3, bw, Hh - 6, it.lab, SETP.lit === it.b, it.tone === 'red' ? WPC.red : null, it.big ? 26 : 17); hit(bx, Y + 3, bw, Hh - 6, it.b); }
+    else if (it.x) { const lh = it.lh || (it.f || 13) + 3, f = (it.bold ? 'bold ' : '') + (it.f || 13) + 'px ' + (it.mono ? 'monospace' : 'sans-serif');
+      it.x.forEach((l, i) => tx(l, 16 + (it.ox || 0), Y + (it.oy || 0) + (it.f || 13) + 3 + i * lh, f, it.c || WPC.tx, 'left', CW - 32 - (it.ox || 0))); }
+    else if (it.perf) { let yy = Y + 18; perfLines().forEach(([t, c], i) => { const parts = i === 2 ? t.split(/\s{3,}/) : [t]; parts.forEach((q, j) => { tx(q, 14, yy, (i ? '' : 'bold ') + '12.5px monospace', i === 0 ? (c === '#9a2a1a' ? '#ff8a70' : '#8fe08a') : j ? WPC.dim : WPC.tx, 'left', CW - 28); yy += 18; }); yy += 6; }); }
+    else if (it.hxt) { const L = HXT.env || ['TEST: each API on each hand, 1 s apart.', 'API: what every buzz uses (ALL = all that exist).']; let yy = Y + 14;
+      for (let i = 0; i < L.length && i < 3; i++, yy += 16) tx(L[i], 16, yy, '11px monospace', WPC.tx, 'left', CW - 32);
+      if (HXT.S.length) for (let p = 0; p < 4; p++, yy += 15) tx((p + 1) + ' ' + HXT.PN[p].padEnd(11) + ' L ' + (HXT.R['left' + p] || '-').padEnd(15) + ' R ' + (HXT.R['right' + p] || '-'), 16, yy, '11px monospace', WPC.dim, 'left', CW - 32);
+      if (HXT.v1) { tx(HXT.v1, 16, yy + 4, '11px monospace', WPC.tx, 'left', CW - 32); const v2 = HXT.v2 || ''; tx(v2, 16, yy + 20, 'bold 11px monospace', v2 === 'MOTORS FOUND' ? '#8fe08a' : '#ff9a80', 'left', CW - 32); } } }
+  // footer: PREV / NEXT, page name + the note of the setting you just changed, CLOSE
+  const many = pages.length > 1, FY = 462;
+  btn(8, FY, 66, 48, '< PREV', false, many ? null : '#0c1a20', 14); btn(78, FY, 66, 48, 'NEXT >', false, many ? null : '#0c1a20', 14); if (many) { hit(8, FY, 66, 48, 'wp:prev'); hit(78, FY, 66, 48, 'wp:next'); }
+  tx(pages[WP.pg].name + (many && !/\d\/\d/.test(pages[WP.pg].name) ? '  ' + (WP.pg + 1) + '/' + pages.length : ''), 152 + 90, FY + 20, 'bold 13px sans-serif', WPC.cy, 'center', 190);
+  const nt = typeof SETP.lit === 'number' && SETP.lit >= 0 ? GFX_OPT[SETP.lit][4] : WP_NOTE[SETP.lit] || ''; if (nt) tx(nt, 152 + 90, FY + 38, '11px sans-serif', WPC.dim, 'center', 190);
+  btn(CW - 8 - 84, FY, 84, 48, 'CLOSE', false, '#3a1e18', 15); hit(CW - 8 - 84, FY, 84, 48, 'close');
+  texDirty(WP.t); }
+function wpPokeUV(u, v, i) {
+  let r = null; for (const h of WP.hits) if (u >= h.x && u < h.x + h.w && v >= h.y && v < h.y + h.h) { r = h.id; break; } if (r === null) return;
+  if (grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui');
+  if (r === 'wp:prev' || r === 'wp:next') { WP.pg += r === 'wp:next' ? 1 : -1; SETP.lit = -1; sfx('click'); wpDraw(); return; }
+  if (typeof r === 'string' && r.startsWith('tab:') && r.slice(4) !== SETP.tab) WP.pg = 0;
+  setpPoke(r); }
 const SETP_ROW = i => (MENU_ROWS[SETP.tab] || '').length > 20 ? { X: i < 11 ? 30 : 527, Y: 92 + (i % 11) * 44 } : { X: i < 10 ? 30 : 527, Y: 96 + (i % 10) * 48 };   // v0.48: 10 rows a column (v1.21.0 the GRAPHICS tab: 11 at 44 px)
 // v0.68.1 the MENU board: tabs along the top (RESUME, SAVE / LOAD, GRAPHICS, COMFORT, CONTROLS, AUDIO), big poke / point targets, CLOSE bottom right.
 // Poke with a fingertip or point either controller at it and pull the trigger. Desktop: the same board in a page overlay (Esc / F2), clicked with the mouse.
@@ -14671,7 +14855,7 @@ const MENU_ROWS = { gfx: ['scale', 'fov', 'terr', 'ground', 'gtex', 'trees', 'fo
 const MENU_TAB = i => ({ X: 22 + i * 146, W: 140 });   // (v0.91.1 narrower: the version sits at the right of the tab row)
 const MENU_SLOT = n => 76 + (n - 1) * 128;   // a manual slot's box top (right column)
 const MENU_HELP = ['TRIGGER  fire / brake / next page', 'GRIP  grab (stick, throttle, knobs, cargo)', 'A / X  recentre + set height', 'B  tap: rifle lever / hold: grab ray', 'Y  climb in / out (left rifle: lever)',
-  'LEFT STICK  walk (click: run)', 'RIGHT STICK  turn / crouch', 'WRIST TO FACE  MENU button', 'DESKTOP  Esc or F2 menu, ` old list', 'Full list: CONTROLS.md / the GUIDE book'];
+  'LEFT STICK  walk (click: run)', 'RIGHT STICK  turn / crouch', 'WRIST TO FACE  watch wakes: MENU', 'DESKTOP  Esc or F2 menu, ` old list', 'Full list: CONTROLS.md / the GUIDE book'];
 // v1.12.0 A NEW STORY / LOAD IN A HEADSET WITHOUT LEAVING VR. The menu used to reload the page (SV_RELOAD), and a reload ends the XR session.
 // In a headset the game now resets in place: hands let go, the flight resets cold and dark, every module loads the save (or null = a new game) exactly as at boot.
 function svInPlace(fresh, story) {
@@ -14745,12 +14929,14 @@ function setpHit(u, v) {   // canvas px -> a GFX_OPT row index, a button id, 'ta
   return null;
 }
 function setpOpen(on = !SETP.open, desk = !renderer.xr.isPresenting && !HANDS.force) {
-  SETP.open = on; SETP.m.visible = on && !desk; SETP.arm[0] = SETP.arm[1] = false; SETP.lit = -1; SETP.conf = null; SETP.deskShow(on && desk);
-  if (on && !desk) {   // half a metre in front of your face, a little low, square to you (it stays put in the rig - cockpit or on foot)
+  const wp = on && !desk && !!wrist.parent;   // v1.32.0 in a headset with the watch on: the compact panel over the wrist (no wrist = the old board in front of you)
+  if (wp && !SETP.open) WP.pg = 0;
+  SETP.open = on; SETP.vrp = wp; SETP.m.visible = on && !desk && !wp; SETP.arm[0] = SETP.arm[1] = false; SETP.lit = -1; SETP.conf = null; SETP.deskShow(on && desk); WP.closeT = 0; WATCH.closeT = 0;
+  if (on && !desk && !wp) {   // half a metre in front of your face, a little low, square to you (it stays put in the rig - cockpit or on foot)
     camera.updateMatrix(); _spL.set(0, 0, -1).applyQuaternion(camera.quaternion); _spL.y = 0; if (_spL.lengthSq() < 1e-4) _spL.set(0, 0, -1); _spL.normalize();
     SETP.m.position.copy(camera.position).addScaledVector(_spL, 0.55); SETP.m.position.y -= 0.12; SETP.m.rotation.set(-0.25, Math.atan2(-_spL.x, -_spL.z), 0, 'YXZ'); SETP.m.updateMatrixWorld(true); }
   if (on) setpDraw();
-  sfx('click'); wristKey = '';
+  sfx('click');
 }
 function setpConfirm(k) { const now = performance.now(); if (SETP.conf && SETP.conf.k === k && SETP.conf.t > now) { SETP.conf = null; return true; } SETP.conf = { k, t: now + 4000 }; say('POKE AGAIN TO CONFIRM'); return false; }
 function setpPoke(r) {
@@ -14775,34 +14961,39 @@ function setpPokeUV(u, v, i) { const r = setpHit(u, v); if (r !== null) { setpPo
 const XRC = [0, 1].map(i => { const c = renderer.xr.getController(i); xrOffset.add(c); return c; });   // v0.68.1 the controllers' pointing rays (for the menu)
 const MRAY = [0, 1].map(() => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.008, 12), new THREE.MeshBasicMaterial({ color: 0xff7a1a, depthTest: false })); d.renderOrder = 999; d.visible = false; d.userData.noBatch = true; SETP.m.add(d); return d; });
 const _mrO = new THREE.Vector3(), _mrD = new THREE.Vector3(), _mrQ = new THREE.Quaternion();
-function setpRay(i) {   // point a controller at the board: a dot where it lands; trigger = poke there
-  const g = grips[i], gp = g?.userData.src?.gamepad, c = XRC[i]; MRAY[i].visible = false; if (!SETP.open || !SETP.m.visible || !gp) { SETP.trg[i] = !!gp?.buttons[0]?.pressed; return; }
+function setpRay(i, pm) {   // point a controller at the board / panel: a dot where it lands; trigger = poke there
+  const g = grips[i], gp = g?.userData.src?.gamepad, c = XRC[i]; MRAY[i].visible = false; if (!SETP.open || !pm || !gp) { SETP.trg[i] = !!gp?.buttons[0]?.pressed; return; }
+  if (MRAY[i].parent !== pm.m) pm.m.add(MRAY[i]);
   const src = window.__ray && window.__ray[i] ? window.__ray[i] : null; if (src) { _mrO.copy(src.o); _mrD.copy(src.d); } else { c.updateWorldMatrix(true, false); c.getWorldPosition(_mrO); _mrD.set(0, 0, -1).applyQuaternion(c.getWorldQuaternion(_mrQ)); }
-  SETP.m.worldToLocal(_mrO); _mrD.applyQuaternion(_mrQ.copy(SETP.m.getWorldQuaternion(_mrQ)).invert());
+  pm.m.worldToLocal(_mrO); _mrD.applyQuaternion(_mrQ.copy(pm.m.getWorldQuaternion(_mrQ)).invert());
   const pr = !!gp.buttons[0]?.pressed, edge = pr && !SETP.trg[i]; SETP.trg[i] = pr;
   if (_mrD.z >= -1e-4 || _mrO.z <= 0) return; const t = -_mrO.z / _mrD.z; if (t > 3) return; const hx = _mrO.x + _mrD.x * t, hy = _mrO.y + _mrD.y * t;
-  const u = (hx / SETP.W + 0.5) * 1024, v = (0.5 - hy / SETP.H) * 640; if (u < 0 || u > 1024 || v < 0 || v > 640) return;
-  MRAY[i].position.set(hx, hy, 0.004); MRAY[i].visible = true; if (edge) setpPokeUV(u, v, i);
+  const CW = pm.CW || 1024, CH = pm.CH || 640, u = (hx / pm.W + 0.5) * CW, v = (0.5 - hy / pm.H) * CH; if (u < 0 || u > CW || v < 0 || v > CH) return;
+  MRAY[i].position.set(hx, hy, 0.004); MRAY[i].visible = true; if (edge && (pm !== WP || WATCH.p > 0.6)) (pm === WP ? wpPokeUV : setpPokeUV)(u, v, i);
 }
 function setpTick() {   // after updateHands (fingertips are this frame's)
-  setpPerf(1 / 72); wristFace();
+  setpPerf(1 / 72); watchTick();
   if (!HANDS.st.length) return;
-  for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; setpRay(i); if (!st.vis) continue;
+  const pm = SETP.open ? (SETP.vrp ? WP : SETP.m.visible ? SETP : null) : null; if (pm === WP) WP.m.updateWorldMatrix(true, false);
+  for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; setpRay(i, pm); if (!st.vis) continue;
     const poker = st.right === !GFX.hand;   // v0.68.1 the dominant hand pokes, the watch rides the other wrist
     if (!poker && !wrist.parent) continue;
-    if (poker && wrist.parent && WBTN.on) {   // the wrist screen rides the other grip; the finger pokes its MENU button (v0.62: only while the wrist faces you)
-      wrist.worldToLocal(_spL.copy(st.tip));
+    if (poker && wrist.parent && WBTN.on) {   // the watch rides the other grip; the finger pokes its MENU pill (v0.62: only while the wrist faces you)
+      wrist.worldToLocal(_spL.copy(st.tip)); const dz = _spL.z - WBTN.m.position.z, act = WATCH.a > 0.8;   // v1.31.3 the pill is inert while it is still growing in
       const inR = Math.abs(_spL.x - WBTN.m.position.x) < WBTN.W && Math.abs(_spL.y - WBTN.m.position.y) < WBTN.H;
-      if (!SETP.wArm && (!inR || _spL.z > 0.03)) SETP.wArm = true;
-      if (SETP.wArm && inR && _spL.z < 0.01 && _spL.z > -0.03) { SETP.wArm = false; setpOpen(!SETP.open, false); if (grips[i]) HX.pulse(grips[i], 0.5, 18, 'ui'); continue; } }
-    if (!SETP.open || !SETP.m.visible) continue;
-    SETP.m.worldToLocal(_spL.copy(st.tip));
-    const u = (_spL.x / SETP.W + 0.5) * 1024, v = (0.5 - _spL.y / SETP.H) * 640, on = u > 0 && u < 1024 && v > 0 && v < 640;
+      if (!SETP.wArm && (!inR || dz > 0.03)) SETP.wArm = true;
+      if (!act && inR && dz < 0.03) SETP.wArm = false;   // a finger already there while it grows in does not press it
+      if (act && SETP.wArm && inR && dz < 0.01 && dz > -0.03) { SETP.wArm = false; setpOpen(!SETP.open, false); if (grips[i]) HX.pulse(grips[i], 0.5, 18, 'ui'); continue; } }
+    if (!pm) continue;
+    pm.m.worldToLocal(_spL.copy(st.tip));
+    const CW = pm.CW || 1024, CH = pm.CH || 640, u = (_spL.x / pm.W + 0.5) * CW, v = (0.5 - _spL.y / pm.H) * CH, on = u > 0 && u < CW && v > 0 && v < CH;
     if (!SETP.arm[i] && (!on || _spL.z > 0.03)) SETP.arm[i] = true;
-    if (SETP.arm[i] && on && _spL.z < 0.008 && _spL.z > -0.04) { SETP.arm[i] = false; setpPokeUV(u, v, i); }
+    if (SETP.arm[i] && on && _spL.z < 0.008 && _spL.z > -0.04 && (pm !== WP || WATCH.p > 0.6)) { SETP.arm[i] = false; (pm === WP ? wpPokeUV : setpPokeUV)(u, v, i); }
+    else if (!SETP.arm[i] && pm === WP && on && v > 46 && v < 106 && _spL.z < 0.008 && _spL.z > -0.04 && WATCH.p > 0.6) {   // v1.31.3 slide the pressed fingertip along the tab strip: each new tab opens without lifting off
+      const h = WP.hits.find(q => u >= q.x && u < q.x + q.w && v >= q.y && v < q.y + q.h); if (h && typeof h.id === 'string' && h.id.startsWith('tab:') && h.id.slice(4) !== SETP.tab) wpPokeUV(u, v, i); }
   }
 }
-function wristAttach() { const want = GFX.hand ? 'right' : 'left'; for (const g of grips) if (g.userData.src?.handedness === want && wrist.parent !== g) { g.add(wrist); wristPose(want === 'left' ? -1 : 1); } }   // v0.68.1 the watch on your off hand
+function wristAttach() { const want = GFX.hand ? 'right' : 'left'; for (const g of grips) if (g.userData.src?.handedness === want && wrist.parent !== g) { g.add(wrist); for (const e of WRIST_EXTRA) g.add(e[0]); wristPose(want === 'left' ? -1 : 1); } }   // v0.68.1 the watch on your off hand
 // desktop: the same board as a page overlay (Esc / F2), mouse clicks
 SETP.deskShow = on => { if (!on) { if (SETP.desk) SETP.desk.remove(); SETP.desk = null; return; } if (SETP.desk) return;
   if (document.pointerLockElement) { GQ.selfUnlock = true; document.exitPointerLock(); }
@@ -17865,6 +18056,7 @@ const CRX = (() => {
     setpBtn(x, 262, 430, 500, 80, cf ? 'AGAIN: RESTART' : 'RESTART FLIGHT', SETP.lit === 'restart', cf ? '#9a2a1a' : '#5a4630');
     x.font = '15px Georgia, serif'; x.fillStyle = '#6a5638'; x.textAlign = 'center'; x.fillText(ac.crashed ? 'After a crash: recovery to the home strip, ' + money(recCost(false)) + ' on the account.' : 'Back to the home strip, cold and dark (fuel and cash kept). Poke twice.', 512, 540); x.textAlign = 'left';
     if (SETP.desk) SETP.deskDraw(); texDirty(SETP.t); };
+  SETP.rhint = () => ac.crashed ? 'After a crash: recovery to the home strip, ' + money(recCost(false)) + ' on the account.' : 'Back to the home strip, cold and dark (fuel and cash kept). Poke twice.';   // v1.32.0 (the watch panel shows it too)
   const setpHit0 = setpHit; setpHit = (u, v) => (SETP.tab === 'resume' && u > 262 && u < 762 && v > 430 && v < 510) ? 'restart' : setpHit0(u, v);
   const setpPoke0 = setpPoke; setpPoke = r => { if (r !== 'restart') return setpPoke0(r); SETP.lit = r; if (!setpConfirm('restart')) { setpDraw(); return; } setpOpen(false); X.restart(); };
   { const i = MENU_HELP.findIndex(l => /reset flight/i.test(l)); if (i >= 0) MENU_HELP[i] = 'B  rifle lever (RESTART: MENU > RESUME)'; }
@@ -18893,6 +19085,7 @@ function hxtDraw(x) {
   if (HXT.v1) { x.fillText(HXT.v1, 527, 606, 290); x.fillStyle = HXT.v2 === 'MOTORS FOUND' ? '#2a5a1e' : '#8a2a12'; x.font = 'bold 12px monospace'; const v2 = HXT.v2, j = v2.indexOf(' - '); if (j < 0) x.fillText(v2, 527, 622, 290); else { x.fillText(v2.slice(0, j), 527, 621, 290); x.fillText(v2.slice(j + 3), 527, 635, 290); } }   // v1.14.1 the browser + verdict
 }
 HX.tick = (orig => dt => { orig(dt); if (HXT.on) hxtTick(); })(HX.tick);
+{ const setpDraw1 = setpDraw; setpDraw = () => { if (SETP.vrp && SETP.open) { WP.dirty = true; if (WP.piv.visible || WATCH.p > 0 || WP.root.parent) wpDraw(); return; } setpDraw1(); }; }   // v1.32.0 VR: the wrist panel is the menu (the old board is the fallback with no watch, and the desktop page)
 
 // ---- what a hand holds (for the grab / let-go ticks and the ray)
 function inHeld(g) { return pkBusy(g) || packHold(g) || STORY.heldG === g; }

@@ -547,9 +547,9 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 - **Day and night (v0.96):** the clock runs. **Settings > Day length** is 24 / 48 (default) / 96 real minutes for a whole day and night, or FIXED. **Time of day** sets the clock. The time is on your wrist, after the speed.
 
 ## Menu (v0.68.1)
-- **Open it:** in VR, turn your watch wrist to your face and poke the gold MENU button. On desktop, press **Esc** (or **F2**); letting go of mouse-look with Esc opens it too. Close it with CLOSE, RESUME, MENU again, or Esc.
-- **Pointing:** poke the board with your dominant index finger, or point a controller at it (an orange dot shows where) and pull the trigger. The rifle doesn't fire while the menu is open. On desktop, click.
-- Tabs along the top (the board remembers the last one, `bp_menutab`):
+- **Open it:** in VR, turn your watch wrist to your face (the watch wakes) and poke the little MENU pill under its card; the menu opens as a compact panel hovering over your wrist (v1.31.3). On desktop, press **Esc** (or **F2**); letting go of mouse-look with Esc opens it too. Close it with CLOSE, RESUME, MENU again, or Esc.
+- **Pointing:** poke the panel (or the old board) with your dominant index finger, or point a controller at it (an orange dot shows where) and pull the trigger. The rifle doesn't fire while the menu is open. On desktop, click.
+- Tabs along the top (the menu remembers the last one, `bp_menutab`). On the wrist panel each tab can have several pages: use PREV / NEXT at the bottom. Poking GAME again closes it:
   - **RESUME:** one big button back to the game.
   - **SAVE / LOAD:** SAVE NOW (the autosave), LOAD LAST SAVE, and 3 slots. Each slot shows its date and time, the nearest strip and your cash, with SAVE HERE and LOAD. The autosave line shows the same. NEW GAME wipes the autosave and starts again. NEW GAME, LOAD, and SAVE HERE over a used slot all ask you to poke again within 4 s to confirm. Loading restarts the page, so in VR press ENTER VR again.
   - **GRAPHICS:** every graphics row, plus the PERFORMANCE / BALANCED / QUALITY presets and the PERF strip.
@@ -560,7 +560,8 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 - ` (backquote) still opens the old desktop settings list.
 
 ## Settings
-- **VR:** turn the inside of your left wrist to your face, as if checking a watch worn face-in. A gold **MENU** button appears under the wrist screen (v0.62); poke it with your right index finger. The MENU board (v0.68.1, tabs above) opens half a metre in front of you. Poke a row to step it to the next value, and poke CLOSE (or MENU again) to close it.
+- **VR (v1.31.3, the wrist watch):** your left wrist wears a watch (case, strap, glass face). At rest it is a dim round dial with the in-game time. Turn the inside of the wrist to your face, as if checking a watch worn face-in: the dial glows briefly and a card grows out of it with the time, your cash, `HDG / ALT / KT` and the messages; a small **MENU** pill sits under it (poke it with your dominant index finger). The MENU panel (tabs above, 22 x 26 cm) hovers over the wrist. Poke a row to step it to the next value, PREV / NEXT turn its pages, and poke CLOSE (or the amber pill again) to close it. Look away for 4 s and a menu left open closes itself. If no watch is on a wrist, the old 0.8 x 0.5 m board opens in front of you instead.
+  - The rules below (v0.77.x) still describe when the watch wakes and sleeps; the screen layout they mention is now the card.
   - v0.77.4: the watch is on the **inside** of your wrist (palm side). Turn your palm up toward your face to see it: it shows when it faces you within about 45° and is within 0.6 m of the headset, and hides past about 57° or 65 cm. The back of the wrist, the stick and the throttle never bring it up.
   - v0.77.15: the wrist screen is turned 90°. On the left wrist it's turned clockwise as you look at it, and on the right wrist (left-handed setting) it's the mirror image. It now reads across the wrist with its top toward your fingers, so raise your forearm (fingers up, palm toward you) to read it upright. The MENU button is still just below it, toward your elbow.
   - It stays until you turn more than about 68° away or move past 0.75 m, so it doesn't flicker at the edge.
@@ -607,7 +608,7 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 - `?nosave` plays without saving. `?plane` starts a new game in the seat instead of beside the Cub.
 
 ## Frame rate (v0.48)
-- Poke the wrist MENU button to open **Settings**. The button and the "MENU BELOW" hint on the watch only show while you turn the wrist to your face (v0.68); the status lines are always there. A live **PERF** strip sits above it, updated twice a second:
+- Poke the wrist MENU pill to open **Settings** (GRAPHICS tab, last page). The pill and the card only show while you turn the wrist to your face (v0.68, v1.31.3); the dim dial and the survival gauges are always there. A live **PERF** strip sits above it, updated twice a second:
   - line 1: fps, frame ms (and the worst frame), CPU ms, draw calls and triangles; green means on budget, red means over;
   - line 2: the foveation the XR layer reports (`FFR 1.00`, or `UNSUPPORTED`), the layer type and its framebuffer size, the refresh rate (and what the headset offers), MSAA and the render scale;
   - line 3: what Auto quality is doing (step, view %, forest % / distance %, shadow rate), how many scenery instances are drawn, and whether the ground is vertex-lit.
@@ -638,7 +639,7 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 |---|---|
 | Buy the rifle ($180) or binoculars ($45) (v1.22.0, grip v1.23.0) | Dry Fork hardware: on a free-standing rack on the customer side of the counter, with paper price tags (a box of ammo sits on the same rack). VR: grab an item and it sits in a Pose Lab hand grip (it stays in your hand through the motion); poke it to put it on the counter, then poke the bell to pay. Desktop: look at it and press **E**, then **E** on the bell (unchanged). The rifle is then slung on your back (T), the binoculars on your belt (V) |
 | Reload | Bring a round to the gate and it loads (empty action: it chambers). A / X near the gate still loads too |
-| Wrist watch | Money, MENU, survival gauges. Everything else (jobs, fuel, engine, clock, warnings) is on the clipboard's JOBS page |
+| Wrist watch (v1.31.3) | Time, money, heading / altitude / speed, messages, MENU, survival gauges. Everything else (jobs, fuel, engine, clock, warnings) is on the clipboard's JOBS page |
 | Bushes | Settings > Graphics: Tree density and 2D density now thin and thicken the 2D bushes too |
 | Home cabin | The door faces the strip (west); the rack, crate, camera stand and yard moved with it |
 
