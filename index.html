@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.3';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.5';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -10569,17 +10569,65 @@ function cmpToast() {   // one at a time, 3 s apart: a chime + a short line
   if (!CMP.q.length || CMP.clock < CMP.tq) return; const i = CMP.q.shift(), rec = LAWN.items[i]; CMP.tq = CMP.clock + 3;
   sfx('spot'); say('NEW SPECIES: ' + rec.name + ' (' + CMP.n + '/' + CMP.n0() + ')' + (CMP.first ? '' : ' - FIELD GUIDE, PAGE ' + (CMP.P0 + rec.i + 1))); CMP.first = true;
 }
+// ---- v1.31.4 the pointing gesture: the controller / finger ray only spots while you are POINTING ----
+// Tracked hands: the index finger straight (chord / path of its three bones >= 0.9) with the middle, ring and little fingers curled (<= 0.75); the thumb is ignored (out or tucked).
+// Controllers (the Quest point pose): the grip squeezed (the other three fingers closed) with the index finger OFF the trigger: not pressed and not resting on it (the capacitive
+// touch, when the runtime reports it; one that does not report touch leaves it false, so the rule falls back to grip squeezed + trigger not pressed). The hand must be free
+// (not carrying, aiming, gripping a control or a held item - st.mode 'free'), and the pose has to hold for 0.12 s. A subtle ray shows only while you point.
+CMP.PT = { on: [false, false], hy: [false, false], dw: [0, 0], vis: [0, 0], len: [3, 3], t: [0, 0], ext: [[0, 0, 0, 0], [0, 0, 0, 0]], touch: [false, false], mode: ['', ''], o: [GV3(0, 0, 0), GV3(0, 0, 0)], d: [GV3(0, 0, -1), GV3(0, 0, -1)],
+  DWELL: 0.12, GRIP_IN: 0.6, GRIP_OUT: 0.35, TRIG: 0.05, EXT_IN: 0.9, EXT_OUT: 0.85, CURL_IN: 0.75, CURL_OUT: 0.82, RAYL: 3, rays: [null, null] };
+function cmpFinger(st, f) {   // how straight finger f (0 index, 1 middle, 2 ring, 3 little) is on a tracked hand: chord / path length of its 3 bones, about 1 straight, about 0.5 curled into the palm
+  const k = 2 + f * 3, a = st.cap[k], b = st.cap[k + 1], c = st.cap[k + 2];
+  const l = hyp(a.e.x - a.s.x, a.e.y - a.s.y, a.e.z - a.s.z) + hyp(b.e.x - b.s.x, b.e.y - b.s.y, b.e.z - b.s.z) + hyp(c.e.x - c.s.x, c.e.y - c.s.y, c.e.z - c.s.z);
+  return l > 1e-4 ? hyp(c.e.x - a.s.x, c.e.y - a.s.y, c.e.z - a.s.z) / l : 0;
+}
+function cmpPointRaw(h) {   // is hand h in the pointing pose right now (the pose only, no dwell)? sets CMP.PT.mode / ext / touch for the tests and the HUD
+  const P = CMP.PT, st = HANDS.st[h], src = grips[h].userData.src, was = P.hy[h]; P.mode[h] = '';
+  if (!st || !src || !st.vis || packHold(grips[h])) return false;
+  if (st.tracked) {
+    const e = P.ext[h]; for (let f = 0; f < 4; f++) e[f] = cmpFinger(st, f); P.mode[h] = 'hand';
+    return e[0] > (was ? P.EXT_OUT : P.EXT_IN) && e[1] < (was ? P.CURL_OUT : P.CURL_IN) && e[2] < (was ? P.CURL_OUT : P.CURL_IN) && e[3] < (was ? P.CURL_OUT : P.CURL_IN);
+  }
+  if (st.mode !== 'free') return false;
+  const gp = src.gamepad, b = gp && gp.buttons; if (!b || !b[0] || !b[1]) return false;
+  const trig = b[0].value !== undefined ? b[0].value : b[0].pressed ? 1 : 0, grip = b[1].value !== undefined ? b[1].value : b[1].pressed ? 1 : 0;
+  P.touch[h] = typeof b[0].touched === 'boolean'; P.mode[h] = P.touch[h] ? 'touch' : 'press';
+  return grip > (was ? P.GRIP_OUT : P.GRIP_IN) && trig < P.TRIG && !b[0].pressed && !b[0].touched;
+}
+function cmpPointing(h, dt, ov) {   // the debounced, hysteretic pointing state of hand h (a test ray with no controller behind it counts as pointing)
+  const P = CMP.PT; let raw;
+  if (ov && !grips[h].userData.src) { raw = true; P.mode[h] = 'test'; } else raw = cmpPointRaw(h);
+  P.hy[h] = raw; P.dw[h] = raw ? P.dw[h] + dt : 0; const on = raw && P.dw[h] >= P.DWELL; P.on[h] = on; return on;
+}
+function cmpPointRay(h, o, d) {   // the aim of a pointing hand: a tracked hand's index finger (tip, along the finger); a controller's own ray
+  const st = HANDS.st[h];
+  if (st.tracked) { const a = st.cap[2], c = st.cap[4]; d.set(c.e.x - a.s.x, c.e.y - a.s.y, c.e.z - a.s.z).normalize(); o.set(c.e.x, c.e.y, c.e.z); return; }
+  const c = renderer.xr.getController(h); c.updateWorldMatrix(true, false); o.setFromMatrixPosition(c.matrixWorld); d.set(0, 0, -1).transformDirection(c.matrixWorld);
+}
+function cmpRays(dt, aim) {   // the cue: a thin ray from the pointing finger, only while pointing (brighter, and out to the animal, when it is on one); nothing otherwise
+  const P = CMP.PT;
+  for (let h = 0; h < 2; h++) { const m = P.rays[h]; if (!m) continue;
+    const show = aim && P.on[h]; P.vis[h] = show ? Math.min(1, P.vis[h] + dt * 7) : Math.max(0, P.vis[h] - dt * 9);
+    if (P.vis[h] <= 0.01) { if (m.visible) m.visible = false; P.len[h] = P.RAYL; continue; }
+    const hit = CMP.hit[h] >= 0, tl = hit ? P.t[h] : P.RAYL; P.len[h] += (tl - P.len[h]) * Math.min(1, dt * 12);
+    const rec = hit ? LAWN.items[CMP.hit[h]] : null, hot = rec && !CMP.seen[rec.id];
+    m.position.copy(P.o[h]); m.quaternion.setFromUnitVectors(_cmZ, P.d[h]); m.scale.set(1, 1, Math.max(0.05, P.len[h]));
+    m.material.opacity = P.vis[h] * (hot ? 0.8 : hit ? 0.4 : 0.3); m.material.color.setHex(hot ? 0xffe27a : 0x9fd4e8); m.visible = true; }
+}
+const _cmZ = GV3(0, 0, -1);
 function cmpSpotTick(dt) {
-  const vrOn = renderer.xr.isPresenting; let lock = -1, lp = 0;
-  if (CMP.n < CMP.n0() && (vrOn || !CMP.vrOnly)) {
+  const vrOn = renderer.xr.isPresenting; let lock = -1, lp = 0; const aim = CMP.n < CMP.n0() && (vrOn || !CMP.vrOnly);
+  if (aim) {
     camera.updateWorldMatrix(true, false); _cmE.setFromMatrixPosition(camera.matrixWorld); _cmF.set(0, 0, -1).transformDirection(camera.matrixWorld);   // (matrix reads, not getWorldDirection / Quaternion: those decompose and allocate)
     const nI = LAWN.items.length; CMP.hit[0] = CMP.hit[1] = -1; let bt0 = 1e9, bt1 = 1e9;
     for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue;   // every animal blocks a ray (seen or not): only the first one along it is the one pointed at
       if (!rec.r) { const b = _cmBox.setFromObject(rec.mesh); rec.r = clamp(0.28 * hyp(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), 0.25, 1.4); }
       rec.mesh.getWorldPosition(rec.p); rec.p.y += rec.spotY; }
-    for (let h = 0; h < 2; h++) { const src = grips[h].userData.src, ov = window.__ray && window.__ray[h]; if (!src && !ov) continue;
-      if (ov) { _cmO.copy(ov.o); _cmD.copy(ov.d); } else { const c = renderer.xr.getController(h); c.updateWorldMatrix(true, false); _cmO.setFromMatrixPosition(c.matrixWorld); _cmD.set(0, 0, -1).transformDirection(c.matrixWorld); }
-      for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue; const t = cmpAim(_cmO, _cmD, rec.p, rec.r, CMP.RC); if (t > 0 && t < (h ? bt1 : bt0)) { if (h) bt1 = t; else bt0 = t; CMP.hit[h] = i; } } }
+    for (let h = 0; h < 2; h++) { const src = grips[h].userData.src, ov = window.__ray && window.__ray[h]; if (!src && !ov) { CMP.PT.on[h] = false; CMP.PT.dw[h] = 0; continue; }
+      if (!cmpPointing(h, dt, ov)) continue;   // v1.31.4 only a hand that is making the pointing gesture aims (a fist, an open hand, a squeezed trigger or a held item never does)
+      if (ov) { _cmO.copy(ov.o); _cmD.copy(ov.d); } else cmpPointRay(h, _cmO, _cmD);
+      CMP.PT.o[h].copy(_cmO); CMP.PT.d[h].copy(_cmD);
+      for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh) continue; const t = cmpAim(_cmO, _cmD, rec.p, rec.r, CMP.RC); if (t > 0 && t < (h ? bt1 : bt0)) { if (h) bt1 = t; else bt0 = t; CMP.hit[h] = i; CMP.PT.t[h] = t; } } }
     for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (CMP.seen[rec.id] || !rec.mesh) { CMP.hold[i] = 0; continue; }
       _cmP.copy(rec.p); const dx = _cmP.x - _cmE.x, dy = _cmP.y - _cmE.y, dz = _cmP.z - _cmE.z, L = hyp(dx, dy, dz); let how = '';
       if (L < CMP.RB && L > 0.5 && (dx * _cmF.x + dy * _cmF.y + dz * _cmF.z) / L > 0.5) {   // inside your view (60 degrees)
@@ -10588,6 +10636,8 @@ function cmpSpotTick(dt) {
         if (how && !cmpLos(_cmE, _cmP)) how = ''; }
       if (how) { CMP.hold[i] += dt; if (CMP.hold[i] > lp) { lp = CMP.hold[i]; lock = i; } if (CMP.hold[i] >= CMP.HOLD) { CMP.hold[i] = 0; cmpSpot(rec, how, L); lock = -1; } }
       else CMP.hold[i] = Math.max(0, CMP.hold[i] - dt * 2); } }
+  if (!aim) { CMP.PT.on[0] = CMP.PT.on[1] = false; CMP.PT.dw[0] = CMP.PT.dw[1] = 0; CMP.hit[0] = CMP.hit[1] = -1; }
+  cmpRays(dt, aim);
   const R = CMP.ring; CMP.lock = lock;
   if (lock >= 0 && lp > 0.06) {   // the ring is never smaller than about 2 degrees across
     const rec = LAWN.items[lock]; R.position.copy(rec.p); R.quaternion.setFromRotationMatrix(camera.matrixWorld);
@@ -10595,6 +10645,8 @@ function cmpSpotTick(dt) {
 }
 const _cmBox = new THREE.Box3();
 CMP.ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+for (let h = 0; h < 2; h++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+  m.renderOrder = 997; m.visible = false; m.userData.noBatch = true; m.frustumCulled = false; scene.add(m); CMP.PT.rays[h] = m; }   // v1.31.4 the pointing rays (one thin 6-sided tube each, visible only while pointing)
 CMP.ring.renderOrder = 998; CMP.ring.visible = false; CMP.ring.userData.noBatch = true; CMP.ring.frustumCulled = false; scene.add(CMP.ring);
 // ---- the viewer (v1.31.1): a pedestal + turntable standing out of a Field Guide page, tilted toward you; the book (GDE) makes one per page half and parents it to the book ----
 function cmpViewer(parent, x, y) {
@@ -18340,7 +18392,7 @@ const GDE = (() => {
   function pages() {
     const wx = opt(() => WX3), hunt = opt(() => H2), surv = opt(() => SURV.R), crash = opt(() => CRX);   // eslint-disable-line no-undef -- optional modules (V3 WX, V2 HUNT, V2 SURVIVAL, V3 CRASH), read when the book first opens
     const P = [
-      { t: 'BUSH PILOT\'S FIELD GUIDE', s: 'MacRae Air Service - read it before the valley teaches you', toc: 1, b: ['CONTENTS', '1  The note on the hangar', '2  Flying the Cub', '3  Checklists', '4  Jobs and cargo', '5  Weight and balance', '6  Pack, rig and belt', '7  Fishing and tackle', '8  Hunting and the knife', '9  Food, water and rest', '10 Crashes, the flare, recovery', '11 Battery and weather'].concat(LAWN.SPEC.length ? [() => '12 Wildlife: pages ' + (CMP.P0 + 1) + '-' + (CMP.P0 + LAWN.SPEC.length) + ', ' + CMP.n + ' of ' + LAWN.SPEC.length + ' spotted', '', 'Aim a controller or the binoculars at an animal for a second and it is logged here.'] : []) },
+      { t: 'BUSH PILOT\'S FIELD GUIDE', s: 'MacRae Air Service - read it before the valley teaches you', toc: 1, b: ['CONTENTS', '1  The note on the hangar', '2  Flying the Cub', '3  Checklists', '4  Jobs and cargo', '5  Weight and balance', '6  Pack, rig and belt', '7  Fishing and tackle', '8  Hunting and the knife', '9  Food, water and rest', '10 Crashes, the flare, recovery', '11 Battery and weather'].concat(LAWN.SPEC.length ? [() => '12 Wildlife: pages ' + (CMP.P0 + 1) + '-' + (CMP.P0 + LAWN.SPEC.length) + ', ' + CMP.n + ' of ' + LAWN.SPEC.length + ' spotted', '', 'Point a finger at an animal, or use the binoculars, for a second.'] : []) },
       { t: 'THE NOTE ON THE HANGAR', b: ['Valley Credit holds a $40,000 note on MacRae Air Service. They want it before the FIRST SNOW: 14 days, Sep 1 to Sep 14.', '', 'Pay at Walt\'s board on the hangar back wall: poke PAY $500, $1,000 or $5,000 (desktop: 1 / 2 / 3 at the board).', '', 'The snow is not the end. Eleanor Voss gives a 10-day winter extension: free if half is paid and two towns know you, otherwise a $2,000 fee.', '', 'Every job, every fish and every deer goes on the note. Read the bank\'s letter on clipboard page 5; your journal is page 6.'] },
       { t: 'FLYING THE CUB', b: ['STICK: put a hand on it and squeeze. Let go and it stays put.', 'RUDDER: left thumbstick (W S A D, Q E on a desk).', 'THROTTLE: the knob on the left wall. Squeeze, push, pull.', 'FLAPS 0-15-30-50: the T-grip on the roof, pull down a notch at a time.', 'TRIM: the roof crank. Anticlockwise is nose up.', 'BRAKES: the trigger of the hand not on the stick.', '', 'Taxi with the stick back: the tail wheel steers with the rudder. Full brakes with the stick forward stands her on her nose.', '', 'Stopped and idling? Y gets you out.'] },
       { t: 'CHECKLISTS', b: ['START', ' Fuel ON - Master ON', ' Mixture RICH - Carb heat COLD', ' Prime 2-3 strokes cold, 0-1 warm', ' Throttle cracked, about 10 %', ' Mags BOTH, hold START to ~700 rpm', 'FLOODED: throttle full, crank, pull it back when she fires.', '', 'SHUTDOWN', ' Throttle idle - Mixture CUTOFF', ' Mags OFF - Master OFF - Fuel OFF', '', 'The card under the right of the panel has it all. Squeeze it to read.'] },

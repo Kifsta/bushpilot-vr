@@ -3,6 +3,20 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.5 – spotting needs the pointing gesture
+
+Neil (t374u): "For finger spotting, the player must make a finger pointing gesture." The controller / finger ray of the field log (v1.31.0) used to count any aim, so a hand that was simply holding something, or hanging at your side, could log an animal. It now only counts while that hand is **pointing**. VR only; the binoculars (centre of the view, up to 200 m) are unchanged and need no gesture.
+
+- **The gesture, on tracked hands:** the index finger straight (chord / path length of its three bones at least 0.90, and it keeps the pose down to 0.85) with the middle, ring and little fingers curled (at most 0.75, kept up to 0.82). A fist, a flat or relaxed open hand, a peace sign, or only the little finger out do not count. The thumb is ignored: out or tucked both point. The ray starts at the index fingertip and runs along the finger.
+- **The gesture, on controllers (the Quest "point" pose):** the grip squeezed (at least 0.6, kept down to 0.35: the other three fingers closed) with the index finger **off** the trigger: not pressed, and not resting on it (the capacitive touch, when the runtime reports it). A runtime that does not report touch leaves it "not touched", so the rule becomes grip squeezed + trigger not pressed. A fist (trigger pressed or touched), an open hand, a half-pulled trigger or a half-closed grip do not count.
+- **Holding things never counts:** a hand that carries or aims anything (pack item, the Field Guide, rifle, binoculars, rod, map, a control it has hold of) is not "free", so squeezing the grip around it does not point.
+- **0.12 s dwell** before the pose counts, so a hand passing through the pose does not flicker the ray; the existing 1 s hold, 45 m range, 60-degree view cone, terrain / hangar line of sight and nearest-animal-wins rules are as before.
+- **The cue:** a thin 7 mm ray (one 12-triangle tube per hand) fades in from the pointing finger while you point, and no ray at all otherwise. It is a dim blue-grey 3 m stub in the air, and turns warm yellow, brighter and reaches out to the animal when it is on one you have not logged yet (a dimmer one on an animal already in the log). Once all 20 are logged there is no ray.
+- **Desktop:** unchanged (the log is VR-only).
+- **Field Guide:** the contents line now reads "Point a finger at an animal, or use the binoculars, for a second."
+- **Save:** no new key. **No story restart is needed.** Hands, grips, Pose Lab and the glove are untouched (`handsexact` unchanged).
+- **Tests:** 53 checks (pointing vs fist vs open hand vs trigger pressed vs trigger resting, no-touch runtimes, dwell, hysteresis, held item, the ray's life and look, binoculars, all-spotted, 9 tracked-hand poses with the thumb in and out, the tracked ray, a pack item in a tracked hand).
+
 ## v1.31.3 – the wrist menu is a watch
 
 The wrist screen and the gold MENU button are gone. Your left wrist now wears a **watch**: a dark case and strap with a glass face, and a hover panel for the menu. In VR only; the desktop Esc / F2 board is untouched.
