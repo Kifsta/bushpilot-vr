@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.16 – the watch menu and the Field Guide: point and pull the trigger, the dot is in front of the hand, the menu faces you
+
+Neil (pt376u): "Interacting with the menu is finicky. There's an orange dot ... on a graphic layer where the player can only see it if it's behind the hand. Make the hand gesture always a pointing one and they have to pull the trigger to interact. Same for the guide book. For the menu interface, always have it pointing at the player's face regardless of which direction the player moves their wrist."
+
+- **Point + trigger (new `UIP` pointer, `uipTick`):** while the watch menu is open (panel, the MENU pill or the old board) or the Field Guide is open, the free hand is forced to the pointing gesture (index extended, the other fingers curled, thumb relaxed) through `handTargets`; releasing the menu / book gives the hand back. Controllers use their aim ray; the trigger edge (rising past 0.6) presses. Tracked hands use the index finger's line and a thumb-index pinch (on at 2.2 cm, off at 3.5 cm).
+- **The dot is in front of the hand:** a camera-facing disc (orange, dark rim) with `depthTest` off and `renderOrder` 5000+, so the glove no longer hides it; it keeps a constant visual size with distance, only shows while the aim is on the panel / pill / tab / contents line, and goes pale and smaller while the trigger is down. One mesh pair per hand, built once, no per-frame allocation.
+- **No misfires:** the fingertip pokes on the menu and the book are gone (kept only behind `UIP.touch` = false, for the older regression tests). A press needs a fresh trigger pull on a target, a trigger already held when the dot lands does nothing, and the book's chapter tabs / contents lines fire once per pull (the old slide-along-the-tabs while held is the one exception).
+- **Menu always faces you (`wpFace`):** the open compact panel hangs over the dial (up and toward your head), looks at your face and keeps its text upright for the head, whatever the wrist angle; closes back to the wrist pose when shut.
+- **Unchanged:** the desktop menu (Esc / F2) and book keys, controller ray hook `window.__ray` for tests, hand pose elsewhere (`handsexact` hash same), no new save keys, physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B tests pass, lint 25, only 404 is the favicon.
+- **Tests:** `tuip` 23 checks (pose forced, dot in front of the glove incl. render order / depth test, trigger edge, pinch, press once, held-trigger landing, menu pill, board fallback, book tabs / lines / pages), `tuipbook` 11, panel faces the head over wrist angles; older watch / book suites run in the legacy touch mode.
+
 ## v1.31.15 – watch menu tidy-up: grouped pages, plain labels, one-line descriptions, ON / OFF switches, cost bars
 
 Neil (t376u): "go over the interface menus to clean them up a bit." Tab content and layout only: how the panel is pointed at and selected is unchanged.
