@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.6 – fix: getting out of the truck crashed the game (and the truck audio kept playing)
+
+Neil's headset console (t372u): `Uncaught TypeError: _tkP.set is not a function` at `trkSndOut`, thrown from `trkSfx` in `trkExit` and again from `trkTick`. The v1.28.0 pooled-panner pass (`trkSndOut`) called `.set()` on `_tkP`, which the truck code declares as a plain 2D `{ x, z }` point (it is also the scratch point for `trkNear` / `trkW` / `solidPush`). Any truck one-shot played from outside (the door sound on getting out, the door clunk as it closes, opening the door from outside with O) threw, which aborted the frame.
+
+- **Fix:** `trkSndOut` now uses its own dedicated `THREE.Vector3` (`_tkSv`); the 2D `_tkP` users are untouched.
+- **Checked:** every truck sound path (enter, exit, door open / close, horn, key, starter, gravel, handbrake) through a real headless run with a real AudioContext; three enter / drive / exit cycles give zero errors across 300 frames after each exit, the truck loops are reused (3 sources in total, none re-created), and all truck gains go to zero when the engine is switched off. `?nosfx`, `?safe` and CLASSIC still work. No new save keys.
+
 ## v1.31.5 – spotting needs the pointing gesture
 
 Neil (t374u): "For finger spotting, the player must make a finger pointing gesture." The controller / finger ray of the field log (v1.31.0) used to count any aim, so a hand that was simply holding something, or hanging at your side, could log an animal. It now only counts while that hand is **pointing**. VR only; the binoculars (centre of the view, up to 200 m) are unchanged and need no gesture.
