@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.24 – 2D reeds, twice as many
+
+Neil (t380u): "Can we make the reeds 2d and increase their default density."
+
+- **2D:** the river reeds are now instanced cut-out cards, not 3D blades: three crossed vertical cards per clump (6 triangles) with one procedural reed texture (flat low-poly greens, brown cattail heads on about 40 % of the clumps, alpha-tested with mipmaps, no blending, so no sorting). One draw call for all of them, fully drawn to 120 m and dithered away by 200 m (same dither as the trees), at most 3,000 clumps a frame. Static, no collision. They read from the cockpit and the ground in stereo because the crossed cards look right from any side.
+- **Denser:** 4,927 clumps became 10,062 (2.04x), spread evenly along the whole river including the southern reaches. The busiest river view draws about 610 clumps (3.7k triangles; the 3D reeds were up to about 19k) and the frame has 1 draw call for reeds instead of 2.
+- **Independent of the 3D props:** the reeds live in the new `wildlife/reeds.js`, so `?prop3d=0` has reeds now too. `?reeds=0` turns them off. The 3D reed code is gone from `prop3d.js`; willows, bushes and driftwood are handled exactly as before.
+- **Unchanged:** the Cub's physics block (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`), hand tracking, save keys. **No story restart is needed.**
+
 ## v1.31.23 – NEW STORY is a complete reset: the Cub comes back undamaged (it kept its crash damage), and nothing else from the old run carries over
 
 Neil (pt377u): "I crashed the cub and restarted the story but the cub remained damaged. Make sure there's nothing flowing over, it should be a complete reset."

@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.23';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.24';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -1182,7 +1182,7 @@ function gtRun(set) { GT.want = set; GT.job = null; if (!set) { gtNext(); return
 // grass strip, cabin, trees
 const FOREST2 = { n: 0, n2: 0, con: null, u: { sprNear: { value: 380 }, sprL: { value: 2600 }, sprTD: { value: 1 } } };   // v0.78 the sprite forest (count); v0.88 + the 2D-only extras (n2), the v0.7 conifers (con) for 2D ONLY, the sprite shader's uniforms
 const TREE3D = !/[?&]tree3d=0(?:&|$)/.test(location.search); let tree3dApi = null;   // wildlife: 3D LOD forest (same placements as the sprites). ?tree3d=0 reverts instantly
-const PROP3D = !/[?&]prop3d=0(?:&|$)/.test(location.search); let prop3dApi = null;   // wildlife: 3D bushes + forest-floor / river-bank props. ?prop3d=0 reverts to 2D bushes
+const PROP3D = !/[?&]prop3d=0(?:&|$)/.test(location.search); let prop3dApi = null, reedsApi = null;   // wildlife: 3D bushes + forest-floor / river-bank props. ?prop3d=0 reverts to 2D bushes
 const sprH = (a, b, k, c) => { const fr = v => v - Math.floor(v), f32 = Math.fround; let x = fr(f32(a * k)), y = fr(f32(b * k)), z = fr(f32(a * k)); const d = x * (y + c) + y * (z + c) + z * (x + c); x = fr(x + d); y = fr(y + d); z = fr(z + d); return fr((x + y) * z); };   // v0.88 the sprite shader's per-tree hash (Hoskins hash12), on the CPU for the superset test
 const TREES = [];   // home-valley trees [x, y, z, scale] (the ambient birdsong listens for them)
 const VEG = { on: false, ok: false, geo: {}, imOldT: null, imOldC: null, sd: 0x11500, placed: 0, LOD: 110 };
@@ -15631,7 +15631,7 @@ if (PROP3D) {   // wildlife: instanced 3D shrubs (replace 2D bushes) + floor / r
     const _p3 = await import('./wildlife/prop3d.js');
     prop3dApi = await _p3.init({
       scene, camera, renderer, CHUNKS, VL, SWAY, GFX, DYN, CHS,
-      terrainHeight, groundY, terrainNormal, waterDist, rvWet, vegBlocked, rvSurf, rvBeach: RVC.beach,   // v1.31.12 reeds
+      terrainHeight, groundY, terrainNormal, waterDist, rvWet, vegBlocked,
       onStrip, bootLog, HANGAR, TRK_PARK, TREES, GROVES, T_OUT,
       riverX: typeof RV_X === 'function' ? RV_X : (typeof RIVER_X === 'function' ? RIVER_X : null),
       LAKES: typeof LAKES !== 'undefined' ? LAKES : [],
@@ -15641,6 +15641,13 @@ if (PROP3D) {   // wildlife: instanced 3D shrubs (replace 2D bushes) + floor / r
     });
     window.__prop3d = prop3dApi;
   } catch (e) { bootLog('prop3d failed: ' + (e && e.message || e), true); prop3dApi = null; }
+}
+{   // v1.31.24 2D river reeds (instanced crossed cut-out cards; independent of PROP3D, so ?prop3d=0 has them too; ?reeds=0 = off)
+  try {
+    const _rd = await import('./wildlife/reeds.js');
+    reedsApi = await _rd.init({ scene, camera, VL, terrainHeight, terrainNormal, rvSurf, rvBeach: RVC.beach, onStrip, bootLog, HANGAR, TRK_PARK, rd2Dist: typeof rd2Dist === 'function' ? rd2Dist : function () { return 1e9; }, inTown: typeof inTown === 'function' ? inTown : function () { return false; }, riverX: typeof RV_X === 'function' ? RV_X : null });
+    window.__reeds = reedsApi;
+  } catch (e) { bootLog('reeds failed: ' + (e && e.message || e), true); reedsApi = null; }
 }
 await bootYield('vistas ' + (BP_SAFE ? 'skipped (?safe)' : 'ready'));
 const LIFE = BP_SAFE ? { tick() { }, wind: 0, on: false, safe: true, n: { crit: 0, fx: 0 } } : (() => {   // v1.10.1 ?safe: no ambient life
@@ -19474,6 +19481,7 @@ renderer.setAnimationLoop(() => {
   if (tree3dApi && tree3dApi.ready) tree3dApi.tick(dt);
   if (prop3dApi && prop3dApi.qaTick) prop3dApi.qaTick(dt);   // hidden ?propqa= camera
   if (prop3dApi && prop3dApi.ready) prop3dApi.tick(dt);
+  if (reedsApi && reedsApi.ready) reedsApi.tick(dt);   // v1.31.24
   updateGear(dt); updateEngine(dt);
   cross.style.display = !xr && mode === 'foot' && !TITLE.on ? 'block' : 'none';
   wbUpdate();   // v0.25: fuel (and whether you're aboard) -> mass / CG / inertia for this step

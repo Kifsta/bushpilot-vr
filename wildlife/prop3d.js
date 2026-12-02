@@ -13,7 +13,7 @@ const SPECIES = [
   'leafy_shrub', 'juniper', 'berry_bush', 'sage_scrub',
   'fern_clump', 'fallen_log', 'stump',
   'mossy_boulder_a', 'mossy_boulder_b',
-  'willow', 'driftwood', 'reed',
+  'willow', 'driftwood',
 ];
 
 // size_m is [X, Z, Y-height] in metres (glTF Y-up). bury is subtracted from
@@ -30,7 +30,6 @@ const SPEC = {
   mossy_boulder_b: { kind: 'chunk', near: 50, mid: 120, far: 330, bury: 0.28, cap: [10, 24], sway: 0,     long: 0 },
   willow:          { kind: 'tree',  near: 70, mid: 180, far: 400, bury: 0.05, cap: [10, 22], sway: 0.070, long: 0 },
   driftwood:       { kind: 'chunk', near: 50, mid: 120, far: 330, bury: 0.04, cap: [10, 22], sway: 0,     long: 2.80 },
-  reed:            { kind: 'floor', near: 30, mid: 110, far: 210, bury: 0.00, cap: [320, 900], sway: 0,    long: 0 },   // v1.31.12 procedural (no GLB), river banks only
 };
 
 const TRI_BUDGET = 110000;
@@ -197,82 +196,6 @@ function makeMeshMaterial(swayAmp, swayH) {
   return mat;
 }
 
-// ---- v1.31.12 reeds: procedural, flat-vertex-coloured clumps of thin drooping blades with a few brown cattail heads (replace the willows along rivers)
-function reedGeo(lod) {
-  const rnd = (() => { let s = 0x2e3d1 + lod * 77; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
-  const P = [], N = [], C = [], K = [];
-  const tri = (a, b, c, ca, cb, cc, cat, up) => {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    if (up) { if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } nx *= 0.5; ny = ny * 0.5 + 0.7; nz *= 0.5; const m = Math.hypot(nx, ny, nz); nx /= m; ny /= m; nz /= m; }
-    for (const [p, c2] of [[a, ca], [b, cb], [c, cc]]) { P.push(p[0], p[1], p[2]); N.push(nx, ny, nz); C.push(c2[0], c2[1], c2[2]); K.push(cat); }
-  };
-  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  const cBase = [0.13, 0.24, 0.07], cMid = [0.24, 0.37, 0.10], cTip = [0.33, 0.44, 0.14], cOlive = [0.30, 0.37, 0.11];
-  const HI = lod === 0;
-  const rings = HI ? [0, 0.3, 0.6, 0.82, 1] : [0, 0.55, 1];
-  // one blade / stalk: base (bx,bz), height H, outward lean direction phi, half width hw
-  const blade = (bx, bz, H, phi, lean, hw, tw, cat, droop) => {
-    const cx = Math.cos(phi), cz = Math.sin(phi), px = -cz, pz = cx, ct = Math.cos(tw), st = Math.sin(tw);
-    const rs = [];
-    for (const t of rings) {
-      const u = Math.max(0, (t - 0.55) / 0.45), d = lean * Math.pow(t, 1.5) + droop * H * 0.2 * u * u, y = H * t - droop * H * 0.13 * u * u;
-      const w = hw * (1 - 0.88 * t), col = t < 0.5 ? mixc(cBase, cMid, t / 0.5) : mixc(cMid, cTip, (t - 0.5) / 0.5);
-      const c2 = col.map((v, i) => v + (cOlive[i] - v) * (rnd() < 0.3 ? 0.5 : 0));
-      const X = bx + cx * d, Z = bz + cz * d;
-      rs.push({ l: [X - px * ct * w, y - st * w, Z - pz * ct * w], r: [X + px * ct * w, y + st * w, Z + pz * ct * w], c: c2, t });
-    }
-    for (let i = 0; i < rs.length - 1; i++) {
-      const A = rs[i], B = rs[i + 1];
-      if (i === rs.length - 2) { const tipP = [(B.l[0] + B.r[0]) / 2, (B.l[1] + B.r[1]) / 2, (B.l[2] + B.r[2]) / 2]; tri(A.l, A.r, tipP, A.c, A.c, B.c, cat, 1); }
-      else { tri(A.l, A.r, B.r, A.c, A.c, B.c, cat, 1); tri(A.l, B.r, B.l, A.c, B.c, B.c, cat, 1); }
-    }
-  };
-  const nB = HI ? 12 : 6, hwB = HI ? 0.019 : 0.034;
-  for (let i = 0; i < nB; i++) {
-    const a = (i + rnd() * 0.8) / nB * Math.PI * 2, rr = Math.sqrt(rnd()) * (HI ? 0.3 : 0.22);
-    const H = (0.78 + 0.5 * rnd()) * (1 - 0.35 * rr / 0.3), phi = a + (rnd() - 0.5) * 0.7;
-    blade(Math.cos(a) * rr, Math.sin(a) * rr, H, phi, 0.07 + 0.2 * H * rnd(), hwB, (rnd() - 0.5) * 1.6, 0, 0.5 + 0.8 * rnd());
-  }
-  // cattails: a tall straight green stalk topped with a brown seed head; the vertex shader shows them on ~35 % of the clumps
-  const nC = HI ? 2 : 1;
-  for (let i = 0; i < nC; i++) {
-    const a = rnd() * Math.PI * 2, rr = 0.04 + 0.1 * rnd(), bx = Math.cos(a) * rr, bz = Math.sin(a) * rr, Hc = 1.34 + 0.16 * rnd(), lean = 0.04 + 0.08 * rnd(), ph = a + (rnd() - 0.5);
-    const lx = Math.cos(ph) * lean, lz = Math.sin(ph) * lean, hw = HI ? 0.009 : 0.014;
-    const sTop = Hc * 0.8, ax = bx + lx * 0.64, az = bz + lz * 0.64;   // stalk ribbon (one straight piece) up to the head
-    const wx = -Math.sin(ph) * hw, wz = Math.cos(ph) * hw, cg = [0.2, 0.32, 0.1], cg2 = [0.26, 0.38, 0.12];
-    tri([bx - wx, 0, bz - wz], [bx + wx, 0, bz + wz], [ax + wx, sTop, az + wz], cBase, cBase, cg2, 1, 1);
-    tri([bx - wx, 0, bz - wz], [ax + wx, sTop, az + wz], [ax - wx, sTop, az - wz], cBase, cg2, cg2, 1, 1);
-    const hr = HI ? 0.021 : 0.028, hl = HI ? 0.2 : 0.18, sides = HI ? 5 : 4, c0 = [0.25, 0.15, 0.08], c1 = [0.33, 0.2, 0.1];
-    const ring = (y, r) => { const o = []; for (let k = 0; k < sides; k++) { const th = k / sides * Math.PI * 2; o.push([ax + Math.cos(th) * r, y, az + Math.sin(th) * r]); } return o; };
-    const r0 = ring(sTop, hr * 0.6), r1 = ring(sTop + hl * 0.55, hr), tipP = [ax, sTop + hl, az];
-    const band = (ra, rb, ca, cb) => { for (let k = 0; k < sides; k++) { const k2 = (k + 1) % sides; tri(ra[k], ra[k2], rb[k2], ca, ca, cb, 1, 0); tri(ra[k], rb[k2], rb[k], ca, cb, cb, 1, 0); } };
-    band(r0, r1, c0, c1);
-    const rt = r1; for (let k = 0; k < sides; k++) tri(rt[k], rt[(k + 1) % sides], tipP, c0, c0, c0, 1, 0);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  g.setAttribute('aCat', new THREE.Float32BufferAttribute(K, 1));
-  return g;
-}
-
-function reedMaterial() {
-  const m = makeMeshMaterial(0, 0.5);
-  m.uniforms.uCat = { value: 0.35 };
-  m.vertexShader = m.vertexShader
-    .replace('varying vec3 vColor;', 'varying vec3 vColor; attribute float aCat; uniform float uCat;')
-    .replace('vColor = color.rgb;\n        vec3 pos = position;', `vec3 o0 = vec3(0.0);
-        #ifdef USE_INSTANCING
-          o0 = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-        #endif
-        float hh = fract(sin(dot(o0.xz, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(hh * 7.13);
-        vColor = color.rgb * vec3(1.0 + 0.2 * h2, 1.0 + 0.04 * h2, 1.0 - 0.12 * h2);
-        vec3 pos = (aCat > 0.5 && hh > uCat) ? vec3(0.0) : position;`);
-  return m;
-}
-
 function geoFrom(gltf) {
   let g = null;
   gltf.scene.updateMatrixWorld(true);
@@ -369,52 +292,6 @@ function tryPush(rec, x, z, sp, tag, long) {
   return true;
 }
 
-// v1.31.12 reeds along the rivers: for every 4 m of river and each bank find the waterline, then drop irregular clumps (1 - 3 together) from 1.5 m out in the
-// shallows (water <= 0.5 m deep) to 3 m up the dry bank (<= 0.7 m over the waterline). Density and height drift slowly along the river; nothing in the
-// Caribou Reach beach, the yard, towns, roads or farms. Own RNG, no collision, base on terrainHeight.
-function vnoise(t, k) {
-  const i = Math.floor(t), f = t - i, a = hashK(i, 0, k), b = hashK(i + 1, 0, k), u = f * f * (3 - 2 * f);
-  return a + (b - a) * u;
-}
-function scatterReeds(rec) {
-  const rx = ctx.riverX, rs = ctx.rvSurf, th = ctx.terrainHeight;
-  if (typeof rx !== 'function' || typeof rs !== 'function') return;
-  const sd = [0x7ee6d5], r = mulRng(sd), beach = ctx.rvBeach || [];
-  const z0 = 2380, z1 = -5880, dz = 4;
-  let n0 = rec.length;
-  for (let z = z0; z > z1; z -= dz) {
-    const cx = rx(z), m = (rx(z - 6) - rx(z + 6)) / 12, s2 = Math.sqrt(1 + m * m), nx = 1 / s2, nz = -m / s2;
-    if (rs(cx, z) === null) continue;
-    const dens = 0.4 + 0.6 * Math.pow(vnoise(z / 95, 1), 1.1) * (0.45 + 0.55 * vnoise(z / 17, 2)), hv = 0.78 + 0.42 * vnoise(z / 140, 3);
-    for (const side of [-1, 1]) {
-      if (r() > dens * (0.7 + 0.6 * vnoise(z / 60, side > 0 ? 4 : 5))) continue;
-      // the waterline: the first dry point going out from the centre line (1 m steps from 3 m, then bisect)
-      let tw = -1, td = -1;
-      for (let t = 3; t <= 27; t += 1) { if (rs(cx + side * t * nx, z + side * t * nz) === null) { td = t; tw = t - 1; break; } }
-      if (td < 0) continue;
-      for (let k = 0; k < 4; k++) { const tm = (tw + td) / 2; if (rs(cx + side * tm * nx, z + side * tm * nz) === null) td = tm; else tw = tm; }
-      const wl = rs(cx + side * tw * nx, z + side * tw * nz), edge = td;
-      const k = 1 + Math.floor(r() * 3.6);
-      for (let q = 0; q < k; q++) {
-        const t = edge + (r() * 3.6 - 1.4), al = (r() - 0.5) * 2 * dz * 0.9;
-        // along-river jitter: move along the tangent (m, 1) / s2
-        const ax = cx + side * t * nx + al * m / s2, az = z + side * t * nz + al / s2;
-        const w = rs(ax, az), g = th(ax, az);
-        if (w !== null) { if (w - g > 0.5) continue; } else if (g - wl > 0.7) continue;
-        if (yardBlocked(ax, az) || (ctx.inTown && ctx.inTown(ax, az, 12))) continue;
-        if (ctx.rd2Dist && ctx.rd2Dist(ax, az) < 3) continue;
-        let bl = false; for (const B of beach) if (Math.hypot(ax - B.x, az - B.z) < (B.hl || 18) + 40) { bl = true; break; }
-        if (bl) continue;
-        const ny = ctx.terrainNormal ? ctx.terrainNormal(ax, az)[1] : 1;
-        if (ny < 0.6) continue;
-        const sc = 0.85 + r() * 0.4, sy = Math.max(0.6, Math.min(1.25, hv * (0.8 + r() * 0.4)));
-        rec.push({ x: ax, y: g, z: az, yaw: r() * Math.PI * 2, sc, sy, sp: SPECIES.indexOf('reed'), tag: 0 });
-      }
-    }
-  }
-  api.reedCount = rec.length - n0;
-}
-
 function scatterFloor() {
   const rec = [];
   const trees = ctx.TREES || [];
@@ -509,7 +386,6 @@ function scatterFloor() {
     around(W.x, W.z, cr + 3, cr + 22, 10, 10, 0);
   }
 
-  scatterReeds(rec);
   return rec;
 }
 
@@ -543,7 +419,6 @@ async function loadAssets() {
   const glbs = [];
   for (let s = 0; s < SPECIES.length; s++) {
     const id = SPECIES[s];
-    if (id === 'reed') continue;   // procedural
     glbs[s * 2] = await load('./wildlife/glb/prop_' + id + '_lod0.glb');
     glbs[s * 2 + 1] = await load('./wildlife/glb/prop_' + id + '_lod1.glb');
   }
@@ -555,12 +430,12 @@ function makeMeshes(glbs) {
   for (let s = 0; s < SPECIES.length; s++) {
     const id = SPECIES[s], spec = SPEC[id];
     for (let l = 0; l < 2; l++) {
-      const g = id === 'reed' ? reedGeo(l) : geoFrom(glbs[s * 2 + l]);
+      const g = geoFrom(glbs[s * 2 + l]);
       const idx = g.index;
       const tris = idx ? (idx.count / 3) : (g.attributes.position.count / 3);
       const key = s + '_' + l;
       triPer[key] = tris;
-      const mat = id === 'reed' ? reedMaterial() : makeMeshMaterial(spec.sway, id === 'willow' ? 6.5 : (spec.kind === 'shrub' ? 0.9 : 0.5));
+      const mat = makeMeshMaterial(spec.sway, id === 'willow' ? 6.5 : (spec.kind === 'shrub' ? 0.9 : 0.5));
       mats[key] = mat;
       const cap = spec.cap[l] + 8;
       const im = new THREE.InstancedMesh(g, mat, cap);
