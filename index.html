@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.13';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.14';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -9165,7 +9165,7 @@ function zpBegin() {   // just before a zoom pass: the scene graph is already up
   zpSortFix(); scene.matrixWorldAutoUpdate = false;
   if (!ZP.hide) { ZP.hide = [camera.parent]; for (const n of ['RIG', 'PACK', 'BELT', 'V2 BODY']) { const o = scene.getObjectByName(n); if (o) ZP.hide.push(o); } }
   for (let i = 0; i < ZP.hide.length; i++) { const o = ZP.hide[i]; ZP.hv[i] = o.visible; o.visible = false; } }
-function zpEnd() { scene.matrixWorldAutoUpdate = true; for (let i = 0; i < ZP.hide.length; i++) ZP.hide[i].visible = ZP.hv[i]; }
+function zpEnd() { scene.matrixWorldAutoUpdate = true; if (ZP.hide) for (let i = 0; i < ZP.hide.length; i++) ZP.hide[i].visible = ZP.hv[i]; }
 const PTS_UH = [], PTS_UH0 = new Float64Array(4);   // v1.11.16 the point-sprite uniforms sized from the screen height (uH): the 7x view sets them from its own target's height while it renders
 // v0.67.1: the view is a head-locked black mask over the whole field of view with two overlapping round holes (the 7x picture), so nothing near your face shows round it
 const BV = { r: 0.15, ox: 0.07, span: 0.22, z: -0.5 };
@@ -9269,8 +9269,12 @@ function binoRender() {
   binoHead(BINO.cam.position, BINO.cam.quaternion); binoHandNudge(); BINO.cam.quaternion.multiply(BINO.hq); BINO.cam.updateMatrixWorld(true);
   const xr = renderer.xr.enabled, su = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; BINO.disk.visible = false;
   for (let i = 0; i < PTS_UH.length; i++) { PTS_UH0[i] = PTS_UH[i].value; PTS_UH[i].value = BINO.rt.height * 0.5; }   // v1.11.16 smoke / signal puffs: world size in the 7x view (they were sized for the eye's framebuffer, ~5x too big)
-  fcAll(); zpBegin(); const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(BINO.rt); renderer.render(scene, BINO.cam); renderer.setRenderTarget(rt0); zpEnd();
-  for (let i = 0; i < PTS_UH.length; i++) PTS_UH[i].value = PTS_UH0[i]; renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = su; renderer.shadowMap.needsUpdate = nu; BINO.disk.visible = true;   // v0.84.7 put back the target we found: in a headset that is the XR layer's framebuffer (null drew the rest of the frame to the page canvas, never the headset)
+  fcAll(); const rt0 = renderer.getRenderTarget();
+  try { zpBegin(); renderer.setRenderTarget(BINO.rt); renderer.render(scene, BINO.cam); }
+  finally {   // v1.31.14 a throw in the zoom pass left the scene's matrices frozen, the head rig hidden and XR rendering off: always put them back
+    renderer.setRenderTarget(rt0); zpEnd();
+    for (let i = 0; i < PTS_UH.length; i++) PTS_UH[i].value = PTS_UH0[i]; renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = su; renderer.shadowMap.needsUpdate = nu; BINO.disk.visible = true;   // v0.84.7 put back the target we found: in a headset that is the XR layer's framebuffer (null drew the rest of the frame to the page canvas, never the headset)
+  }
 }
 const _bhM = new THREE.Matrix4(), _bhP = GV3(0, 0, 0), _bhD = GV3(0, 0, 0), _bhT = new THREE.Quaternion(), _bhI = new THREE.Quaternion(), _bhO = new THREE.Quaternion(), B_NUDGE = { k: 0.25, max: 3 * D2R, tau: 0.45 };
 function binoHead(outP, outQ) {   // v0.77.10 this frame's head pose: three.js sets the XR eye cameras' matrices from the viewer pose before our frame runs, but camera.matrixWorld only after render() (a frame late here)
@@ -18938,9 +18942,14 @@ function h2Render() { const d = SC.disk; if (h2On !== true) return;
   SC.uA.value = A; SC.uC.value.set(-ox * 2.6, -oy * 2.6); SC.uR.value = SC_R0 * (0.35 + 0.65 * clamp(1 - Math.max(0, bo - 0.004) / 0.02, 0, 1));   // off axis: the picture's shadow slides in from the side you moved to
   const xr = renderer.xr.enabled, su = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, bv = BINO.disk.visible; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; d.visible = false; BINO.disk.visible = false;
   for (let i = 0; i < PTS_UH.length; i++) { PTS_UH0[i] = PTS_UH[i].value; PTS_UH[i].value = SC.rt.height * 0.5; }   // v1.11.16 smoke / signal puffs at their world size in the 4x view (as the binoculars)
-  fcAll(); zpBegin(); const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(SC.rt); renderer.render(scene, SC.cam); renderer.setRenderTarget(rt0); zpEnd();   // v1.11.16 no scene-graph walk, no sort garbage, your own body / kit skipped (see zpBegin)
-  for (let i = 0; i < PTS_UH.length; i++) PTS_UH[i].value = PTS_UH0[i];
-  renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = su; renderer.shadowMap.needsUpdate = nu; BINO.disk.visible = bv; d.visible = true; SC.n++; SC.ms = SC.ms * 0.9 + (performance.now() - t0) * 0.1; }
+  fcAll(); const rt0 = renderer.getRenderTarget();   // v1.11.16 no scene-graph walk, no sort garbage, your own body / kit skipped (see zpBegin)
+  try { zpBegin(); renderer.setRenderTarget(SC.rt); renderer.render(scene, SC.cam); }
+  finally {   // v1.31.14 always put the scene, XR and the shadow flags back (a throw here froze the world matrices)
+    renderer.setRenderTarget(rt0); zpEnd();
+    for (let i = 0; i < PTS_UH.length; i++) PTS_UH[i].value = PTS_UH0[i];
+    renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = su; renderer.shadowMap.needsUpdate = nu; BINO.disk.visible = bv; d.visible = true;
+  }
+  SC.n++; SC.ms = SC.ms * 0.9 + (performance.now() - t0) * 0.1; }
 // ---- warm-up: the picture plane, the scope, the cradle + card (the four panel-glow / landing-light combinations). The view itself uses the main pass's programs (see SC.rt) ----
 { const pv = PL.visible, sv = SL.visible, W = [SC.disk, SC.g, SC.dispM, SC.tag], vis = W.map(o => o.visible); W.forEach(o => { o.visible = true; });
   for (let c = 0; c < 4; c++) { PL.visible = !!(c & 1); SL.visible = !!(c & 2); for (const o of W) renderer.compile(o, camera, scene); } W.forEach((o, i) => { o.visible = vis[i]; }); PL.visible = pv; SL.visible = sv; }

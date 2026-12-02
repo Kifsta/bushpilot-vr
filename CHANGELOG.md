@@ -3,14 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
-## v1.31.12 – reeds along the rivers (the willows are gone)
+## v1.31.14 – a failed zoom pass can no longer leave the world half-frozen; cockpit visibility regression test
 
-Neil (t376u): "The plants next to rivers look alien and strange. Instead can we perhaps just have some type of reed."
+Neil (t376u): "whilst I was testing the items in the cockpit disappeared (mixture knob, fuel valve), all of them. I could still interact though."
 
-- **What was there:** the 3D willows (a leaning, palm-like trunk with a few sparse yellow-green strands) that the v1.30.2 prop pass put 10 - 35 m back from the river (118 of them). They are removed along the river (the lake-shore willows are untouched). Driftwood stays, in the same places.
-- **Now:** about 4,300 reed clumps line both banks of the whole river (z +2400 to -5900): 6 - 12 thin blades each with drooping tips, flat vertex colours in dark-to-light green with a little olive, and on about a third of the clumps one or two brown cattail heads on tall straight stalks. They sit from 1.4 m out in the shallows (water no more than 0.5 m deep) to about 2 m up the dry bank (no more than 0.7 m above the waterline), found per 4 m of river from the real waterline, so they stand on `terrainHeight` and do not float. Clumps come in irregular groups of 1 - 4, the density drifts along the river (about 95 m patches plus finer breaks) and so does the height (clump scale 0.6 - 1.25, so stalks about 0.8 - 1.8 m, cattails to about 2 m). None on the Caribou Reach beach, the yard, towns, roads or farms.
-- **Cost:** reeds are one more species in `prop3d.js` (procedural geometry, no GLB, no texture), so they reuse its two-LOD instancing and dithered fade: LOD0 (118 tris) to 30 m, LOD1 (32 tris) to 110 m, fading out by 210 m. At most two more draw calls; the busiest river view adds about 19k triangles at most (under 4 %), and removing the willows gives some back. No sway (static, no wind). No collision: the truck and the player pass straight through. `?prop3d=0` still reverts to the old 2D bushes (and so has no reeds).
-- **Unchanged:** the Cub's physics block (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`), hand tracking, save keys. **No story restart is needed:** no new save keys; existing saves load as before.
+- **What I checked:** every graphics option value, every preset and every auto-quality step, with the cockpit switches moved off their batched state, plus a random 120-step stress run: after each change every cockpit interactable's layer, batch membership, parent visibility, material state and matrices were checked. Nothing vanished in software GL, so the exact Quest trigger is not proven.
+- **A real fault found on the way:** `binoRender` and `h2Render` (the binocular and scope views) froze the scene's matrix updates, hid your head rig and body, and switched XR rendering off for the zoom pass, and put them back only if the pass did not throw. A throw (for instance a shader that fails to compile right after a graphics change) left the world matrices frozen and the rig hidden for the rest of the session: moving things stop updating while the controllers still hit the invisible switches. The zoom passes now restore everything in a `finally` (`zpEnd` is also safe to call twice).
+- **Regression test:** `node cockpit-vis-test.mjs` (needs puppeteer-core and Chrome; see the file head) checks the cockpit invariants after every graphics option value, preset and auto-quality step, and that a zoom pass that throws puts the matrices, XR flag and render target back.
+- **No story restart is needed:** no new save keys.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`).
 
 ## v1.31.13 – performance pass: far less per-frame garbage from the tree and prop systems (no visual change)
 
@@ -23,6 +25,15 @@ Neil (t376u): "I was dropping to 66fps for some of the test... Can we run a perf
 - **Not changed:** every quality default and preset; the physics (`stepAircraft` still allocates about 18 - 34 KB / frame: left alone on purpose). **No story restart is needed:** no new save keys.
 
 The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`).
+
+## v1.31.12 – reeds along the rivers (the willows are gone)
+
+Neil (t376u): "The plants next to rivers look alien and strange. Instead can we perhaps just have some type of reed."
+
+- **What was there:** the 3D willows (a leaning, palm-like trunk with a few sparse yellow-green strands) that the v1.30.2 prop pass put 10 - 35 m back from the river (118 of them). They are removed along the river (the lake-shore willows are untouched). Driftwood stays, in the same places.
+- **Now:** about 4,300 reed clumps line both banks of the whole river (z +2400 to -5900): 6 - 12 thin blades each with drooping tips, flat vertex colours in dark-to-light green with a little olive, and on about a third of the clumps one or two brown cattail heads on tall straight stalks. They sit from 1.4 m out in the shallows (water no more than 0.5 m deep) to about 2 m up the dry bank (no more than 0.7 m above the waterline), found per 4 m of river from the real waterline, so they stand on `terrainHeight` and do not float. Clumps come in irregular groups of 1 - 4, the density drifts along the river (about 95 m patches plus finer breaks) and so does the height (clump scale 0.6 - 1.25, so stalks about 0.8 - 1.8 m, cattails to about 2 m). None on the Caribou Reach beach, the yard, towns, roads or farms.
+- **Cost:** reeds are one more species in `prop3d.js` (procedural geometry, no GLB, no texture), so they reuse its two-LOD instancing and dithered fade: LOD0 (118 tris) to 30 m, LOD1 (32 tris) to 110 m, fading out by 210 m. At most two more draw calls; the busiest river view adds about 19k triangles at most (under 4 %), and removing the willows gives some back. No sway (static, no wind). No collision: the truck and the player pass straight through. `?prop3d=0` still reverts to the old 2D bushes (and so has no reeds).
+- **Unchanged:** the Cub's physics block (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`), hand tracking, save keys. **No story restart is needed:** no new save keys; existing saves load as before.
 
 ## v1.31.11 – arm rework: the wrist is at the END of a rigid forearm, with real wrist limits
 
