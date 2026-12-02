@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.7 – the watch needs a 3 second look
+
+Neil (t374u): "The player should have to look at the watch for 3 seconds (a subtle indicator shows this) for the menu watch overlay to come up." Before, the card, the MENU pill and the survival gauges grew out of the dial the moment the wrist faced you, so a glance at your hand, or turning the wrist while flying, popped the overlay over the view.
+
+- **What you do:** turn the inside of the wrist to your face as before. The dial still wakes with its brief glow at once. Keep looking (the same wrist-to-face test as before: within about 45 degrees and 0.6 m, hysteresis out at 57 degrees and 65 cm) and a **thin ring round the dial fills clockwise from 12 o'clock over 3 seconds**; when it is full the ring goes out and the overlay (card, MENU pill, gauges) grows in as it did in v1.31.3. The pill can not be poked before then.
+- **The numbers are named:** `WATCH_LOOK_S = 3.0` (the look time) and `WATCH_GRACE_S = 0.3` (a glance away or a jittering wrist shorter than this does not reset the fill; longer than this, or lowering the wrist, empties it and the next look starts from zero).
+- **The ring:** 60 sectors, one 120-triangle mesh in the watch group (nothing else is drawn), 2 mm wide on the bezel, pale cyan fading in over the first sixth of a second; drawn by a growing draw range, so there is no garbage. At night it is dimmed to 22 % like the rest of the watch.
+- **Already open stays as it was:** an open overlay stays while you look at it, ignores glances shorter than 0.3 s, and closes after you drop the wrist. A menu panel that is open (the hovering panel) needs no look: raising the wrist shows its CLOSE pill at once, and it still closes by itself 4 s after the wrist drops.
+- **Messages do not wait 3 seconds:** a `say()` message (GAME SAVED, a job update, a spotted animal) shows at once as a small toast on its own card above the dial while you look at the watch; it becomes the full card when the 3 s are up.
+- **Desktop and no-wrist fallback:** unchanged (the old board in front of you opens on Esc / F2).
+- **Save:** no new key. **No story restart is needed.** The watch's pose, levelling, hands and glove are untouched.
+- **Tests:** 25 new checks (named constants; raise glow without overlay; the ring at 0.1 s / 1.5 s / 2.8 s with exact sector counts; the pill inert before 3 s; opening at 3.0 s; the pill working after; 0.2 s glance forgiven; 0.4 s away resets; a jittering wrist never resets; drop and re-raise needs 3 s again; the 4 s auto-close; an open panel needs no new look; toast without the 3 s and its swap to the full card; night dim 22 %; ring geometry clockwise from 12; one extra mesh only while it shows) and the existing 150+ watch tests, which now give the 3 s look first.
 ## v1.31.6 – fix: getting out of the truck crashed the game (and the truck audio kept playing)
 
 Neil's headset console (t372u): `Uncaught TypeError: _tkP.set is not a function` at `trkSndOut`, thrown from `trkSfx` in `trkExit` and again from `trkTick`. The v1.28.0 pooled-panner pass (`trkSndOut`) called `.set()` on `_tkP`, which the truck code declares as a plain 2D `{ x, z }` point (it is also the scratch point for `trkNear` / `trkW` / `solidPush`). Any truck one-shot played from outside (the door sound on getting out, the door clunk as it closes, opening the door from outside with O) threw, which aborted the frame.
