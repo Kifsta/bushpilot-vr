@@ -3,6 +3,20 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.2 – Field Guide chapter tabs (poke a tab to turn straight to a chapter)
+
+Thumb-index tabs on the open Field Guide, VR only. **Poke one with a fingertip and the book turns to that chapter** with the usual page turn and `paper` sound, from any page.
+
+- **Tabs:** twelve coloured tabs on the outer page edges, 1-6 down the left edge and 7-12 down the right, each 2.7 cm tall and about 5 cm long with the chapter number over a short name (NOTE, FLY, CHECK, JOBS, W&B, PACK, FISH, HUNT, FOOD, CRASH, WEATHER, WILD). The tab (or two tabs, when two chapters share a spread) for the pages you are on is lit pale yellow and stands out further. They are children of the open book, so they ride it through opening, turning and closing and disappear with it; the closed-book mesh, grip, `pk_guide` / `pk_guideOpen` holds and the 0.45 s turn are untouched.
+- **Poke:** only the free hand's index fingertip counts (the same `HANDS.st[i].tip` the job boards and menus use; on tracked hands it is the index-finger-tip joint), never the palm, the other fingers, the hand holding the book, a squeezing fist or a hand carrying something. It fires on touch, not after a dwell. The hit area is the tab plus a 9 mm skin (about 4.5 x 5 cm), the nearest tab wins, and the finger's path since the last frame is swept so a fast jab cannot skip a tab.
+- **Feel:** a fingertip within 3 cm lifts and brightens the tab (full at 1 cm) with a faint haptic tick; touching dips it, plays a click (then the paper turn) and a small haptic pulse.
+- **No double fire:** the fingertip has to leave every tab (3.5 cm) before it can fire again, so a finger resting on a tab, or sliding along the edge, fires once; a poke while a page is turning (or just as it lands) is ignored; and nothing fires for 0.3 s after a jump.
+- **Also:** the contents page's chapter lines are pokeable (poke "12 Wildlife" to go to the animals), and the free hand's controller ray at a tab plus its trigger jumps too. The trigger / other-hand-trigger turns, desktop `L` `,` `.` and the saved spread (`pg`) are as before. The book's open message now mentions the tabs.
+- **Save:** no new key. **No story restart is needed.**
+- **Cost:** +1 draw call and +48 triangles while the book is open (one 96-vertex mesh and one 1024 x 560 canvas, drawn once, vertices rewritten only when a tab's look changes); tab logic about 1.4 microseconds a frame with a fingertip beside it, zero garbage.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`).
+
 ## v1.31.1 – the animal log is now a chapter of the Field Guide
 
 The v1.31.0 log moves off the clipboard into **the Bush Pilot's Field Guide** as a new **chapter 12, Wildlife** (pages 13-32, after Battery and weather). The clipboard goes back to its own tabs (4 in free play, 7 in a story game: NOTE is page 5, LOG 6, GOAL 7 as before); its WILD page, paging code and the stick-steals-the-walk hook are gone.

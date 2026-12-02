@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.1';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.2';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -18171,7 +18171,7 @@ const GDE = (() => {
     if (P.s) { x.font = 'italic 22px serif'; x.fillStyle = '#6a4a2a'; x.fillText(P.s, L, y); y += 30; }
     x.strokeStyle = '#8a5a2a'; x.lineWidth = 3; x.beginPath(); x.moveTo(L, y - 18); x.lineTo(R, y - 18); x.stroke(); y += 12;
     x.font = '25px serif'; x.fillStyle = '#20160c';
-    for (const para0 of P.b) { const para = typeof para0 === 'function' ? para0() : para0; if (!para) { y += 14; continue; } for (const ln of wrap(x, para, W)) { if (y > CH - 46) break; x.fillText(ln, L, y); y += 30; } y += P.toc ? 0 : 6; }
+    let pi = -1; for (const para0 of P.b) { const para = typeof para0 === 'function' ? para0() : para0; pi++; if (P.toc && pi < 16) TOCT[pi] = TOCB[pi] = -1; if (!para) { y += 14; continue; } const y0 = y; for (const ln of wrap(x, para, W)) { if (y > CH - 46) break; x.fillText(ln, L, y); y += 30; } if (P.toc && pi < 16 && y > y0) { TOCT[pi] = y0 - 22; TOCB[pi] = y - 22; } y += P.toc ? 0 : 6; }   // v1.31.2 TOCT / TOCB: where each contents line sits on the page (canvas px), so a fingertip can pick one
     x.font = 'italic 20px serif'; x.fillStyle = '#7a6040'; x.textAlign = 'center'; x.fillText(String(n + 1), ox + CW / 4, CH - 18); }
   function wildDraw(x, ox, i, n) {   // a wildlife page: name, Latin name, the window the pedestal stands in front of, a fact, and where / when it was first spotted
     const S = LAWN.SPEC[i], I = CMP.INFO[S.id], got = CMP.seen[S.id], L = ox + 34, W = CW / 2 - 68;
@@ -18192,6 +18192,86 @@ const GDE = (() => {
   let PG = null; const NS = () => Math.ceil((PG ? PG.length : CMP.P0 + WN) / 2);
   function spread(ci, s) { if (!PG) PG = pages(); const C = CV[ci], x = C.x; pageDraw(x, 0, PG[s * 2], s * 2); pageDraw(x, CW / 2, PG[s * 2 + 1], s * 2 + 1); wver = CMP.ver; texDirty(C.t); F[19]++; F[20]++; }
   function show(ci) { MAT[0].map = MAT[1].map = CV[ci].t; FRONT = ci; }
+  // ---------------- v1.31.2 chapter tabs (VR): thumb-index tabs on the outer page edges; poke one with a fingertip (or aim the free hand's ray and pull its trigger) to turn straight to that chapter ----------------
+  // 12 tabs (1-6 down the left edge, 7-12 down the right), each 3.4 cm of edge, a 2.7 x 5 cm coloured tab with its number and a short name. The tab for the chapter(s) on the open spread is lit and stands out further.
+  // Only the free hand's index fingertip (HANDS.st[i].tip) counts - never the palm or the other fingers, never the hand holding the book or a fist. It fires on touch (a 9 mm skin round the tab, so about 4.5 x 5.4 cm to hit), once:
+  // the fingertip must have been clear of every tab (3.5 cm) first, a tab won't fire while a page turns, and 0.3 s after one fires nothing does. A fingertip within 3 cm lifts and brightens the tab; touching dips it.
+  // The contents lines (the left page of the first spread) are pokeable the same way. One draw call, 96 vertices, rewritten only when a tab's look changes.
+  const NCH = 11 + (WN > 0 ? 1 : 0), NL = Math.ceil(NCH / 2), TPITCH = 0.034, TH_H = 0.027, TXI = 0.152, TXO = 0.202, TZ0 = -0.0025, TCW = 256, TCH = 140, TSKIN = 0.009, THOV = 0.03, TCLR = 0.035;
+  const TNAME = ['NOTE', 'FLY', 'CHECK', 'JOBS', 'W&B', 'PACK', 'FISH', 'HUNT', 'FOOD', 'CRASH', 'WEATHER', 'WILD'], TCOLS = [0xd9b45a, 0x78aac4, 0xc9714f, 0x86ab5e, 0xd08f4a, 0xa585ba, 0x58a39f, 0xbd6464, 0xcfbd52, 0x8396cc, 0xb98a60, 0x62b46a], TCUR_C = 0xfff0a8;
+  const TOCT = new Float32Array(16).fill(-1), TOCB = new Float32Array(16).fill(-1);   // contents line (paragraph) -> top / bottom on the left page canvas (px), -1 none
+  const chapOf = idx => idx <= 0 ? 0 : idx >= CMP.P0 ? (WN > 0 ? 12 : 0) : idx;   // book page (0-based) -> chapter 1-12 (0 = the contents page)
+  const chSpread = c => Math.floor((c >= 12 ? CMP.P0 : c) / 2);   // chapter -> the spread its first page is on
+  const TCYK = k => 0.085 - TPITCH * (k < NL ? k : k - NL), TSX = k => k < NL ? -1 : 1;
+  const TS_H = new Float64Array(12), TS_T = new Float64Array(12), TS_P = new Float64Array(12), TS_K = new Int32Array(12).fill(-1), TS_C = new Uint8Array(12);   // hover now / target, press timer, drawn look key, chapter lit
+  const TARM = new Uint8Array(2), PARM = new Uint8Array(2), TPV = new Uint8Array(2), TPRE = new Float64Array(6), TCON = new Int8Array(2).fill(-1);   // per hand: tab armed, contents armed, last local tip valid, last local tip, hovered tab
+  const tgm = new THREE.Matrix4(), tc0 = new THREE.Color();
+  let tlk = 0; const TST = new Int32Array(4);   // counters: tab pokes, contents-line pokes, ray pulls (for the tests)
+  const TG = new THREE.BufferGeometry(); { const n = NCH * 8; TG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); TG.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); TG.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    const ix = new Uint16Array(NCH * 12); for (let k = 0; k < NCH; k++) { const b = k * 8, o = k * 12, f = TSX(k) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], r = TSX(k) > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]; for (let j = 0; j < 6; j++) { ix[o + j] = b + f[j]; ix[o + 6 + j] = b + 4 + r[j]; } }
+    TG.setIndex(new THREE.BufferAttribute(ix, 1)); const uv = TG.attributes.uv.array, ct = (c, a, b) => [((c & 3) * TCW + a) / (4 * TCW), 1 - ((c >> 2) * TCH + b) / (4 * TCH)];
+    for (let k = 0; k < NCH; k++) { const sx = TSX(k), ua = ct(k, sx > 0 ? 3 : TCW - 3, TCH - 3), ub = ct(k, sx > 0 ? TCW - 3 : 3, TCH - 3), uc = ct(k, sx > 0 ? TCW - 3 : 3, 3), ud = ct(k, sx > 0 ? 3 : TCW - 3, 3), bl = ct(15, TCW / 2, TCH / 2);
+      const q = [ua, ub, uc, ud]; for (let j = 0; j < 4; j++) { uv[(k * 8 + j) * 2] = q[j][0]; uv[(k * 8 + j) * 2 + 1] = q[j][1]; uv[(k * 8 + 4 + j) * 2] = bl[0]; uv[(k * 8 + 4 + j) * 2 + 1] = bl[1]; } } }
+  const TCV = document.createElement('canvas'); TCV.width = 4 * TCW; TCV.height = 4 * TCH; const TCX = TCV.getContext('2d'), TTX = new THREE.CanvasTexture(TCV); TTX.colorSpace = THREE.SRGBColorSpace; TTX.anisotropy = 4; TTX.generateMipmaps = true;
+  { TCX.fillStyle = '#fff'; TCX.fillRect(0, 0, TCV.width, TCV.height); TCX.textBaseline = 'middle';
+    for (let k = 0; k < NCH; k++) { const ox = (k & 3) * TCW, oy = (k >> 2) * TCH, left = TSX(k) < 0, x0 = left ? 12 : 54, vis = 196;   // the 46 px at the page end of the tab are under the page block
+      TCX.strokeStyle = '#9a9a9a'; TCX.lineWidth = 5; TCX.strokeRect(ox + (left ? 4 : 46), oy + 4, TCW - 50, TCH - 8);
+      const num = String(k + 1); TCX.fillStyle = '#1a1208'; TCX.font = 'bold 54px sans-serif'; TCX.textAlign = 'left'; TCX.fillText(num, ox + x0, oy + 38);   // the number over the name: both big enough to read at arm's length
+      let fs = 62; TCX.font = 'bold ' + fs + 'px sans-serif'; while (TCX.measureText(TNAME[k]).width > vis - 6 && fs > 18) { fs -= 2; TCX.font = 'bold ' + fs + 'px sans-serif'; } TCX.fillText(TNAME[k], ox + x0, oy + 98); } }
+  const TMAT = new THREE.MeshBasicMaterial({ map: TTX, vertexColors: true, color: 0xf0f0f0 });
+  const TB = mesh(TG, TMAT, BOOK); TB.name = 'GD_TABS'; TB.frustumCulled = false; TB.visible = true; renderer.initTexture(TTX);
+  function tabSet(k, hv, pv, cur) {   // rewrite tab k's 8 vertices and colours: lit = stands out and glows, hover lifts + brightens, touch dips
+    const P = TG.attributes.position.array, C = TG.attributes.color.array, sx = TSX(k), cy = TCYK(k), ext = 0.007 * cur + 0.004 * hv, z0 = TZ0 + 0.0035 * hv + 0.0012 * cur - 0.003 * pv, hh = TH_H / 2 + 0.001 * hv;
+    const xi = sx * (TXI + ext), xo = sx * (TXO + ext), b = k * 8;
+    for (let f = 0; f < 2; f++) { const z = f ? z0 - 0.0015 : z0, o = (b + f * 4) * 3; P[o] = xi; P[o + 1] = cy - hh; P[o + 2] = z; P[o + 3] = xo; P[o + 4] = cy - hh; P[o + 5] = z; P[o + 6] = xo; P[o + 7] = cy + hh; P[o + 8] = z; P[o + 9] = xi; P[o + 10] = cy + hh; P[o + 11] = z; }
+    tc0.setHex(cur ? TCUR_C : TCOLS[k]); const g = (cur ? 1 : 0.8) + 0.3 * hv - 0.25 * pv; for (let j = 0; j < 8; j++) { C[(b + j) * 3] = tc0.r * g; C[(b + j) * 3 + 1] = tc0.g * g; C[(b + j) * 3 + 2] = tc0.b * g; } }
+  for (let k = 0; k < NCH; k++) tabSet(k, 0, 0, 0);
+  function tabDist(k, x, y, z) {   // distance from a book-local point to tab k's face (the box 2.4 x 2.7 cm, back to z -6 cm; the page-edge end is trimmed so the page itself is not a tab)
+    const ax = x * TSX(k), dx = Math.max(0.168 - ax, 0, ax - 0.2), dy = Math.max(Math.abs(y - TCYK(k)) - TH_H / 2, 0), dz = Math.max(-0.06 - z, 0, z - TZ0); return Math.sqrt(dx * dx + dy * dy + dz * dz); }
+  const LV = new Float64Array(3), TNR = new Float64Array(1);   // scratch (no per-frame objects): the tip in the book's frame, the nearest tab's distance
+  function toBook(p) { const e = BOOK.matrixWorld.elements, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14]; LV[0] = e[0] * dx + e[1] * dy + e[2] * dz; LV[1] = e[4] * dx + e[5] * dy + e[6] * dz; LV[2] = e[8] * dx + e[9] * dy + e[10] * dz; }   // world -> book frame (the book is never scaled)
+  function tabNear(x, y, z) {   // the nearest tab to a book-local point: its index (distance in TNR[0])
+    let best = 1e9, km = -1; for (let k = 0; k < NCH; k++) { const ax = x * TSX(k), dx = Math.max(0.168 - ax, 0, ax - 0.2), dy = Math.max(Math.abs(y - TCYK(k)) - TH_H / 2, 0), dz = Math.max(-0.06 - z, 0, z - TZ0), d2 = dx * dx + dy * dy + dz * dz; if (d2 < best) { best = d2; km = k; } }
+    TNR[0] = Math.sqrt(best); return km; }
+  function tabFire(k, i) {   // chapter k + 1 at once; the same spread just clicks
+    const ns = chSpread(k + 1); tlk = 0.3; TS_P[k] = 0.18; TST[0]++; sfx('click'); HX.pulse(grips[i], ns !== F[7] ? 0.4 : 0.2, 14, 'ui');
+    if (ns !== F[7]) { go(ns, ns > F[7] ? 1 : -1); saveSoon(); } }
+  function pageFire(c, i) { const ns = chSpread(c); tlk = 0.3; TST[1]++; sfx('click'); HX.pulse(grips[i], ns !== F[7] ? 0.4 : 0.2, 14, 'ui'); if (ns !== F[7]) { go(ns, ns > F[7] ? 1 : -1); saveSoon(); } }
+  function tocAt(ly) {   // book-local y on the contents page -> the nearest chapter line (1-12) within 6 mm of it, or 0
+    const v = (0.105 - ly) / 0.21 * CH; let best = 0, bd = 1e9; for (let c = 1; c <= NCH && c < 16; c++) { if (TOCT[c] < 0) continue; const m = (TOCT[c] + TOCB[c]) / 2, d = Math.max(Math.abs(v - m) - (TOCB[c] - TOCT[c]) / 2, 0); if (d < bd) { bd = d; best = c; } } return bd <= 20 ? best : 0; }
+  function tabTick(dt, on) {
+    TB.visible = !!on;   // VR only
+    if (!BOOK.visible || !on) { TARM[0] = TARM[1] = PARM[0] = PARM[1] = 0; TPV[0] = TPV[1] = 0; TCON[0] = TCON[1] = -1; return; }
+    if (tlk > 0) tlk -= dt; const turning = F[8] > 0, s2 = F[7] * 2, c0 = chapOf(s2), c1 = chapOf(s2 + 1);
+    BOOK.updateWorldMatrix(true, false); TS_T.fill(0);
+    for (let i = 0; i < 2; i++) {
+      const st = HANDS.st[i], gp = grips[i].userData.src && grips[i].userData.src.gamepad;
+      if (!(st && st.vis && (st.mode === 'free' || st.mode === 'tracked') && F[15] !== i + 1 && PICK[i] < 0 && !(gp && gp.buttons[1] && gp.buttons[1].value > 0.6))) { TARM[i] = PARM[i] = TPV[i] = 0; TCON[i] = -1; continue; }   // the holding hand, a fist, a hand carrying something: never
+      toBook(st.tip); const lx = LV[0], ly = LV[1], lz = LV[2];
+      if (Math.abs(lx) > 0.33 || Math.abs(ly) > 0.26 || lz > 0.4 || lz < -0.3) { TARM[i] = PARM[i] = 1; TPV[i] = 0; TCON[i] = -1; TPRE[i * 3] = lx; TPRE[i * 3 + 1] = ly; TPRE[i * 3 + 2] = lz; continue; }
+      const px = TPRE[i * 3], py = TPRE[i * 3 + 1], pz = TPRE[i * 3 + 2], len = TPV[i] ? Math.sqrt((lx - px) * (lx - px) + (ly - py) * (ly - py) + (lz - pz) * (lz - pz)) : 0, n = len > 0.3 ? 1 : Math.min(12, Math.max(1, Math.ceil(len / 0.008)));
+      for (let q = 1; q <= n; q++) {   // the path since last frame, in the book's own frame (a fast fingertip can't skip a tab)
+        const f = q / n, x = n > 1 ? px + (lx - px) * f : lx, y = n > 1 ? py + (ly - py) * f : ly, z = n > 1 ? pz + (lz - pz) * f : lz, km = tabNear(x, y, z), dm = TNR[0];
+        if (dm > TCLR && z > -0.02) TARM[i] = 1;
+        if (dm <= TSKIN && z >= -0.035) { if (TARM[i] && !turning && tlk <= 0) tabFire(km, i); TARM[i] = 0; }
+        const inP = x > -0.1625 && x < 0 && Math.abs(y) < 0.108 && z > -0.03 && z < 0.03;
+        if (!inP) PARM[i] = 1; else if (z <= 0.009) { if (PARM[i] && F[7] === 0 && !turning && tlk <= 0) { const c = tocAt(y); if (c) pageFire(c, i); } PARM[i] = 0; } }
+      TPRE[i * 3] = lx; TPRE[i * 3 + 1] = ly; TPRE[i * 3 + 2] = lz; TPV[i] = 1;
+      const hk = tabNear(lx, ly, lz), hd = TNR[0];
+      if (hk >= 0 && hd < THOV && !turning) { const t = Math.min(1, (THOV - hd) / 0.02); if (t > TS_T[hk]) TS_T[hk] = t; if (TCON[i] !== hk) { TCON[i] = hk; HX.pulse(grips[i], 0.1, 6, 'ui'); } } else TCON[i] = -1;
+    }
+    let dirty = false;
+    for (let k = 0; k < NCH; k++) { const cur = (c0 === k + 1 || c1 === k + 1) ? 1 : 0, t = TS_T[k]; TS_H[k] += (t - TS_H[k]) * Math.min(1, dt * (t > TS_H[k] ? 24 : 12)); if (Math.abs(TS_H[k] - t) < 0.01) TS_H[k] = t; if (TS_P[k] > 0) TS_P[k] = Math.max(0, TS_P[k] - dt); TS_C[k] = cur;
+      const key = cur * 10000 + Math.round(TS_H[k] * 8) * 100 + Math.round(TS_P[k] / 0.18 * 4); if (key !== TS_K[k]) { TS_K[k] = key; tabSet(k, Math.round(TS_H[k] * 8) / 8, Math.round(TS_P[k] / 0.18 * 4) / 4, cur); dirty = true; } }
+    if (dirty) { TG.attributes.position.needsUpdate = true; TG.attributes.color.needsUpdate = true; } }
+  function rayTab(i) {   // the free hand's controller ray (window.__ray[i] overrides, for tests) -> the chapter tab it points at, or -1
+    if (!BOOK.visible || F[8] > 0 || tlk > 0 || !PG || !renderer.xr.isPresenting && !(window.__ray && window.__ray[i])) return -1;
+    const src = window.__ray && window.__ray[i] ? window.__ray[i] : null, c = XRC[i]; if (src) { v1.copy(src.o); v2.copy(src.d); } else { c.updateWorldMatrix(true, false); c.getWorldPosition(v1); v2.set(0, 0, -1).applyQuaternion(c.getWorldQuaternion(q1)); }
+    BOOK.updateWorldMatrix(true, false); tgm.copy(BOOK.matrixWorld).invert(); v1.applyMatrix4(tgm); v2.transformDirection(tgm); if (v2.z >= -1e-4) return -1;
+    const t = (TZ0 - v1.z) / v2.z; if (t < 0.02 || t > 3) return -1; const hx = v1.x + v2.x * t, hy = v1.y + v2.y * t;
+    for (let k = 0; k < NCH; k++) { const ax = hx * TSX(k); if (ax > 0.155 && ax < 0.22 && Math.abs(hy - TCYK(k)) <= TPITCH / 2) return k; } return -1; }
+  const TABS = { n: NCH, NL, TST, hov: TS_H, tgt: TS_T, prs: TS_P, cur: TS_C, arm: TARM, parm: PARM, hovered: TCON, TOCT, TOCB, tick: tabTick, chSpread, chapOf, ray: rayTab, fire: tabFire, dist: tabDist, tocAt, lock: () => tlk, unlock() { tlk = 0; },
+    centre(k, out) { return out.set(TSX(k) * (TXI + TXO) / 2, TCYK(k), TZ0).applyMatrix4(BOOK.matrixWorld); } };
   // ---------------- the cabin copy: on V2 CABIN's table when that module is in, else on a stump by the home cabin ----------------
   const CAB = (() => { const H0 = window.HCAB, H = H0 && typeof H0.OX === 'number' && typeof H0.OZ === 'number' ? H0 : null;   // the cabin module is optional (guarded hook: window.HCAB)
     const x = H ? H.OX + 2.56 : 34.65, z = H ? H.OZ + 1.02 : -18.25, top = H ? 0.78 : groundY(34.65, -18.25) + 0.5, P = [];   // v1.18.0 turned round
@@ -18227,11 +18307,12 @@ const GDE = (() => {
   function boxOpen(i, on) { if (on) { F[14] = i + 1; PK.hm[i].visible = false; boxRefresh(true); BOX.visible = true; boxPose(i); sfx('clack'); HX.pulse(grips[i], 0.2, 12, 'ui'); if (!anyLure()) say('THE TACKLE BOX IS EMPTY - LURES AT A TACKLE COUNTER'); }
     else { if (F[14] === i + 1) { F[14] = 0; if (F[2]) setPose(); else if (F[10] !== 2) BOX.visible = false; } if (PK.hk[i] === 'tackle') PK.hm[i].visible = true; sfx('clack'); } }
   function bookOpen(i, on) { if (on) { F[15] = i + 1; PK.hm[i].visible = false; if (!PG) PG = pages(); spread(FRONT, F[7]); show(FRONT); LEAF.visible = false; F[8] = 0; BOOK.visible = true; bookPose(i); sfx('paper'); HX.pulse(grips[i], 0.2, 12, 'ui');
-      if (F[7] === 0) say('THE FIELD GUIDE - TRIGGER TURNS THE PAGE (OR YOUR OTHER HAND\'S TRIGGER AT A PAGE)'); }
+      if (F[7] === 0) say('THE FIELD GUIDE - POKE A TAB AT THE PAGE EDGE TO JUMP TO A CHAPTER, OR TRIGGER TURNS THE PAGE'); }
     else { if (F[15] === i + 1) { F[15] = 0; if (F[10] !== 1) BOOK.visible = false; LEAF.visible = false; F[8] = 0; } if (PK.hk[i] === 'guide') PK.hm[i].visible = true; } }
-  function turn(dir) {   // dir +1 next, -1 previous; a turn already running finishes first
+  function turn(dir) { return go(F[7] + dir, dir); }   // dir +1 next, -1 previous; a turn already running finishes first
+  function go(ns, dir) {   // v1.31.2 to spread ns with the one page turn (the chapter tabs and the contents lines jump several spreads at once)
     if (!PG) PG = pages(); if (F[8] > 0) { finish(); }
-    const ns = F[7] + dir; if (ns < 0) return false; if (ns >= NS()) return false;
+    if (ns < 0) return false; if (ns >= NS()) return false;
     const B = 1 - FRONT; spread(B, ns); F[9] = dir; F[8] = TURN; F[7] = ns;
     if (dir > 0) { MAT[0].map = CV[FRONT].t; MAT[1].map = CV[B].t; MAT[2].map = CV[FRONT].t; MAT[3].map = CV[B].t; LEAF.rotation.y = 0; }
     else { MAT[0].map = CV[B].t; MAT[1].map = CV[FRONT].t; MAT[2].map = CV[B].t; MAT[3].map = CV[FRONT].t; LEAF.rotation.y = -PI; }
@@ -18241,7 +18322,8 @@ const GDE = (() => {
     const k = PK.hk[i];
     if (k === 'tackle') { boxOpen(i, F[14] !== i + 1); return true; }
     if (k === 'guide') { if (F[15] !== i + 1) { bookOpen(i, true); return true; } if (!turn(1)) { F[7] = 0; bookOpen(i, false); say('FIELD GUIDE CLOSED'); } saveSoon(); return true; }
-    if (!k && F[15] && F[15] !== i + 1) { grips[i].getWorldPosition(v1); if (v1.distanceTo(BOOK.position) < 0.22) { BOOK.worldToLocal(v3.copy(v1)); turn(v3.x >= 0 ? 1 : -1); saveSoon(); return true; } }
+    if (!k && F[15] && F[15] !== i + 1) { const rt = rayTab(i); if (rt >= 0) { TST[2]++; tabFire(rt, i); return true; }   // v1.31.2 the free hand's ray at a chapter tab + trigger
+      grips[i].getWorldPosition(v1); if (v1.distanceTo(BOOK.position) < 0.22) { BOOK.worldToLocal(v3.copy(v1)); turn(v3.x >= 0 ? 1 : -1); saveSoon(); return true; } }
     return false; }
   // ---------------- grab / release / let go (hooks) ----------------
   function grab(g, p) { const i = grips.indexOf(g); if (i < 0 || mode !== 'foot') return false;
@@ -18290,6 +18372,7 @@ const GDE = (() => {
     if (F[14]) boxPose(F[14] - 1);
     if (F[15]) bookPose(F[15] - 1);
     if (F[10]) { if (!foot || renderer.xr.isPresenting) { F[10] = 0; BOOK.visible = !!F[15]; BOX.visible = !!F[14] || !!F[2]; } else { deskPose(); if (F[10] === 2 && (F[11] -= dt) <= 0) { F[10] = 0; BOX.visible = !!F[14] || !!F[2]; if (F[2]) setPose(); } } }
+    tabTick(dt, vr && foot);   // v1.31.2 chapter tabs: hover / poke / highlight (VR, on foot, book open)
     if (BOOK.visible && PG && F[8] <= 0) { if (wver !== CMP.ver && (F[7] === 0 || wildAt(F[7] * 2) >= 0 || wildAt(F[7] * 2 + 1) >= 0)) spread(FRONT, F[7]);   // v1.31.1 a species spotted with the book open: its page (and the contents count) update now
       cmpView(WV[0], wildAt(F[7] * 2), dt); cmpView(WV[1], wildAt(F[7] * 2 + 1), dt); } else { cmpView(WV[0], -1, dt); cmpView(WV[1], -1, dt); }
     if (F[8] > 0) { F[8] -= dt; const a = Math.max(0, F[8]) / TURN, th = F[9] > 0 ? PI * (1 - a) : PI * a; LEAF.rotation.y = -th; LEAF.position.z = 0.0022 + 0.03 * Math.sin(th); if (F[8] <= 0) finish(); }
@@ -18328,14 +18411,14 @@ const GDE = (() => {
     renderer.setRenderTarget(prev); PL.visible = plv; SL.visible = slv;
     for (let i = 0; i < sv.length; i += 4) { sv[i].visible = sv[i + 1]; sv[i].frustumCulled = sv[i + 2]; sv[i].castShadow = sv[i + 3]; }
     renderer.shadowMap.needsUpdate = true; for (const l of L) l.shadow.needsUpdate = true; }
-  function prewarm() { const W = [BOX.userData.body, BM, CARD, BOOK.userData.body, PL_, PR_, LF, LB, CAB.m, ...HL], vis = W.map(o => o.visible), pv = PL.visible, sv = SL.visible, bv = BOX.visible, kv = BOOK.visible, lv = LEAF.visible;
+  function prewarm() { const W = [BOX.userData.body, BM, CARD, BOOK.userData.body, PL_, PR_, LF, LB, TB, CAB.m, ...HL], vis = W.map(o => o.visible), pv = PL.visible, sv = SL.visible, bv = BOX.visible, kv = BOOK.visible, lv = LEAF.visible;
     W.forEach(o => { o.visible = true; }); BOX.visible = BOOK.visible = LEAF.visible = true;
     for (let c = 0; c < 4; c++) { PL.visible = !!(c & 1); SL.visible = !!(c & 2); for (const o of W) renderer.compile(o, camera, scene); }
     W.forEach((o, i) => { o.visible = vis[i]; }); PL.visible = pv; SL.visible = sv; BOX.visible = bv; BOOK.visible = kv; LEAF.visible = lv; warmDepth(); }
   boxRefresh(true); spread(0, 0); PG = null; show(0);   // (the page text is rebuilt when the book first opens: every optional module has run by then)
   renderer.initTexture(CT); renderer.initTexture(CV[0].t); renderer.initTexture(CV[1].t); prewarm();
   const API = { F, PICK, HK, BOX, BOOK, LEAF, WV, CARD, BM, HL, CAB, CV, MAT, TX, TZF, TZB, pages: () => PG, fns: { tick, tie, rigSet, tray, turn, trigHeld, boxOpen, bookOpen, spread, deskBook, deskBox, prewarm, warmDepth, boxRefresh, nearRod, card, batch },
-    tick, save, load, grab, release, let: letGo, trig: trigHeld, tie, turn,
+    tick, save, load, grab, release, let: letGo, trig: trigHeld, tie, turn, go, TB, TABS,
     state() { return { given: F[0], cabinTaken: F[1], setDown: F[2], spread: F[7], spreads: NS(), turning: F[8] > 0, desk: F[10], boxOpen: F[14], bookOpen: F[15], renders: F[19], uploads: F[20], ties: F[22], pick: [PICK[0], PICK[1]], tied: FLURE_IDS[GFX.flure | 0] }; } };
   gdReady = true; load(gdPend || null);
   return API;
