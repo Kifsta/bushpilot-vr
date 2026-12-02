@@ -27,7 +27,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const SPECIES = ['conifer', 'conifer2', 'birch', 'snag'];
 const N_LOD = 5;
-const COLS = 16, ROWS = 8, N_YAW = 8, N_VIEWS = 17;
+const COLS = 16, ROWS = 5, N_YAW = 8, N_VIEWS = 17;   // v1.31.4 68 views fit 5 rows: the atlas is 4096x1280 (was 4096x2048 with 3 empty rows)
 const HYST = 12;                      // m: a LOD is kept this far outside its fade band; > camera step per pack (8 m) + lodScale shift (< 4 m / pack)
 const CELL = 256;
 const BASE_OUT = [
@@ -274,7 +274,8 @@ function makeMeshMaterial() {
         if (vFade < 0.02) discard;
         if (vFade < 0.999 && vFade < worldDither(vWorldPos)) discard;
         vec3 n = normalize(vN);
-        vec3 albedo = toLinear(vColor * vTint);
+        float fol = smoothstep(0.02, 0.07, vColor.g - vColor.r);   // v1.31.4 the yellow-green tint is for leaves only; bark (never green-dominant) stays plain
+        vec3 albedo = toLinear(vColor * mix(vec3(1.0), vTint, fol));
         vec3 nTerm = mix(vlG, vlS, 0.5 + 0.5 * n.y) + vlC * max(dot(n, vlD), 0.0);
         vec3 upTerm = mix(vlG, vlS, 1.0) + vlC * max(vlD.y, 0.0);
         vec3 lit = albedo * mix(nTerm, upTerm, uFill) * 0.3183099 * uGain;
@@ -459,7 +460,8 @@ function makeImpostorMaterial(tex, ntex) {
         float a = clamp((tex.a - 0.38) / max(fwidth(tex.a), 1e-4) + 0.5, 0.0, 1.0);
         if (vFade < 0.999) a *= step(worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vFade);
         if (a < 0.5) discard;
-        vec3 albedo = toLinear(tex.rgb * vTint);
+        float fol = smoothstep(0.02, 0.07, tex.g - tex.r);   // same leaf-only tint as the meshes, so the dissolve does not change colour
+        vec3 albedo = toLinear(tex.rgb * mix(vec3(1.0), vTint, fol));
         vec3 nWorld = normalize(-nc.x * vBillRight - nc.y * vBillUp + nc.z * vBillFwd);
         vec3 nTerm = mix(vlG, vlS, 0.5 + 0.5 * nWorld.y) + vlC * max(dot(nWorld, vlD), 0.0);
         vec3 upTerm = mix(vlG, vlS, 1.0) + vlC * max(vlD.y, 0.0);
@@ -1102,6 +1104,7 @@ function setupQA() {
 
 export async function init(c) {
   ctx = c;
+  api.ctx = c;   // QA handle (camera / lights) for the headless tree shots
   enabled = true;
   api.enabled = true;
   const rec = collectPlacements();
@@ -1109,6 +1112,7 @@ export async function init(c) {
   if (ctx.bootLog) ctx.bootLog('tree3d: ' + rec.length + ' placements from sprite chunks');
   const { glbs, alb, nrm } = await loadAssets();
   trees = buildSoA(rec);
+  api._trees = trees;   // QA handle
   makeMeshes(glbs, alb, nrm);
   api.ready = true;
   pack();

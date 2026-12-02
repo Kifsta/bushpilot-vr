@@ -3,6 +3,25 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.8 – plain tree trunks, branches the same colour as the trunk, leaves green, no orange
+
+Neil (t374u): "Trees still displayed some texture fighting on the trunk and on the pines in the leaves with a strange orange colour. Can we make the trunks more plain coloured and make sure the branches are the same colour as the trunks and the leaves are green."
+
+**Causes found (headless shots of every species / LOD / the impostor at 5, 20, 60, 150, 400 m, high and low sun, plus the asset colours):**
+- **The orange in the pines was bark colour, not lighting.** The spruce trunk was a saturated orange (RGB 0.65 / 0.38 / 0.16) and the second spruce had yellow-orange branch stubs (0.54 / 0.42 / 0.15) poking out of the leaf tiers, so every pine showed orange patches in its crown. The same colours were baked into the impostor atlas (orange in 3.7 % / 1.5 % of the opaque pixels of the two spruce cells). The sun colour at low sun added nothing measurable: the leaf hue is 120-129 degrees in every shot.
+- **Gradient streaks:** in the low LODs (second spruce and birch LOD 3 and 4) 6 / 5 / 8 / 4 triangles shared vertices between bark and leaves, so orange-to-green streaks ran across leaves.
+- **The "texture fighting" on trunks was vertex-colour noise, not a texture** (the trees have no textures). The birch bark had random dark and light lenticel patches painted per face (impostor bark colour std 0.26), a different pattern in every LOD, and the snag bark was decimated into 26 / 20 distinct greys in its low LODs, so trunks shimmered when LODs dissolved. Trunk vertex normals were also ragged (17-36 degrees off the radial direction), which read as blotchy facets. Not found: z-fighting (no duplicate or degenerate triangles in any LOD; near 0.1 m / far 14 km leaves about 1 cm of depth resolution at 150 m).
+- The second spruce's trunk was painted leaf green; the yellow-green deciduous tint (list 3) multiplied the bark too and turned its cream bark tan-orange.
+
+**What changed:**
+- **Bark:** one flat colour per species, with no variation at all: spruce 0.33 / 0.265 / 0.21, second spruce 0.36 / 0.29 / 0.23 (its trunk is now brown), birch 0.66 / 0.635 / 0.58, snag 0.42 / 0.40 / 0.375. Branches use exactly the colour of their trunk (the snags are all one colour). The lower trunk now has smooth radial normals.
+- **Leaves:** untouched green (hue 96-129 degrees in every LOD). The yellow-green tint of the deciduous card now applies to leaves only, in both the meshes and the impostor, so its bark stays plain. Nothing in the forest is orange any more; there is no autumn or dead-leaf species.
+- **Mixed triangles split** (46 extra vertices in all, same triangles), so no colour gradient crosses a leaf.
+- **Impostor atlas re-rendered from the new colours** (albedo and normals), so there is no colour change across the LOD dissolves; the unused empty rows were dropped: the atlas is 4096 x 1280 (was 4096 x 2048), texture memory about 56 MB (was 89 MB) for the two textures with mips.
+- **Cost:** the same triangles per LOD, the same draw calls (595 over the 40 test views, before and after). Kept: dithered LOD dissolve, snag scaling, tilt / yaw, sky-fill lighting, `forest` 0, `sprL` 2600.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`). **No story restart is needed:** no new save keys.
+
 ## v1.31.7 – the watch needs a 3 second look
 
 Neil (t374u): "The player should have to look at the watch for 3 seconds (a subtle indicator shows this) for the menu watch overlay to come up." Before, the card, the MENU pill and the survival gauges grew out of the dial the moment the wrist faced you, so a glance at your hand, or turning the wrist while flying, popped the overlay over the view.
