@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.22';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.23';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -3052,6 +3052,7 @@ for (const c of CAPS) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03
 // v0.55 economy (state; the rest is in the v0.55 module further down): fuel drums at the 4 main strips at their own prices, oil, tach hours, tyres / brakes, damage
 const FUEL_ST = [{ id: 'HOME', price: 6.40, oil: 9 }, { id: 'RIDGE', price: 7.30, oil: 11 }, { id: 'LODGE', price: 8.90, oil: 12 }, { id: 'DRYFORK', price: 5.80, oil: 10 }];   // $/gal avgas, $/qt oil (Dry Fork has the fuel depot)
 const ECO = { hrs: 1262.4, svc: 62.4, oil: 5.5, tyre: 0.85, brake: 0.9, gear: 0, eng: 0, seized: false, ldg: 0, wow: true, air: 0, vy: 0, cr: false, sink: 0, fill: 0, fillL: 0, acct: false, warnT: 20, frac: 0, ms: 0, poke: [true, true], near: null, nearD: 1e9, hint: null };
+const ECO0 = Object.assign({}, ECO, { poke: null, near: null });   // v1.31.23 the Cub's condition on a fresh game (ecoLoad(null) puts it back: a new story used to keep the crash damage)
 const UPG = { tank: 0, tyres: 0, pod: 0, light: 0, radio: 0, own: {}, aux: 0, fit: null, n: 0, loads: [], parts: {}, held: new Map(), desk: null, tw: null, heard: {}, radioT: 30, callT: 60, say: 0, ms: 0, auxL: { lb: 0, arm: 24, y: 1.4 } };   // v0.57 plane upgrades (fitted = 1; the module is further down)
 const UPG_K = ['tank', 'tyres', 'pod', 'light', 'radio'], AUX_L = 60, UPG_TD = 0.05, POD_MAX_LB = 100;   // aux tank litres (16 gal), tundra radius +5 cm, pod limit
 const ECO_TX = 20, ECO_OILMAX = 6, ECO_CREDIT = 600, ECO_SAFE = 12 * 3.785;   // tach hours run 20x real time; 6 qt sump; the hangar runs a $600 account; the home drum always gives you 12 gal on account
@@ -3308,7 +3309,7 @@ for (const v of VALLEY.slice(4)) {    // creek: head of the drainage -> a kink -
     for (let i = 0; i < n; i++) { const t = i / n, w = Math.sin(t * Math.PI) * 18 * Math.sin(i * 0.21); p.push([ax + (bx - ax) * t + w * (bz - az) / (n * 12), az + (bz - az) * t - w * (bx - ax) / (n * 12)]); } }
   p.push(k[2]); WATERWAYS.push({ pts: p, hw: 3, name: 'creek' });
 }
-// v1.31.19 the east drainage creek ran straight through the Needle Eye Arch's south-east pillar (the creek is 44 m off the arch's axis, the pillar spans 38-78 m): bend it to the middle of the opening.
+// v1.31.22 the east drainage creek ran straight through the Needle Eye Arch's south-east pillar (the creek is 44 m off the arch's axis, the pillar spans 38-78 m): bend it to the middle of the opening.
 // Smooth: a full shift within 40 m (along the arch's axis) of the arch plane, easing back to the old line by 240 m; the creek's carve-free bed, water ribbon, map line, sound and rescue sites all read these points.
 const ARCH_SITE = { c: [3900, 2690], f: [0.7737, 0.6335] };   // the arch's centre + its axis (the way you fly through it); the vista block below builds the rock from these
 { const [cx, cz] = ARCH_SITE.c, [fx, fz] = ARCH_SITE.f, sx = -fz, sz = fx;
@@ -7606,6 +7607,7 @@ function dlvLoad(d) {
   for (const it of DLV.items.slice()) dlvRemove(it);
   DLV.offers = {}; DLV.cash = DLV_CASH0; DLV.gt = 0; DLV.seq = 1; DLV.found = 0; for (const S of DLV_STRIPS) if (S.site) S.found = false; MAP.key = '';
   DLV.rep = {}; DLV.repLast = null; dlvS('HALV').lock = true;   // v0.56
+  if (!d) { DLV.iseq = 1; DLV.paid = 0; DLV.done = 0; delete DLV.spent; delete DLV.crashSeen; delete DLV.crT; }   // v1.31.23 a new game: the old run's jobs flown / paid / spent do not carry over
   MH.on = d && d.mh && (d.mh.on || d.mh.st) ? 1 : 0;   // v1.17.0 (before the boards refill: Moosehide only once her chain opened it)
   if (d && typeof d === 'object') {
     if (d.rep && typeof d.rep === 'object') for (const [k, v] of Object.entries(d.rep)) if (isFinite(+v) && v !== null) DLV.rep[k] = clamp(Math.round(+v), 0, 100);
@@ -10215,7 +10217,7 @@ function huntTick(dt, vrOn) { rflTick(dt, vrOn); deerTick(dt); if (typeof faunaT
 function huntSave() { return { ow: (OWN.r ? 1 : 0) | (OWN.b ? 2 : 0), rp: RFL.place === 'desk' || RFL.place === 'vr' ? 'back' : RFL.place, gp: RFL.place === 'ground' ? RFL.gp.map(r3) : undefined, gry: RFL.place === 'ground' ? r3(RFL.gry) : undefined,
   tube: RFL.tube, ch: RFL.ch ? 1 : 0, ck: RFL.cocked ? 1 : 0, sp: RFL.spare, k: HUNT.kills, sb: STORE.n }; }   // v0.70 sb: boxes waiting on the Dry Fork counter
 function huntLoad(d) {
-  RFL.tube = 6; RFL.ch = false; RFL.cocked = false; RFL.spare = 20; HUNT.kills = 0; STORE.n = clamp((d && d.sb) | 0, 0, STORE.max); storeSync(); let pl = 'cabin';
+  RFL.tube = 6; RFL.ch = false; RFL.cocked = false; RFL.spare = 20; HUNT.kills = 0; if (!d) { HUNT.shots = 0; HUNT.hits = 0; } STORE.n = clamp((d && d.sb) | 0, 0, STORE.max); storeSync(); let pl = 'cabin';
   { const w = d && typeof d === 'object' ? (d.ow === undefined ? 3 : d.ow | 0) : 0; OWN.r = w & 1; OWN.b = (w >> 1) & 1; if (GEAR.sync) GEAR.sync(); }   // v1.18.0 a save from before this keeps both
   if (d && typeof d === 'object') { if (['cabin', 'cub', 'back', 'ground'].includes(d.rp)) pl = d.rp; RFL.tube = clamp(d.tube | 0, 0, GUN.tube); RFL.ch = !!d.ch; RFL.cocked = !!d.ck; RFL.spare = clamp(d.sp | 0, 0, GUN.pouch); HUNT.kills = d.k | 0;
     if (pl === 'ground' && !(d.gp?.length === 3 && d.gp.every(isFinite))) pl = 'cabin'; if (pl === 'ground') { RFL.gp = d.gp.slice(); RFL.gry = +d.gry || 0; } }
@@ -10825,7 +10827,8 @@ function ecoPoke() {   // VR fingertips on the nearest service board (as the job
     if (ECO.poke[i] && inP && _ecL.z < 0.012 && _ecL.z > -0.05) { ECO.poke[i] = false; const r = Math.floor((v - B.r0) / B.rh); if (r >= 0 && r < B.rows.length && u > SVB_W - 120) { ecoDo(F, r); if (grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); } } }
 }
 function ecoSave() { const E = ECO, r = v => Math.round(v * 1000) / 1000; return { hrs: r(E.hrs), svc: r(E.svc), oil: r(E.oil), tyre: r(E.tyre), brake: r(E.brake), gear: r(E.gear), eng: r(E.eng), seized: E.seized ? 1 : 0, ldg: E.ldg }; }
-function ecoLoad(d) { const E = ECO; if (!d || typeof d !== 'object') return; const n = (v, a, b, def) => isFinite(+v) && v !== null ? clamp(+v, a, b) : def;
+function ecoLoad(d) { const E = ECO; if (!d || typeof d !== 'object') { for (const k in ECO0) if (k !== 'poke' && k !== 'near') E[k] = ECO0[k]; delete E.crashC; E.hint = null; for (const F of FUEL_ST) F.B.key = ''; return; }   // v1.31.23 null = a fresh Cub (it used to return and keep the old wear and crash damage)
+  const n = (v, a, b, def) => isFinite(+v) && v !== null ? clamp(+v, a, b) : def;
   E.hrs = n(d.hrs, 0, 1e6, E.hrs); E.svc = n(d.svc, 0, 1e4, E.svc); E.oil = n(d.oil, 0, ECO_OILMAX, E.oil); E.tyre = n(d.tyre, 0, 1, E.tyre); E.brake = n(d.brake, 0, 1, E.brake); E.gear = n(d.gear, 0, 1, 0); E.eng = n(d.eng, 0, 1, 0); E.seized = !!d.seized; E.ldg = d.ldg | 0;
   for (const F of FUEL_ST) F.B.key = ''; }
 // ================= v0.57 PLANE UPGRADES: bought on the parts board at the home hangar, carried out and bolted onto the Cub (from the full-game v0.32 upgrade code) =================
@@ -13195,7 +13198,8 @@ function frTick(dt, on) {   // v0.79 move the fronts, draw them, and rain on you
   E.rain = Math.max(E.rain, f); E.mist = Math.max(E.mist, 0.3 * f); E.grey = Math.max(E.grey, 0.62 * f); E.dim = Math.max(E.dim, 0.3 * f); E.vis = Math.min(E.vis, 1 - 0.62 * f); }
 function frNear(x, z) { let d = 1e9; const P = _frP; for (const F of FR.L) for (const sh of F.sh) { frPos(F, sh, P); d = Math.min(d, hyp(x - P[0], z - P[1]) - sh.r); } return d; }   // distance to the nearest shaft's edge (m)
 function wxSave() { return { s: WX.s, t: Math.round(WX.t), P: WX_K.map(k => Math.round(WX.P[k] * 1000) / 1000), F: FR.L.map(F => [Math.round(F.a), Math.round(F.b)]) }; }   // v0.79 + where the fronts are
-function wxLoad(d) { if (WX.forced || !d || !WX_S[d.s]) return; wxSet(d.s); if (Array.isArray(d.F)) d.F.forEach((q, i) => { if (FR.L[i] && Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) { FR.L[i].a = clamp(q[0], -FR.WRAP, FR.WRAP); FR.L[i].b = clamp(q[1], -4000, 4000); } }); if (isFinite(d.t)) WX.t = clamp(d.t, 30, 1500); if (Array.isArray(d.P)) WX_K.forEach((k, i) => { if (isFinite(d.P[i])) WX.P[k] = clamp(d.P[i], 0, k === 'low' ? 400 : 1); }); }   // v0.79 F: where the fronts were (older saves: they start upwind)
+function wxLoad(d) { if (WX.forced) return; if (!d || !WX_S[d.s]) { wxSet('clear', true); for (const k of WX_K) WX.E[k] = WX.P[k]; WX.vis = 1; WX.mistK = -1; WX.rainT = 0; return; }   // v1.31.23 no weather in the save / a new game: clear, as at a fresh boot (it used to keep the old storm)
+  wxSet(d.s); if (Array.isArray(d.F)) d.F.forEach((q, i) => { if (FR.L[i] && Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) { FR.L[i].a = clamp(q[0], -FR.WRAP, FR.WRAP); FR.L[i].b = clamp(q[1], -4000, 4000); } }); if (isFinite(d.t)) WX.t = clamp(d.t, 30, 1500); if (Array.isArray(d.P)) WX_K.forEach((k, i) => { if (isFinite(d.P[i])) WX.P[k] = clamp(d.P[i], 0, k === 'low' ? 400 : 1); }); }   // v0.79 F: where the fronts were (older saves: they start upwind)
 const SV = { inPlace: false, t: 30, due: -1, last: 0, off: false, air: false, cubT: 0, cub: null, n: 0, why: '' };
 const r3 = v => Math.round(v * 1000) / 1000;
 function cubParked() { return !ac.crashed && acGS() < 1 && ac.gs.some(g => g.Fn > 0); }
@@ -13728,7 +13732,7 @@ function trkSave() { return { p: [r3(TRK.x), r3(TRK.z)], y: r3(TRK.yaw), i: TRK.
 function trkLoad(d) {   // null / an older save: parked on the hangar's pad, engine off, in P (v1.20.1 a save from before the pad, v !== 2, parks it on the pad too)
   if (TRK.in) trkExit(true); TRK.eng = 0; TRK.ign = false; TRK.li = false; TRK.wip = false; TRK.gear = 0; TRK.levA = TK.GA[0]; TRK.dr[0] = TRK.dr[1] = TRK.drT[0] = TRK.drT[1] = 0; TRK.autoC = 0; TRK.crank = 0; TRK.rpm = 0;
   const ok = d && Array.isArray(d.p) && d.p.length === 2 && d.p.every(v => typeof v === 'number' && isFinite(v)) && typeof d.y === 'number' && isFinite(d.y);
-  TRK.wp = 0; TRK.kO = 0; TRK.wA = 0.25;
+  TRK.wp = 0; TRK.kO = 0; TRK.wA = 0.25; TRK.odo = 0; TRK.v = 0; TRK.thr = 0; TRK.brk = 0; TRK.horn = false; TRK.hornK = false;   // v1.31.23 the trip meter and the pedals are not saved: a new game / a load starts them at rest (as a fresh boot)
   if (!ok || d.v !== 2) { trkPlace(TRK_PARK.x, TRK_PARK.z, TRK_PARK.yaw); if (ok && d.i && mode === 'foot') trkEnter(true); return; }
   trkPlace(clamp(d.p[0], -5900, 5900), clamp(d.p[1], -5900, 5900), d.y); TRK.gear = clamp(d.g | 0, 0, 3); TRK.levA = TK.GA[TRK.gear]; TRK.li = !!d.l; TRK.ign = !!d.k || !!d.e; TRK.eng = d.e ? 2 : 0; TRK.rpm = d.e ? 750 : 0;
   if (d.i && mode === 'foot') trkEnter(true); }
@@ -18311,6 +18315,14 @@ const CRX = (() => {
   const ecoDo0 = ecoDo; ecoDo = (F, i) => { const r = F.B && F.B.rows[i], c0 = DLV.cash, o = ecoDo0(F, i); if (r === 'fix' && DLV.cash < c0 && ECO.gear === 0) { X.clear(); visSync(); say('REPAIRED - GEAR, ENGINE + AIRFRAME AS NEW (-' + money(c0 - DLV.cash) + ', ' + money(DLV.cash) + ')'); } return o; };
   const ecoSave0 = ecoSave; ecoSave = () => { const o = ecoSave0(); o.cx = Array.from(dmg, v => Math.round(v * 1000) / 1000); o.hp = Math.round(P.hp * 10) / 10; return o; };
   try { const d = NOSAVE ? null : JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); const e = d && d.eco; if (e && Array.isArray(e.cx)) for (let k = 0; k < NP; k++) dmg[k] = Math.min(1, Math.max(0, +e.cx[k] || 0)); if (e && isFinite(+e.hp) && e.hp !== null) P.hp = Math.min(P.max, Math.max(1, +e.hp)); } catch (e) { /* no save */ }
+  // v1.31.23 a new story / a load in place: the Cub's crash state (damage per part, the dents + bent prop, pilot health, a wreck / recovery in progress, the flare, the fade)
+  // goes back to the save's (cx / hp ride inside the eco blob, as before) or, with no save, to a fresh undamaged Cub. It was only ever read at boot, so a story restart kept it all
+  // - and then wrote it straight back into the new save.
+  const XDYN = ['dirty', 'nag', 'why', 'crashed', 'flare', 'lastCost', 'lastCharge', 'lastWhat', 'skipped', 'title'];
+  X.reset = () => { dmg.fill(0); Object.assign(X, { st: 'ok', kind: '', seen: false, t: 0, a: 0, info: null, pend: 0, last: null, hold: 0, held: null, rconf: 0, bSaid: 0, lines: [] }); for (const k of XDYN) delete X[k];
+    X.n = { fatal: 0, minor: 0, flare: 0, wake: 0, rec: 0, restart: 0 }; X.snd = { n: 0, vol: 0, kind: '' }; GUN.visible = false; gunHome(); FB.visible = false; FB.scale.set(1, 1, 1); fadeSet(0); P.hp = P.max; Q[0] = ECO.gear; X.dirty = 1; visSync(); };
+  const ecoLoad0 = ecoLoad; ecoLoad = d => { ecoLoad0(d); X.reset();
+    if (d && typeof d === 'object') { if (Array.isArray(d.cx)) for (let k = 0; k < NP; k++) dmg[k] = Math.min(1, Math.max(0, +d.cx[k] || 0)); if (isFinite(+d.hp) && d.hp !== null) P.hp = Math.min(P.max, Math.max(1, +d.hp)); Q[0] = ECO.gear; visSync(); } };
   const setpDraw0 = setpDraw; setpDraw = () => { setpDraw0(); if (SETP.tab !== 'resume') return; const x = SETP.x, cf = SETP.conf && SETP.conf.k === 'restart' && SETP.conf.t > performance.now();
     setpBtn(x, 262, 430, 500, 80, cf ? 'AGAIN: RESTART' : 'RESTART FLIGHT', SETP.lit === 'restart', cf ? '#9a2a1a' : '#5a4630');
     x.font = '15px Georgia, serif'; x.fillStyle = '#6a5638'; x.textAlign = 'center'; x.fillText(ac.crashed ? 'After a crash: recovery to the home strip, ' + money(recCost(false)) + ' on the account.' : 'Back to the home strip, cold and dark (fuel and cash kept). Poke twice.', 512, 540); x.textAlign = 'left';
