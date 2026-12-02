@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.14';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.15';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14849,19 +14849,21 @@ function watchTick() {
 // ---- the hover panel (22 x 26 cm, 440 x 520 px = 2 px per mm): header, 6 tabs, 8 rows of 2.2 cm, a footer with PREV / NEXT / CLOSE. Pages are built from the same
 // settings table and the same actions as the old board (setpPoke), so every setting, save slot and control line is still there.
 const WP_TAB = { resume: 'GAME', save: 'SAVE', gfx: 'GRAPHICS', comfort: 'COMFORT', controls: 'CONTROLS', audio: 'AUDIO' };
+// v1.31.15 the panel's rows: a short plain label, a one-line description, and (graphics) how much the CURRENT choice costs the frame, 0 free .. 3 heavy, one level per value (design estimates, not Quest measurements)
+const WP_LBL = { scale: 'Render scale', fov: 'Foveation', terr: 'Terrain light', ground: 'Ground style', gtex: 'Ground texture', trees: 'Tree density', forest: 'Tree style', fdens: 'Flat-forest density', dist: 'Draw distance', clouds: 'Clouds', fog: 'Haze', wx: 'Weather', shadows: 'Shadows', grass: 'Grass', msaa: 'Anti-aliasing', dyn: 'Auto quality', hz: 'Refresh rate', water: 'Water', look: 'Colour grade', cvl: 'Cub lighting', life: 'Ambient life', tod: 'Time of day', dayl: 'Day length', vig: 'Comfort vignette', turn: 'Turning', stk: 'Stick on release', tips: 'Control labels', hints: 'Story hints', fps: 'FPS counter', hand: 'Dominant hand', hx: 'Haptics', wt: 'Item weight', glove: 'Gloves', body: 'Body', flure: 'Lure', fline: 'Line', fdrag: 'Drag', fbob: 'Bobber', fsink: 'Sinker', volM: 'Master', volE: 'Engine', volW: 'Cockpit wind', volS: 'Footsteps', volA: 'Ambient', volF: 'Effects', volMu: 'Music', sfxr: 'Sound set' };
+const WP_INFO = { scale: 'sharpness (next VR start)', fov: 'blurry edges run faster', terr: 'ground lighting detail', ground: 'colour style, same cost', gtex: 'ground surface pattern', trees: 'how many trees', forest: '3D trees near, flat far', fdens: 'thickness of the flat forest', dist: 'how far trees and rocks show', clouds: 'sky detail', fog: 'how far you can see', wx: 'haze, cloud, mist, rain', shadows: 'sun shadows round you', grass: 'tufts round your feet', msaa: 'smooth edges (after a reload)', dyn: 'sheds detail to hold the rate', hz: 'screen refresh rate', water: 'river-bed and ripple detail', look: 'film: soft highlights', cvl: 'cheaper light on the Cub', life: 'birds, smoke, insects', tod: 'sets the clock', dayl: 'a full day, in real minutes', vig: 'darkens edges as you move', turn: 'right stick', stk: 'the stick when you let go', tips: 'name + state by your hand', hints: 'the goal pops up when it changes', fps: 'rate, ms and draw calls', hand: 'the watch goes on the other wrist', hx: 'controller buzz', wt: 'heavy things lag and sag', glove: 'flying glove colour', body: 'your own arms and legs', flure: 'what is tied on', fline: 'the spool on your reel', fdrag: 'line slips over this pull', fbob: 'bait hangs this deep', fsink: 'casts further, sinks faster', volM: 'everything', volE: 'engine, starter, prop', volW: 'slipstream in the cabin', volS: 'your steps on foot', volA: 'wind, crickets, water', volF: 'clicks, rifle, cargo, stall', volMu: 'the score', sfxr: 'recorded or synthesised' };
+const WP_COST = { scale: [0, 1, 1, 2, 3], fov: [3, 2, 1, 0], terr: [0, 1, 2], ground: [0, 0, 0, 0, 0], gtex: [0, 1, 1, 1, 1, 1], trees: [0, 1, 2, 3], forest: [3, 2, 1], fdens: [1, 2, 3, 3], dist: [0, 1, 2, 3], clouds: [0, 1, 2], fog: [3, 2, 1], wx: [0, 1], shadows: [0, 2, 3], grass: [0, 2, 3], msaa: [0, 2], dyn: [0, 0], hz: [1, 0, 1, 2], water: [0, 1], look: [0, 1], cvl: [1, 0], life: [0, 1, 2] };
 const WP_NOTE = { recentre: 'look ahead as you play, then poke (A / X too)', 'save:now': 'autosave also runs every 30 s', hxtest: 'one buzz a second, results below', hxapi: 'what every buzz uses' };
 const WP_RY = 108, WP_RH = 44, WPC = { ln: 'rgba(110,215,245,0.7)', tx: '#e2f6fa', dim: '#82aab5', acc: '#ffd04a', btn: '#16323d', hot: '#2f7f96', red: '#93301e', cy: '#bff4ff' };
 function wpPages() {
   const T = SETP.tab, cf = SETP.conf && SETP.conf.t > performance.now() ? SETP.conf.k : '';
   const rows = ks => ks.map(k => ({ r: GFX_OPT.findIndex(o => o[0] === k), n: 1 }));
-  const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
-  const rowPages = (base, ks, extra) => { const C = chunk(rows(ks), 8).map(c => c.map((o, i) => Object.assign(o, { s: i }))), out = [];   // the settings rows 8 a page; the extras (buttons / text, slots relative to 0) follow them, on a page of their own when they do not fit
-    if (extra) { const span = Math.max(...extra.map(e => e.s + e.n)), last = C[C.length - 1], k0 = last ? last.length : 8; if (last && k0 + span <= 8) extra.forEach(e => last.push(Object.assign(e, { s: e.s + k0 }))); else C.push(extra); }
-    C.forEach(c => out.push(Object.assign(c, { name: base, num: 1 }))); return out; };
   const B = (id, lab, s, n, o) => Object.assign({ b: id, lab, s, n: n || 1 }, o), X = (lines, s, n, o) => Object.assign({ x: lines, s, n: n || 1 }, o), P = (name, items) => Object.assign(items, { name });
   const pages = [], story = STORY.on ? 'THIS GAME: STORY - DAY ' + storyDay() + ', $' + storyOwed().toLocaleString('en-US') + ' OWED' : 'THIS GAME: FREE PLAY (NO STORY)';
-  if (T === 'resume') pages.push(P('GAME', [B('close', 'RESUME', 0, 2, { big: 1 }), B('restart', cf === 'restart' ? 'AGAIN: RESTART' : 'RESTART FLIGHT', 2, 2, { tone: cf === 'restart' ? 'red' : '' }),
-    X(wrapText(SETP.rhint ? SETP.rhint() : 'Back to the home strip, cold and dark. Poke twice.', 44), 4, 2, { f: 13 }), X([story], 6, 1, { f: 13 }), X(['Saves and settings are kept in this browser.'], 7, 1, { f: 12, c: WPC.dim })]));
+  const gp = (name, ks, extra) => { const it = rows(ks).map((o, i) => Object.assign(o, { s: i })); if (extra) extra.forEach(e => it.push(Object.assign(e, { s: e.s + ks.length }))); return Object.assign(it, { name, num: 1 }); };   // v1.31.15 one named page: its rows, then the extras (slots relative to the rows' end)
+  if (T === 'resume') { pages.push(Object.assign(P('GAME', [B('close', 'RESUME', 0, 2, { big: 1 }), B('restart', cf === 'restart' ? 'AGAIN: RESTART' : 'RESTART FLIGHT', 2, 2, { tone: cf === 'restart' ? 'red' : '' }),
+    X(wrapText(SETP.rhint ? SETP.rhint() : 'Back to the home strip, cold and dark. Poke twice.', 44), 4, 2, { f: 13 }), X([story], 6, 1, { f: 13 }), X(['Saves and settings are kept in this browser.'], 7, 1, { f: 12, c: WPC.dim })]), { num: 1 }));
+    pages.push(gp('STORY + TIME', ['hints', 'tod', 'dayl'])); }
   else if (T === 'save') {
     const A = svInfo(SAVE_KEY);
     pages.push(P('SAVE / LOAD', [B('save:now', 'SAVE NOW', 0), B('save:load', 'LOAD LAST SAVE', 1), X(['AUTOSAVE  ' + (A ? A.txt : 'none yet')], 2, 1, { f: 14, c: WPC.cy }),
@@ -14872,13 +14874,15 @@ function wpPages() {
       S.push(X(['SLOT ' + n + '   ' + (I ? I.txt : 'EMPTY')], s0, 1, { f: 14, c: I ? WPC.tx : WPC.dim }), B('slot:' + n, 'SAVE HERE', s0 + 1, 1, { h: 0 }));
       if (I) S.push(B('load:' + n, cf === 'load:' + n ? 'AGAIN: LOAD' : 'LOAD', s0 + 1, 1, { h: 1, tone: cf === 'load:' + n ? 'red' : '' })); }
     S.push(X(['Poke SAVE HERE to keep this game in a slot;', 'LOAD asks twice.'], 6, 2, { f: 12, c: WPC.dim })); pages.push(P('SLOTS', S)); }
-  else if (T === 'gfx') { pages.push(...rowPages('GRAPHICS', MENU_ROWS.gfx));
-    const PB = (GQ.pc ? ['PERFORMANCE', 'BALANCED', 'QUALITY', 'PC ULTRA'] : ['PERFORMANCE', 'BALANCED', 'QUALITY']).map((n, i) => B(n, n, i, 1, {})); pages.push(P('PRESETS + PERF', PB.concat([{ perf: 1, s: 4, n: 4 }]))); }   // (GFX rows, then the presets)
-  else if (T === 'comfort') pages.push(...rowPages('COMFORT', MENU_ROWS.comfort, [B('recentre', 'RECENTRE + SET HEIGHT', 0, 1)]));
-  else if (T === 'controls') { pages.push(...rowPages('CONTROLS', MENU_ROWS.controls, [B('hxtest', HXT.on ? 'TESTING ' + HXT.i + '/8' : 'HAPTICS TEST', 0, 1, { h: 0 }), B('hxapi', 'API: ' + HX.API_N[HX.api], 0, 1, { h: 1 }), { hxt: 1, s: 1, n: 5 }]));
-    pages.push(Object.assign([X(['QUEST CONTROLLERS'], 0, 1, { f: 15, bold: 1, c: WPC.cy }), X(MENU_HELP.concat(['Dominant hand: the watch is on the other wrist.']), 0, 8, { f: 13, mono: 1, lh: 28, oy: 34 })], { name: 'CONTROLS', num: 1 })); }
-  else if (T === 'audio') pages.push(...rowPages('AUDIO', MENU_ROWS.audio));
-  const tot = pages.filter(p => p.num).length; if (tot > 1) pages.filter(p => p.num).forEach((p, i) => { p.name += ' ' + (i + 1) + '/' + tot; });   // GRAPHICS 1/3 ... (the presets page has its own name)
+  else if (T === 'gfx') {
+    const np = GQ.pc ? 4 : 3, PB = (GQ.pc ? ['PERFORMANCE', 'BALANCED', 'QUALITY', 'PC ULTRA'] : ['PERFORMANCE', 'BALANCED', 'QUALITY']).map((n, i) => B(n, n, i, 1, {}));
+    pages.push(Object.assign(P('PRESETS', PB.concat(rows(['fps']).map(o => Object.assign(o, { s: np })), [{ perf: 1, s: np + 1, n: 7 - np }])), { num: 1, cost: 1 }));   // presets, the FPS counter, then the live numbers
+    pages.push(Object.assign(gp('SPEED', ['scale', 'fov', 'dyn', 'hz', 'shadows', 'cvl', 'terr']), { cost: 1 }), Object.assign(gp('WORLD', ['trees', 'forest', 'fdens', 'dist', 'grass', 'clouds', 'fog', 'life']), { cost: 1 }), Object.assign(gp('LOOK', ['look', 'water', 'wx', 'ground', 'gtex', 'msaa']), { cost: 1 })); }
+  else if (T === 'comfort') pages.push(gp('COMFORT', ['vig', 'turn', 'stk', 'tips'], [B('recentre', 'RECENTRE + SET HEIGHT', 0, 1)]));
+  else if (T === 'controls') { pages.push(gp('HANDS', ['hand', 'glove', 'body', 'wt']), gp('HAPTICS', ['hx'], [B('hxtest', HXT.on ? 'TESTING ' + HXT.i + '/8' : 'HAPTICS TEST', 0, 1, { h: 0 }), B('hxapi', 'API: ' + HX.API_N[HX.api], 0, 1, { h: 1 }), { hxt: 1, s: 1, n: 5 }]), gp('FISHING', ['flure', 'fline', 'fdrag', 'fbob', 'fsink']));
+    pages.push(Object.assign([X(['QUEST CONTROLLERS'], 0, 1, { f: 15, bold: 1, c: WPC.cy }), X(MENU_HELP.concat(['Dominant hand: the watch is on the other wrist.']), 0, 8, { f: 13, mono: 1, lh: 28, oy: 34 })], { name: 'CONTROLLERS', num: 1 })); }
+  else if (T === 'audio') pages.push(gp('VOLUME', ['volM', 'volE', 'volW', 'volS', 'volA', 'volF', 'volMu', 'sfxr']));
+  const tot = pages.filter(p => p.num).length; if (tot > 1) pages.filter(p => p.num).forEach((p, i) => { p.name += ' ' + (i + 1) + '/' + tot; });   // GRAPHICS: PRESETS 1/4, SPEED 2/4 ...
   return pages;
 }
 function wpDraw() {
@@ -14899,11 +14903,16 @@ function wpDraw() {
     tx(WP_TAB[id], X0 + tw / 2, 85, 'bold 14px sans-serif', on ? '#04141a' : WPC.tx, 'center', tw - 6); hit(X0, 48, tw, 58, 'tab:' + id); });   // v1.31.3 3 cm tall, 3.6 cm wide targets
   // the page body
   for (const it of items) { const Y = WP_RY + it.s * WP_RH, Hh = it.n * WP_RH;
-    if (it.r !== undefined) { const gi = it.r, [k, lab] = GFX_OPT[gi], ch = k !== 'hx' && GFX[k] !== GFX_DEF[k], lt = SETP.lit === gi;
+    if (it.r !== undefined) { const gi = it.r, [k, lab, vals, vls] = GFX_OPT[gi], ch = k !== 'hx' && GFX[k] !== GFX_DEF[k], lt = SETP.lit === gi, vi = vals ? vals.findIndex(v => Math.abs(v - GFX[k]) < 1e-6) : -1, off = k === 'fdens' && GFX.forest === 0;   // v1.31.15 label + one-line description, cost bars, ON / OFF as a two-part switch (the flat-forest density does nothing with 3D ONLY trees: dimmed)
       if (lt) { wRR(x, 6, Y + 1, CW - 12, WP_RH - 2, 8); x.fillStyle = 'rgba(80,170,200,0.18)'; x.fill(); }
-      tx(lab, 16, Y + 28, 'bold 16px sans-serif', WPC.tx, 'left', 214);
-      wRR(x, 236, Y + 4, 196, 36, 9); x.fillStyle = lt ? WPC.hot : WPC.btn; x.fill(); x.strokeStyle = ch ? WPC.acc : 'rgba(110,215,245,0.5)'; x.lineWidth = ch ? 3 : 2; x.stroke();
-      tx(gfxLabel(k), 334, Y + 29, 'bold 16px sans-serif', lt ? '#04141a' : WPC.tx, 'center', 176); hit(8, Y, CW - 16, WP_RH, gi); }
+      tx(WP_LBL[k] || lab, 16, Y + 19, 'bold 15px sans-serif', off ? WPC.dim : WPC.tx, 'left', 150); tx(off ? 'no effect with 3D ONLY trees' : WP_INFO[k] || GFX_OPT[gi][4], 16, Y + 35, '11px sans-serif', WPC.dim, 'left', 214);
+      const cs = WP_COST[k], cl = cs && vi >= 0 ? cs[vi] : -1; if (cl >= 0 && !off) for (let b = 0; b < 3; b++) { x.fillStyle = b < cl ? (cl > 2 ? '#ff8a70' : cl > 1 ? WPC.acc : '#8fe08a') : '#264651'; x.fillRect(190 + b * 8, Y + 21 - 4 * b - 4, 5, 4 * b + 4); }   // 3 bars: how much the current choice costs the frame
+      if (vals && vals.length === 2 && vi >= 0) { for (let sg = 0; sg < 2; sg++) { const on = vi === sg, X0 = 236 + sg * 100; wRR(x, X0, Y + 4, 96, 36, 9); x.fillStyle = on ? (lt ? WPC.hot : '#2a6f84') : '#0f232b'; x.fill(); x.strokeStyle = on ? (ch ? WPC.acc : '#d8f6ff') : 'rgba(110,215,245,0.3)'; x.lineWidth = on ? 3 : 1.5; x.stroke();
+          tx(vls[sg], X0 + 48, Y + 28, (on ? 'bold ' : '') + '13px sans-serif', on ? '#e8fbff' : WPC.dim, 'center', 88); } }
+      else { wRR(x, 236, Y + 4, 196, 36, 9); x.fillStyle = lt ? WPC.hot : WPC.btn; x.fill(); x.strokeStyle = ch ? WPC.acc : 'rgba(110,215,245,0.5)'; x.lineWidth = ch ? 3 : 2; x.stroke();
+        tx(gfxLabel(k), 334, vals && vals.length > 2 ? Y + 25 : Y + 29, 'bold 16px sans-serif', lt ? '#04141a' : WPC.tx, 'center', 176);
+        if (vals && vals.length > 2 && vals.length < 11 && vi >= 0) for (let d = 0; d < vals.length; d++) { x.fillStyle = d === vi ? (lt ? '#04141a' : WPC.cy) : 'rgba(110,215,245,0.35)'; x.fillRect(334 + (d - (vals.length - 1) / 2) * 9 - 2, Y + 33, 4, 3); } }   // the steps of a cycling row, the current one lit
+      hit(8, Y, CW - 16, WP_RH, gi); }
     else if (it.b) { const half = it.h === 0 || it.h === 1, bx = half ? 8 + it.h * 216 : 8, bw = half ? 208 : CW - 16;
       btn(bx, Y + 3, bw, Hh - 6, it.lab, SETP.lit === it.b, it.tone === 'red' ? WPC.red : null, it.big ? 26 : 17); hit(bx, Y + 3, bw, Hh - 6, it.b); }
     else if (it.x) { const lh = it.lh || (it.f || 13) + 3, f = (it.bold ? 'bold ' : '') + (it.f || 13) + 'px ' + (it.mono ? 'monospace' : 'sans-serif');
@@ -14917,7 +14926,7 @@ function wpDraw() {
   const many = pages.length > 1, FY = 462;
   btn(8, FY, 66, 48, '< PREV', false, many ? null : '#0c1a20', 14); btn(78, FY, 66, 48, 'NEXT >', false, many ? null : '#0c1a20', 14); if (many) { hit(8, FY, 66, 48, 'wp:prev'); hit(78, FY, 66, 48, 'wp:next'); }
   tx(pages[WP.pg].name + (many && !/\d\/\d/.test(pages[WP.pg].name) ? '  ' + (WP.pg + 1) + '/' + pages.length : ''), 152 + 90, FY + 20, 'bold 13px sans-serif', WPC.cy, 'center', 190);
-  const nt = typeof SETP.lit === 'number' && SETP.lit >= 0 ? GFX_OPT[SETP.lit][4] : WP_NOTE[SETP.lit] || ''; if (nt) tx(nt, 152 + 90, FY + 38, '11px sans-serif', WPC.dim, 'center', 190);
+  const nt = typeof SETP.lit === 'number' && SETP.lit >= 0 ? GFX_OPT[SETP.lit][4] : WP_NOTE[SETP.lit] || (pages[WP.pg].cost ? 'bars = cost to the frame' : ''); if (nt) tx(nt, 152 + 90, FY + 38, '11px sans-serif', WPC.dim, 'center', 190);
   btn(CW - 8 - 84, FY, 84, 48, 'CLOSE', false, '#3a1e18', 15); hit(CW - 8 - 84, FY, 84, 48, 'close');
   texDirty(WP.t); }
 function wpPokeUV(u, v, i) {

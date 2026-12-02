@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.15 – watch menu tidy-up: grouped pages, plain labels, one-line descriptions, ON / OFF switches, cost bars
+
+Neil (t376u): "go over the interface menus to clean them up a bit." Tab content and layout only: how the panel is pointed at and selected is unchanged.
+
+- **Rows:** every setting has a short plain name, a one-line description under it, and a control that shows its state: two-choice settings are a two-part switch with the lit side filled (OFF / ON, FLAT / FILM ...), longer lists are a pill with a dot per step; a value that differs from the default keeps its amber outline.
+- **Performance cost:** on the graphics pages three small bars by each row show how much the CURRENT choice costs the frame (a design estimate, not a measurement on the Quest); the footer says "bars = cost to the frame". The flat-forest density row is greyed out ("no effect with 3D ONLY trees") when Tree style is 3D ONLY.
+- **GAME** is RESUME / RESTART plus a new page STORY + TIME (story hints, time of day, day length: these were hidden under Comfort and Graphics). **GRAPHICS** is four named pages: PRESETS (the three presets, the FPS counter, live numbers), SPEED (render scale, foveation, auto quality, refresh, shadows, Cub lighting, terrain light), WORLD (trees, forest, distance, grass, clouds, haze, ambient life) and LOOK (colour grade, water, weather, ground style / texture, anti-aliasing). **COMFORT** is one page (vignette, turning, stick, control labels, recentre). **CONTROLS** is HANDS (dominant hand, glove, body, item weight), HAPTICS, FISHING and the controller help. **AUDIO** is one VOLUME page. Page names show "NAME n/N" in the footer. SAVE is unchanged.
+- **Not changed:** every setting and its values and save key (no new save keys), the presets, the desktop menu and the fallback board. **No story restart is needed.**
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`).
+
 ## v1.31.14 – a failed zoom pass can no longer leave the world half-frozen; cockpit visibility regression test
 
 Neil (t376u): "whilst I was testing the items in the cockpit disappeared (mixture knob, fuel valve), all of them. I could still interact though."
