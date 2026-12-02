@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.19';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.20';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -11091,7 +11091,7 @@ upgLoad(null);
 // 60 m), or land nearby, walk over and fly the injured one to the clinic. Nothing here touches the flight model: weights go through the cargo / W&B path.
 const EMG_SIGN_W = 384, EMG_SIGN_H = 256, EMG_FIRST = 3, EMG_GAP = [6, 10], EMG_EXP = 12, EMG_DROP_R = 60, EMG_SEE_R = 150, EMG_DOOR = [1.0, 0, 0.6];
 const FOLK = { figs: [], q: [], b: {}, met: {}, near: null, t: 0, ms: 0, chatT: 120 };
-const EMG = { call: null, jobs: [], seq: 1, nextT: EMG_FIRST, done: 0, story: [], vis: [], cas: null, sayT: 0, signT: 0, key: '', heard: 0, poke: [true, true], rpoke: [true, true], ms: 0 };
+const EMG = { fixJ: -1, fixC: -1, call: null, jobs: [], seq: 1, nextT: EMG_FIRST, done: 0, story: [], vis: [], cas: null, sayT: 0, signT: 0, key: '', heard: 0, poke: [true, true], rpoke: [true, true], ms: 0 };
 // ---- looks: skin, shirt, trousers, hat (cap / brim / beanie / hard / ranger / bun / long / none), hat colour, size, beard, apron / coat colour ----
 const FOLK_L = {
   HOME: { sk: 0xe0b090, sh: 0xa83a2a, tr: 0x3a3e4a, hat: 'cap', hc: 0x2a4a2a, s: 0.97, beard: 0xd8d8d0 },
@@ -12108,6 +12108,17 @@ function epLZ(S) {   // the meadow's orange corner panels + a windsock by the ca
   { const x = S.pad[0] + lx * 4, z = S.pad[1] + lz * 4, y = groundY(x, z); P.push(['c', 0.04, 3.2, 6, x, y + 1.6, z, 0xd8d8d8], ['c', 0.12, 0.7, 8, x + 0.35, y + 3.0, z, 0xff6a10, 0, 0, Math.PI / 2]); }
   const gs = P.map(partGeo), m = new THREE.Mesh(mergeGeometries(gs), ITEM_VM); for (const g of gs) g.dispose(); m.userData.noBatch = true; m.userData.disp = 1; m.castShadow = false; scene.add(m); EMG.vis.push({ g: m }); }
 const EP_WHO = [['OVERDUE HIKER', 1], ['LOST HUNTER', 1], ['OVERDUE HIKERS', 2], ['INJURED CLIMBER', 1], ['LOST BERRY PICKERS', 2]], EP_WHOC = [['OVERDUE CANOE PARTY', 2], ['MISSING CANOEIST', 1], ['OVERDUE KAYAKERS', 2], ['STRANDED FISHERMAN', 1]];
+const EP_ROCK_M = 14;   // v1.31.20 metres kept clear of the arch's legs / the sea stacks (the visible rock is up to ~7 m wider than its collision capsule) + a margin to stand in
+function vstRock(x, z) { try { return VISTA.rockNear(x, z, EP_ROCK_M); } catch (e) { return false; } }   // (VISTA is built after the save loads: false until it exists)
+function emgFlat(x, z) { const h = groundY(x, z); let f = 0; for (let k = 0; k < 4; k++) { const d = Math.abs(groundY(x + (k === 0 ? 4 : k === 1 ? -4 : 0), z + (k === 2 ? 4 : k === 3 ? -4 : 0)) - h); if (d > f) f = d; } return f; }
+function emgSiteFix(j) {   // v1.31.20 a saved party that stands in a rock pillar (or, near the arch, on a creek bank that has since moved) is moved to the nearest dry, flat, clear spot (a canoe party: on the bank); true = moved
+  const E = j.emg; if (!E || E.t !== 'sar') return false; const canoe = sarA(j).kind === 'canoe', ax = E.x - ARCH_SITE.c[0], az = E.z - ARCH_SITE.c[1];
+  const bad = (x, z) => vstRock(x, z) || (canoe && ax * ax + az * az < 160000 && (waterDist(x, z) < 2 || waterDist(x, z) > 12));
+  if (!bad(E.x, E.z)) return false;
+  for (let r = 4; r <= 140; r += 4) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.2832; let x = E.x + Math.cos(a) * r, z = E.z + Math.sin(a) * r; const w = waterDist(x, z);
+    if (vstRock(x, z) || emgFlat(x, z) > 0.7 || (canoe ? w < 3 || w > 10 : w < 8)) continue;
+    x = Math.round(x * 10) / 10; z = Math.round(z * 10) / 10; E.cx += x - E.x; E.cz += z - E.z; E.x = x; E.z = z; return true; }
+  return false; }
 function epSar(r) {   // -> { x, z, canoe } or null
   const t0 = performance.now(), H = dlvS('HOME'), canoe = r() < 0.4, flat = (x, z) => { const h = groundY(x, z); let f = 0; for (let k = 0; k < 4; k++) { const d = Math.abs(groundY(x + (k === 0 ? 4 : k === 1 ? -4 : 0), z + (k === 2 ? 4 : k === 3 ? -4 : 0)) - h); if (d > f) f = d; } return f; };
   for (let t = 0; t < 80; t++) { let x, z;
@@ -12116,6 +12127,7 @@ function epSar(r) {   // -> { x, z, canoe } or null
       const wd = waterDist(x, z); if (wd < 3 || wd > 10) continue; }
     else { x = -4500 + r() * 9000; z = -3300 + r() * 6600; if (epWet(x, z, 25)) continue; }
     const km = emgKm(x, z, H.pad[0], H.pad[1]); if (km < 2 || km > 12 || Math.abs(x) > 4700 || Math.abs(z) > 3500 || epNear(x, z, 350)) continue;
+    if (vstRock(x, z)) continue;   // v1.31.20 not in the arch's legs / a sea stack
     if (flat(x, z) > 0.7) continue;   // not on a cliff / scree
     EP.ms = performance.now() - t0; EP.n++; return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, canoe }; }
   EP.ms = performance.now() - t0; EP.fail++; return null; }
@@ -12235,6 +12247,9 @@ function emgCond(j, dt) {   // the patient's condition: drains with time; rough 
 }
 function emgTick(dt) {
   const t0 = performance.now(), j = emgActive(); FOLK.frame++; FOLK_MS[0] = 0;
+  const fxJ = j ? j.id : 0, fxC = EMG.call ? EMG.call.id : 0;
+  if ((EMG.fixJ !== fxJ || EMG.fixC !== fxC) && VISTA.rockNear) { EMG.fixJ = fxJ; EMG.fixC = fxC;   // v1.31.20 once per call-out: a party saved inside a rock pillar / off a moved creek bank is moved out
+    if (EMG.call && emgSiteFix(EMG.call)) { MAP.key = ''; EMG.key = ''; } if (j && emgSiteFix(j)) { emgVis(j); MAP.key = ''; KB.key = ''; EMG.key = ''; saveSoon(); } }
   if (j) { const aboard = emgCond(j, dt); emgCasTick(dt, j);
     if (j.emg.t === 'sar' && !j.emg.seen) { const P = playerPos(), d = hyp(j.emg.x - P.x, j.emg.z - P.z), agl = P.y - groundY(P.x, P.z); if ((mode === 'plane' && d < EMG_SEE_R && agl < 260) || (mode === 'foot' && d < 60)) emgSpot(j); }
     if (aboard && j.emg.got) { const T = dlvS(j.to); if (acGS() < 0.5 && !ENG.running && hyp(ac.pos[0] - T.pad[0], ac.pos[2] - T.pad[1]) < 90) emgHandOver(j); }
@@ -15550,6 +15565,10 @@ void main() { float u = vA.x, v = vA.y; float rays = n1(u * 190.0 + uT * 0.9 + v
     if (P.t === 'cells') { const y = P.cells.get(Math.floor(px / 20) + ',' + Math.floor(pz / 20)); return y !== undefined && py < y; }
     if (P.t === 'box') return Math.abs(px - P.x) < P.hw && Math.abs(pz - P.z) < P.hw && py > P.y0 && py < P.y1;
     return false; }
+  // v1.31.20 is a ground point inside (or within m of) a rock landmark (the arch's legs, the sea stacks)? The capsules are the collision, the visible rock is up to ~7 m fatter, so callers pass a margin.
+  V.rockNear = (px, pz, m) => { const py = groundY(px, pz) + 1.2; for (const P of V.prims) { if (P.t !== 'cap') continue; const dx = px - P.x, dz = pz - P.z, R = P.r + m; if (dx * dx + dz * dz > R * R) continue;
+      const ax = P.a[0], ay = P.a[1], az = P.a[2], bx = P.b[0] - ax, by = P.b[1] - ay, bz = P.b[2] - az, t = clamp(((px - ax) * bx + (py - ay) * by + (pz - az) * bz) / (bx * bx + by * by + bz * bz), 0, 1);
+      if (hyp(px - ax - bx * t, py - ay - by * t, pz - az - bz * t) < P.rad + m) return true; } return false; };
   V.hit = (px, py, pz) => { for (const P of V.prims) { const dx = px - P.x, dz = pz - P.z; if (dx * dx + dz * dz > P.r * P.r) continue; if (hitPt(P, px, py, pz)) return P.why; } return null; };
   function collide() { if (!V.collide || mode !== 'plane' || ac.crashed) return; const p = ac.pos; let near = false;
     for (const P of V.prims) { const dx = p[0] - P.x, dz = p[2] - P.z; if (dx * dx + dz * dz < (P.r + 20) * (P.r + 20)) { near = true; break; } } if (!near) return;

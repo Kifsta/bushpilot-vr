@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.20 – rescue parties are never placed inside a rock pillar (the invisible canoes at the arch)
+
+Neil (pt377u): "I did the rescue mission for the canoes near the arch. They could not be seen."
+
+- **Cause:** a canoe party is placed 5 to 8 m off a creek's water edge. The east creek ran through the Needle Eye Arch's south-east pillar (v1.31.19), so every canoe call-out whose random draw landed on that stretch put the party, the green canoe box, the tarp and the people inside or behind the solid rock. Headless, call-out 3785 stands inside the pillar: from 3 m and 20 m the camera sees only rock (reproduced). Of 6000 generated call-outs, 72 were within 400 m of the arch (48 canoe parties): 3 stood inside the rock capsule and 5 within 14 m of it, i.e. in or hugging the visible pillar.
+- **Fix 1, new call-outs:** `epSar` now rejects any site inside the arch's legs or a sea stack plus 14 m (`VISTA.rockNear`, the collision capsules plus a margin for the visible rock being up to 7 m wider). Over the same 6000 call-outs: 0 sites in rock, all 71 near the arch on the new creek bank, 5.1 to 7.9 m from the water.
+- **Fix 2, saves already in progress:** the first frame after a load, a saved or offered call-out whose party stands in rock (or, near the arch, whose canoe bank has moved with the creek) is moved to the nearest dry, flat, clear bank spot (a canoe party: 3 to 10 m from the water), the red search circle moves with it, the people are rebuilt there and the map redraws. In the four old-save cases tried the party moved 40 to 44 m, 7.3 to 9.3 m from the water, flat, clear of rock. Nothing to do on your side; the mission keeps its timer, pay, progress and bundles.
+- **Saves:** no new key (only `emg.x/z/cx/cz` of a call-out already in the save change).
+- **Unchanged:** hikers and fixed rescue areas, rescue / drop rules (60 m), spotting distance, the rock's collision.
+
+## v1.31.18 – the east creek no longer runs through the Needle Eye Arch's pillar
 ## v1.31.19 – the east creek no longer runs through the Needle Eye Arch's pillar
 
 Neil (pt377u): "the river ran through one of the arch pillars."
