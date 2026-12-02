@@ -26,3 +26,5 @@ v0.58 (townsfolk and emergencies) adds no third-party assets. The townsfolk, cas
 
 ## v1.15.0
 Trees, ground cover, wildlife (deer, stag, elk, wolves, foxes, rabbits, birds) and camp props from Quaternius CC0 packs (Ultimate Nature, Ultimate Animated Animals, Survival, plus CC0 Poly Pizza rabbit / bird / crates). See `models/CREDITS.md` for the pack pages, the CC0 / QAL note, and what was changed. Packed bins: `assets/world/veg.bin`, `assets/animals/fauna.bin`.
+
+**Wildlife branch, osprey and golden eagle (v1.31.26):** `wildlife/glb/osprey_perch.glb`, `osprey_fly.glb`, `golden_eagle_perch.glb` and `golden_eagle_fly.glb` were generated with Rodin 2.5 (Hyper3D) from Qwen reference images and are owned by Neil. Finished in Blender (scale, flat shading, wing symmetry, rig, idle / flap / glide animation); no third-party model or texture is used.

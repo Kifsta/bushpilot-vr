@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.25';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.26';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -10461,7 +10461,7 @@ function jayTick(dt) {
   JAY.fly.rotation.copy(JAY._e);
 }
 jayLoad();
-// ================= wildlife branch: 20 hangar-lawn test animals (not a main release) =================
+// ================= wildlife branch: 20 hangar-lawn test animals + 2 habitat raptors (not a main release) =================
 // No new save keys: they are always here. Existing story / free-play saves load as before (no restart).
 // Face +Z (south, toward the hangar). North lawn is more -Z; walking out the door and looking left sees them.
 const LAWN = {
@@ -10485,7 +10485,11 @@ const LAWN = {
     { id: 'porcupine', name: 'PORCUPINE', x: -5.0, z: -22.5, spotY: 0.3, k: 0.8 },
     { id: 'mallard', name: 'MALLARD', x: -4.5, z: -20.0, spotY: 0.25, k: 0.8 },
     { id: 'hoary_marmot', name: 'HOARY MARMOT', x: -25.5, z: -21.0, spotY: 0.2 },
-    { id: 'common_raven', name: 'COMMON RAVEN', x: -26.5, z: -17.0, post: 0.95, spotY: 0.2 }
+    { id: 'common_raven', name: 'COMMON RAVEN', x: -26.5, z: -17.0, post: 0.95, spotY: 0.2 },
+    // v1.31.26 two raptors that live in their habitat, not on the lawn (Rodin 2.5 models, owned by Neil): each sits on a post (osprey: 14 m inside the east bank of the river, 160 m west of the hangar; golden eagle: on the open rise
+    // 360 m south of the hangar, the nearest high open ground with no trees about it), then takes off, swaps its perched model for the flying one, circles the habitat (osprey over the river, eagle soaring wide over the hill) and lands again.
+    { id: 'osprey', name: 'OSPREY', x: RV_X(-9) + 14, z: -9, post: 2.6, spotY: 0.25, rap: { perch: 'osprey_perch', fly: 'osprey_fly', yaw: -Math.PI / 2, cx: RV_X(-9), cz: -9, R: 40, H: 17, spd: 11, perchS: 22, circS: 55, flapS: 2.4, glideS: 5.5, takeS: 6, landS: 8, flee: 14, r: 0.4 } },
+    { id: 'golden_eagle', name: 'GOLDEN EAGLE', x: -55, z: 351, post: 1.4, spotY: 0.35, rap: { perch: 'golden_eagle_perch', fly: 'golden_eagle_fly', yaw: 3.06, cx: -55, cz: 351, R: 170, H: 32, spd: 15, perchS: 35, circS: 90, flapS: 2.2, glideS: 10, takeS: 8, landS: 10, flee: 18, r: 0.5 } }
   ],
   items: [], _p: new THREE.Vector3()
 };
@@ -10496,6 +10500,63 @@ function lawnPost(x, z, h) {
   post.castShadow = post.receiveShadow = cap.castShadow = cap.receiveShadow = true;
   post.userData.noBatch = cap.userData.noBatch = true; scene.add(G); return G;
 }
+// v1.31.26 the raptors (osprey, golden eagle): rec.mesh is an anchor Group that holds a perched model (idle clip) and a flying model (flap / glide clips); the anchor sits on its post, and flies the circuit when the bird does.
+// perch (perchS s, or the player walking up inside `flee` m) -> takeoff (flap, climbing out to the circuit) -> circuit (a bank-turning circle over the habitat: a flap burst, then a long glide) -> land (flap, spiralling in) -> perch.
+// No saves, no new keys: the state is just where the bird is.
+const RAP_BANK_G = 9.81;
+function rapAng(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+function rapLoad(S, rec, L, fail) {
+  const R = Object.assign({ st: 'perch', t: 0, ang: 0, hd: S.rap.yaw, pt: 0, bk: 0, mode: 'flap', perch: null, fly: null, mxF: null, actFlap: null, actGlide: null, _p: new THREE.Vector3(), _c: new THREE.Vector3(), _e: new THREE.Euler(0, 0, 0, 'YXZ') }, S.rap);
+  const gy = groundY(S.x, S.z), top = gy + S.post + 0.05; R.px = S.x; R.py = top; R.pz = S.z;
+  R.yc = Math.max(groundY(R.cx, R.cz), gy) + R.H; R.bank = Math.atan(R.spd * R.spd / (R.R * RAP_BANK_G));
+  const A = new THREE.Group(); A.position.set(R.px, R.py, R.pz); A.rotation.order = 'YXZ'; A.rotation.y = R.yaw; A.userData.noBatch = true; scene.add(A);
+  lawnPost(S.x, S.z, S.post);
+  rec.rap = R; rec.r = R.r; rec.A = A;
+  L.load('wildlife/glb/' + R.perch + '.glb', g => {
+    const m = g.scene; jayMat(m); A.add(m); R.perch = m; rec.g = g; rec.mesh = A;
+    const clip = jayClip(g, 'idle');
+    if (clip) { rec.mx = new THREE.AnimationMixer(m); const a = rec.mx.clipAction(clip); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); }
+    if (R.fly && R.fly.isObject3D) m.visible = R.st === 'perch';
+  }, undefined, fail);
+  L.load('wildlife/glb/' + R.fly + '.glb', g => {
+    const m = g.scene; jayMat(m); m.visible = false; A.add(m); R.fly = m; R.mxF = new THREE.AnimationMixer(m);
+    const flap = jayClip(g, 'flap'), glide = jayClip(g, 'glide');
+    if (flap) { R.actFlap = R.mxF.clipAction(flap); R.actFlap.setLoop(THREE.LoopRepeat, Infinity); }
+    if (glide) { R.actGlide = R.mxF.clipAction(glide); R.actGlide.setLoop(THREE.LoopRepeat, Infinity); }
+  }, undefined, fail);
+}
+function rapMode(R, want) {
+  if (want === R.mode || !R.actFlap || !R.actGlide) return;
+  const from = R.mode === 'flap' ? R.actFlap : R.actGlide, to = want === 'flap' ? R.actFlap : R.actGlide;
+  to.reset().play(); from.crossFadeTo(to, 0.3, false); R.mode = want;
+}
+function rapStep(rec, dt) {
+  const R = rec.rap; if (!R || !R.fly || !R.fly.isObject3D || !R.perch || !R.perch.isObject3D) return;   // (both models loaded)
+  const A = rec.A, p = R._p; R.t += dt;
+  if (R.st === 'perch') {
+    if (R.t < 3) return;
+    camera.getWorldPosition(R._c); const near = Math.hypot(R._c.x - R.px, R._c.z - R.pz) < R.flee && Math.abs(R._c.y - R.py) < 40;
+    if (R.t < R.perchS && !near) return;
+    R.st = 'takeoff'; R.t = 0; R.ang = Math.atan2(R.pz - R.cz, R.px - R.cx); R.hd = A.rotation.y; R.pt = 0; R.bk = 0;
+    R.perch.visible = false; R.fly.visible = true; if (R.actGlide) R.actGlide.stop(); if (R.actFlap) R.actFlap.reset().setEffectiveWeight(1).play(); R.mode = 'flap'; return;
+  }
+  R.mxF.update(dt);
+  let w, om = R.spd / R.R;
+  if (R.st === 'takeoff') { const u = R.t / R.takeS; w = 1 - smoothstep01(u); om *= 0.3 + 0.7 * (1 - w); if (u >= 1) { R.st = 'circuit'; R.t = 0; w = 0; } rapMode(R, 'flap'); }
+  else if (R.st === 'circuit') { w = 0; rapMode(R, R.t % (R.flapS + R.glideS) < R.flapS ? 'flap' : 'glide'); if (R.t > R.circS) { R.st = 'land'; R.t = 0; } }
+  else { const u = R.t / R.landS; w = smoothstep01(u); om *= 1 - 0.85 * w; rapMode(R, 'flap'); }
+  R.ang += om * dt;
+  const cx = R.cx + Math.cos(R.ang) * R.R, cz = R.cz + Math.sin(R.ang) * R.R, cy = R.yc + 1.2 * Math.sin(R.ang * 3);
+  p.copy(A.position); const ox = p.x, oy = p.y, oz = p.z;
+  A.position.set(cx + (R.px - cx) * w, cy + (R.py - cy) * w, cz + (R.pz - cz) * w);
+  if (R.st === 'land' && R.t >= R.landS) {   // down: the perched model takes over
+    A.position.set(R.px, R.py, R.pz); A.rotation.set(0, R.yaw, 0); R.fly.visible = false; R.perch.visible = true; R.st = 'perch'; R.t = 0; R.hd = R.yaw; R.pt = R.bk = 0; return; }
+  const vx = (A.position.x - ox) / dt, vy = (A.position.y - oy) / dt, vz = (A.position.z - oz) / dt, hv = Math.hypot(vx, vz), k = Math.min(1, dt * 3);
+  if (hv > 0.8) { const lead = 1 - smoothstep01((w - 0.6) / 0.4), th = R.yaw + rapAng(Math.atan2(vx, vz) - R.yaw) * lead; R.hd += rapAng(th - R.hd) * Math.min(1, dt * 3.5); }
+  R.pt += (-Math.max(-0.5, Math.min(0.5, Math.atan2(vy, Math.max(hv, 3)))) * (1 - w) - R.pt) * k; R.bk += (R.bank * (1 - w) - R.bk) * k;
+  A.rotation.set(R.pt, R.hd, R.bk);
+}
+function smoothstep01(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
 function lawnLoad() {
   import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
     cmpNeedSU();   // (the field guide's clone helper: fetched now so the first wildlife page has it)
@@ -10503,6 +10564,7 @@ function lawnLoad() {
     for (const S of LAWN.SPEC) {
       const rec = { id: S.id, name: S.name, mesh: null, mx: null, spotY: (S.spotY || 0.4) * (S.k || 1), i: LAWN.items.length, lawn: true, g: null, r: 0, p: new THREE.Vector3() };
       LAWN.items.push(rec);
+      if (S.rap) { rapLoad(S, rec, L, fail); continue; }
       L.load('wildlife/glb/' + S.id + '.glb', g => {
         const m = g.scene; jayMat(m);
         if (S.post) { const G = lawnPost(S.x, S.z, S.post); m.position.set(0, S.post + 0.05, 0); G.add(m); }
@@ -10514,10 +10576,10 @@ function lawnLoad() {
     }
   }).catch(e => console.error('lawn loader', e));
 }
-function lawnTick(dt) { for (let i = 0, n = LAWN.items.length; i < n; i++) { const mx = LAWN.items[i].mx; if (mx) mx.update(dt); } cmpTick(dt); }
+function lawnTick(dt) { for (let i = 0, n = LAWN.items.length; i < n; i++) { const it = LAWN.items[i]; if (it.mx) it.mx.update(dt); if (it.rap) rapStep(it, dt); } cmpTick(dt); }
 lawnLoad();
 // ================= v1.31.0 FIELD LOG (the compendium): spotting by pointing / binoculars; v1.31.1 its pages are the Wildlife section of the Field Guide =================
-// One species per Field Guide page (the V2 GUIDE block draws them; chapter 12, pages 13-32, two to a spread): name, scientific name, a fact line, SPOTTED / UNSEEN and where / when / how
+// One species per Field Guide page (the V2 GUIDE block draws them; chapter 12, pages 13-34 (v1.31.26: 22 species), two to a spread): name, scientific name, a fact line, SPOTTED / UNSEEN and where / when / how
 // it was first spotted, with the animal's own GLB (cloned, 1 draw) turning on a pedestal standing out of the page (an unseen species is a flat silhouette and "?").
 // VR-only spotting (works with the book stowed): a controller ray (either hand, up to 45 m) or the binoculars' centre (up to 200 m, via binoSpot's naming hook) held on an unspotted
 // animal for 1 s, inside your view and with a clear line (terrain + the hangar) - a ring closes in on it, then a chime + one toast. No new save key: the log rides in the existing
@@ -10544,7 +10606,9 @@ const CMP = {
     porcupine: ['Erethizon dorsatum', 'Carries thousands of barbed quills. A slow tree-climber that gnaws bark and anything salty.'],
     mallard: ['Anas platyrhynchos', 'A dabbling duck: the drake has the green head, and the hen gives the classic quack.'],
     hoary_marmot: ['Marmota caligata', 'A mountain rodent that whistles an alarm across the scree. It hibernates most of the year.'],
-    common_raven: ['Corvus corax', 'Clever and playful, and it can mimic sounds. A heavy beak and a wedge-shaped tail tell it from a crow.']
+    common_raven: ['Corvus corax', 'Clever and playful, and it can mimic sounds. A heavy beak and a wedge-shaped tail tell it from a crow.'],
+    osprey: ['Pandion haliaetus', 'The fish hawk: it hovers over a river or lake, then plunges feet-first and carries its catch head-first. Look for white under the wings, and a dark eye stripe. It nests on tall snags and poles by the water.'],
+    golden_eagle: ['Aquila chrysaetos', 'A big dark-brown eagle with a golden nape, soaring on long, wide wings over open high country and cliffs. It hunts hares and marmots, and a pair reuses its cliff nest for years.']
   },
   seen: {}, n: 0, ver: 0, cl: {}, SU: null, suL: false,
   hold: new Float32Array(32), hit: [-1, -1], clock: 0, bI: -1, bT: -9, lock: -1, lockP: 0, q: [], tq: 0, first: false,
