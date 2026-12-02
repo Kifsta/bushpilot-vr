@@ -29,7 +29,8 @@ const SPECIES = ['conifer', 'conifer2', 'birch', 'snag'];
 const N_LOD = 5;
 const COLS = 16, ROWS = 5, N_YAW = 8, N_VIEWS = 17;   // v1.31.4 68 views fit 5 rows: the atlas is 4096x1280 (was 4096x2048 with 3 empty rows)
 const HYST = 12;                      // m: a LOD is kept this far outside its fade band; > camera step per pack (8 m) + lodScale shift (< 4 m / pack)
-const CELL = 256;
+const CELL = 256, CELL_OFF = 2048, CELL_MUL = 8192;   // v1.31.13 cell number keys: (cx + 2048) * 8192 + (cz + 2048)
+const MK = [0, 1, 2, 3].map(s => [0, 1, 2, 3, 4].map(l => s + '_' + l));   // v1.31.13 the 's_l' mesh keys, built once
 const BASE_OUT = [
   [22, 40],
   [62, 95],
@@ -609,6 +610,9 @@ function buildSoA(rec) {
   }
   // freeze cell lists as Int32Array
   for (const [k, arr] of T.cells) T.cells.set(k, Int32Array.from(arr));
+  T.cellsN = new Map();   // v1.31.13 the same cells under a number key (no 'x,z' string per cell per pack)
+  for (const [k, arr] of T.cells) { const c = k.indexOf(','); T.cellsN.set((+k.slice(0, c) + CELL_OFF) * CELL_MUL + (+k.slice(c + 1) + CELL_OFF), arr); }
+  T._wr = new Uint8Array(n);   // v1.31.13 bit l = tree already written into LOD l this pack (was a Set of ~thousands of keys per pack)
   T._idx = new Int32Array(n);
   T._d = new Float32Array(n);
   T._lodA = new Int8Array(n);
@@ -753,7 +757,7 @@ function gatherCandidates(cx, cy, cz, maxD) {
   const maxD2 = maxD * maxD;
   for (let iz = -maxC; iz <= maxC; iz++) {
     for (let ix = -maxC; ix <= maxC; ix++) {
-      const arr = T.cells.get((c0x + ix) + ',' + (c0z + iz));
+      const arr = T.cellsN.get((c0x + ix + CELL_OFF) * CELL_MUL + (c0z + iz + CELL_OFF));
       if (!arr) continue;
       for (let j = 0; j < arr.length; j++) {
         const i = arr[j];
@@ -874,21 +878,19 @@ function pack() {
 
   // Write instances.
   const packed = {};
-  for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) packed[s + '_' + l] = 0;
+  for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) packed[MK[s][l]] = 0;
   packed.imp = 0;
   const quad = meta.quad;
-  const cy = SPECIES.map(sp => (meta.species[sp] && meta.species[sp].center_y) || (UNIT_H[SPECIES.indexOf(sp)] * 0.5));
 
   // L[3] is the yellower 2D deciduous card (#6f8a34 vs L[2] #55803a). Same birch
   // mesh / impostor, tinted; snags keep a neutral tint.
-  const tintOf = (i) => (T.sp[i] === 2 && T.list[i] === 3) ? [1.26, 1.10, 0.90] : [1, 1, 1];
-  const writeTint = (attr, slot, i) => {
-    const t3 = tintOf(i);
+  const writeTint = (attr, slot, i) => {   // v1.31.13 written out (a 3-element array per instance was garbage)
     const a = attr.array, o = slot * 3;
-    a[o] = t3[0]; a[o + 1] = t3[1]; a[o + 2] = t3[2];
+    if (T.sp[i] === 2 && T.list[i] === 3) { a[o] = 1.26; a[o + 1] = 1.10; a[o + 2] = 0.90; }
+    else { a[o] = 1; a[o + 1] = 1; a[o + 2] = 1; }
   };
   const writeMesh = (s, l, i) => {
-    const k = s + '_' + l;
+    const k = MK[s][l];
     const im = meshes[k];
     const slot = packed[k];
     if (slot >= im.instanceMatrix.count) return;
@@ -912,11 +914,11 @@ function pack() {
   };
 
   // Unique write (a tree may be in two buckets, or twice in the same after demote)
-  const written = new Set();
+  const wr = T._wr; wr.fill(0);
   const mark = (i, lod) => {
-    const key = (i << 4) | lod;
-    if (written.has(key)) return false;
-    written.add(key);
+    const b = 1 << lod;
+    if (wr[i] & b) return false;
+    wr[i] |= b;
     return true;
   };
   for (let lod = 0; lod < 5; lod++) {
@@ -933,7 +935,7 @@ function pack() {
   let draws = 0, tris = 0;
   for (let s = 0; s < 4; s++) {
     for (let l = 0; l < 5; l++) {
-      const k = s + '_' + l, im = meshes[k], c = packed[k];
+      const k = MK[s][l], im = meshes[k], c = packed[k];
       im.count = c;
       im.visible = c > 0;
       if (c) {

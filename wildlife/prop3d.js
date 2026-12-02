@@ -595,6 +595,9 @@ function fdens() {
   return (G.fdens | 0);
 }
 
+const _bk = [];   // pooled LOD buckets per species
+let _d2 = new Float64Array(0), _d2c = _d2;
+const _byD2 = (a, b) => _d2c[a] - _d2c[b];
 function pack() {
   if (!api.ready || !enabled || !props) return;
   ctx.camera.getWorldPosition(_cp);
@@ -605,8 +608,10 @@ function pack() {
   if (lkS < 0) lkS = lkT; else lkS += Math.max(-0.012, Math.min(0.012, lkT - lkS));
   const D = lkS;
   const n = props.n;
-  const buckets = [];
-  for (let s = 0; s < SPECIES.length; s++) buckets[s] = [[], []];
+  // v1.31.13 pooled buckets + squared distances (no Math.hypot, no per-pack arrays / sort closures: it was ~100 KB of garbage a pack)
+  const buckets = _bk; for (let s = 0; s < SPECIES.length; s++) { if (!buckets[s]) buckets[s] = [[], []]; buckets[s][0].length = 0; buckets[s][1].length = 0; }
+  if (_d2.length < n) _d2 = new Float64Array(n);
+  const D2 = _d2; _d2c = D2;
 
   for (let i = 0; i < n; i++) {
     const tg = props.tag[i];
@@ -615,8 +620,9 @@ function pack() {
     if (tg === 5 && FD < 3) continue;
     const sp = props.sp[i];
     const spec = SPEC[SPECIES[sp]];
-    const dx = props.x[i] - cx, dz = props.z[i] - cz;
-    const d = Math.hypot(dx, props.y[i] - cy, dz);   // 3D, like the fade in the shader (v1.30.3: was flat 2D)
+    const dx = props.x[i] - cx, dy = props.y[i] - cy, dz = props.z[i] - cz;
+    const dd = dx * dx + dy * dy + dz * dz, d = Math.sqrt(dd);   // 3D, like the fade in the shader (v1.30.3: was flat 2D)
+    D2[i] = dd;
     const far = spec.far * D;
     const near = spec.near * D;
     if (d >= far) continue;
@@ -635,11 +641,7 @@ function pack() {
       const key = s + '_' + l;
       const im = meshes[key];
       const list = buckets[s][l];
-      list.sort((a, b) => {
-        const da = (props.x[a] - cx) * (props.x[a] - cx) + (props.y[a] - cy) * (props.y[a] - cy) + (props.z[a] - cz) * (props.z[a] - cz);
-        const db = (props.x[b] - cx) * (props.x[b] - cx) + (props.y[b] - cy) * (props.y[b] - cy) + (props.z[b] - cz) * (props.z[b] - cz);
-        return da - db;
-      });
+      list.sort(_byD2);
       const cap = Math.min(im.instanceMatrix.count, spec.cap[l]);
       let take = Math.min(list.length, cap);
       const tEach = triPer[key] || 0;

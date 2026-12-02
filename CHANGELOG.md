@@ -12,6 +12,18 @@ Neil (t376u): "The plants next to rivers look alien and strange. Instead can we 
 - **Cost:** reeds are one more species in `prop3d.js` (procedural geometry, no GLB, no texture), so they reuse its two-LOD instancing and dithered fade: LOD0 (118 tris) to 30 m, LOD1 (32 tris) to 110 m, fading out by 210 m. At most two more draw calls; the busiest river view adds about 19k triangles at most (under 4 %), and removing the willows gives some back. No sway (static, no wind). No collision: the truck and the player pass straight through. `?prop3d=0` still reverts to the old 2D bushes (and so has no reeds).
 - **Unchanged:** the Cub's physics block (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`), hand tracking, save keys. **No story restart is needed:** no new save keys; existing saves load as before.
 
+## v1.31.13 – performance pass: far less per-frame garbage from the tree and prop systems (no visual change)
+
+Neil (t376u): "I was dropping to 66fps for some of the test... Can we run a performance check." Measured headless (software GL, 480x270, loaded box, so only the before / after ratios mean anything) on six scenes: Cub cockpit on the ground, low flight over forest, near the truck, lawn with animals, Field Guide open, watch menu open.
+
+- **Scene cost (unchanged, for the record):** 113 - 173 draw calls, 526 - 728 k triangles, 345 shader programs and 460 materials after boot (a Shadows or Colour change compiles about 44 / 36 more programs: one hitch each). The tree budget (220 k) and prop budget (110 k) are only part of the triangles; the rest is the Cub, terrain, truck and animals.
+- **Where the garbage came from:** the tree packer (`pack`, `writeImp`, `tintOf`, a `Set` of written instances rebuilt every pack) and the prop packer (`pack`, `Math.hypot`, a fresh bucket array per pack), about half of all per-frame allocation; plain pack work every 0.15 s shows up as GC pauses at 72 Hz.
+- **Now:** tree3d keeps its 256 m cells in one `Map` keyed by a number (no string keys, no arrays per query), uses a per-instance bit mask instead of the `Set`, precomputed mesh-key strings and constant tints; prop3d reuses its bucket arrays, stores squared distances and sorts by them. Same instances are drawn, in the same order (checked: identical packed counts per LOD, and instance data equal to within the run-to-run noise of the unmodified build).
+- **Before -> after (garbage per frame, JS logic ms per frame; both builds include the reeds):** cockpit 873 -> 552 KB, 15.9 -> 11.0 ms; low flight 835 -> 393 KB, 15.7 -> 9.2 ms; near the truck 800 -> 482 KB, 14.3 -> 9.3 ms; lawn 686 -> 411 KB, 10.7 -> 6.9 ms; Field Guide open 719 -> 431 KB, 11.1 -> 7.9 ms; watch menu 785 -> 404 KB, 11.6 -> 7.4 ms.
+- **Not changed:** every quality default and preset; the physics (`stepAircraft` still allocates about 18 - 34 KB / frame: left alone on purpose). **No story restart is needed:** no new save keys.
+
+The Cub's physics block is untouched (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`).
+
 ## v1.31.11 – arm rework: the wrist is at the END of a rigid forearm, with real wrist limits
 
 Neil (t374u): "Can we rework the wrist IK arm interactions. The player can bend their arm in weird directions because the wrist joint appears in the middle of the forearm."
