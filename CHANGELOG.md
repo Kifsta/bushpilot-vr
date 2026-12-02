@@ -3,6 +3,38 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.10 – animal sizes: the swan and goose were too big (all 20 lawn species checked)
+
+Neil (t374u): "The goose or swan was too big and the moose too small." The 20 lawn animals were built to a body *length* (the goose to 0.90 m bill to tail, the crane to 1.10 m), so the leggy and long-necked birds came out tall: the trumpeter swan stood **1.77 m** and the goose 0.80 m, the mallard 0.51 m, the crane 1.47 m. Every species was measured on its animated model (back or shoulder height for mammals, standing crown-to-ground height for birds) and compared to field figures (swan 1.15-1.5 m with the neck up, Canada goose 0.55-0.75 m, mallard 0.36-0.46 m, crane 0.95-1.25 m, red fox 0.35-0.52 m shoulder, wolf 0.65-0.95 m, caribou 1.0-1.3 m, and so on).
+
+- **Fix:** a per-species scale `k` in `LAWN.SPEC` (11 of the 20 changed; the other nine were already inside the real range and keep k = 1). The mesh is scaled about its feet, the spotting / label point `spotY` scales with it, the aim radius comes from the scaled box, and spacing on the lawn is unchanged (they only shrank). The Field Guide pages are unchanged: the viewer fits every species to the same 5.2 cm pedestal whatever its lawn size.
+- **The moose:** there is no moose on the lawn (the 20 species have the caribou; there is no moose in the game). The `moose.glb` in the wildlife lab is already realistic (2.0 m at the shoulder, 2.7 m to the antler tips), so it is untouched. The caribou's back is 1.19 m (real 1.0-1.3 m), so it also stays at its measured size. If a moose is wanted on the lawn or in the world, that is a separate addition.
+
+| Species | Scale | Overall height incl. head / antlers (m) | Standing height (birds) or back height (mammals) (m) | Real range (m) |
+|---|---|---|---|---|
+| snowshoe hare | x1 | 0.52 -> 0.52 | 0.34 -> 0.34 (back) | 0.20-0.40 |
+| great horned owl | x0.85 | 0.68 -> 0.58 | 0.68 -> 0.58 (standing) | 0.46-0.63 |
+| red fox | x0.8 | 0.80 -> 0.64 | 0.57 -> 0.46 (back) | 0.35-0.52 |
+| beaver | x0.75 | 0.55 -> 0.41 | 0.52 -> 0.39 (back) | 0.25-0.45 |
+| canada goose | x0.82 | 0.80 -> 0.65 | 0.80 -> 0.65 (standing) | 0.55-0.75 |
+| gray wolf | x1 | 1.14 -> 1.13 | 0.85 -> 0.85 (back) | 0.65-0.95 |
+| mountain goat | x1 | 1.42 -> 1.41 | 1.02 -> 1.02 (back) | 0.90-1.15 |
+| brown bear | x1 | 1.34 -> 1.33 | 1.26 -> 1.26 (back) | 1.00-1.40 |
+| caribou | x1 | 1.79 -> 1.78 | 1.19 -> 1.18 (back) | 1.00-1.30 |
+| sandhill crane | x0.76 | 1.47 -> 1.12 | 1.47 -> 1.12 (standing) | 0.95-1.25 |
+| wolverine | x0.85 | 0.51 -> 0.43 | 0.50 -> 0.43 (back) | 0.33-0.48 |
+| dall sheep | x1 | 1.38 -> 1.37 | 1.00 -> 1.00 (back) | 0.85-1.10 |
+| black bear | x0.92 | 1.05 -> 0.97 | 1.03 -> 0.95 (back) | 0.80-1.05 |
+| trumpeter swan | x0.74 | 1.77 -> 1.31 | 1.77 -> 1.31 (standing) | 1.15-1.50 |
+| river otter | x0.78 | 0.57 -> 0.44 | 0.45 -> 0.35 (back) | 0.20-0.40 |
+| canada lynx | x1 | 0.71 -> 0.70 | 0.56 -> 0.56 (back) | 0.45-0.65 |
+| porcupine | x0.8 | 0.46 -> 0.37 | 0.44 -> 0.36 (back) | 0.22-0.42 |
+| mallard | x0.8 | 0.51 -> 0.40 | 0.51 -> 0.40 (standing) | 0.36-0.46 |
+| hoary marmot | x1 | 0.33 -> 0.33 | 0.28 -> 0.28 (back) | 0.20-0.35 |
+| common raven | x1 | 0.48 -> 0.48 | 0.48 -> 0.48 (standing) | 0.40-0.55 |
+
+- **Save:** no new key. **No story restart is needed.** Nothing but the lawn's visuals changed (physics md5, W&B tests, hands and the book layout are untouched).
+- **Tests:** 86 checks: each species' back / standing height inside its real range, model scale equals `LAWN.SPEC.k`, feet on the ground (lowest vertex within 3 cm), spot point inside the body, no two animals overlap in plan view, centre spacing over 2 m, Field Guide viewer fits all 20 species to 5.2 cm standing on the pedestal, the 20 binocular names intact.
 ## v1.31.9 – fix: boot errors for the deer and stag models
 
 Neil's console (t372u) showed `world assets TypeError ... reading 'clone'` (deerMake <- faunaPrewarmDeer <- faunaDeerSrc <- faunaSpawn) and `stag model TypeError ... reading 'clone'` (deerMake <- deerSrc). This is in v1.15.0 and is on main too: two sources fill `DEER.src` (the baked `fauna.bin` stand-in, which has no scene, and the GLB models) and whichever lands last wins, but both ran a shader prewarm through `deerMake`, which needs `HUNT.SU` (the GLB loader, not up yet at boot) and a scene.
