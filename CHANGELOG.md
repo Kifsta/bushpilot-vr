@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.18 – menu + Field Guide: the dot sits on your fingertip; tap it OR pull the trigger
+
+Neil (pt377u): "Make it so the orange dot is always under the tips of the finger. The player can either pull the trigger to select or tap the UI."
+
+- **Dot on the fingertip:** whenever a pointing hand is up for the watch menu, the MENU pill or the open Field Guide, the orange dot is drawn on top at the tip of your index finger (`st.tip`), always, not out on the panel. A small ring (`UIP.tg`) marks the control your trigger would press.
+- **Tap (`UIP.tap`):** push the fingertip into the panel, the MENU pill or a book tab / contents line (the old poke tests, 8 mm trigger depth, arm off the surface first) and it presses, with the haptic. It only works from a pointing hand (`uipTapOk`): controllers must be in the UI pointing pose; tracked hands also need the index straight (`TAP_EXT` 0.82) and the middle finger curled (`TAP_CURL` 0.88), so a flat hand, a fist or the other fingers never tap. The legacy touch-only path stays behind `UIP.touch` for the old test suites.
+- **Trigger still works:** trigger (or pinch on tracked hands) selects as in v1.31.16, aimed from the fingertip along the controller.
+- **No double press:** trigger and tap share one real-time lock per hand (`LOCK_S` 0.3 s, `uipOk` / `uipMark`), so pulling the trigger while tapping presses once. The book's own page-turn lock still applies.
+- **Tests:** `tuip` 23, `tuiptap` 13 (new: tap press, arming, debounce, palm / other finger, pill), `tuipbook` 11, `tuipbooktap` 8 (new). No save keys, Cub md5 and hands hash unchanged.
+
 ## v1.31.17 – spotting: no beam; a yellow circle round the animal that shrinks to spot it
 
 Neil (pt376u): "Remove the beam when pointing. Instead, if the player is pointing at an animal, when they're within 20 degrees, the yellow circle appears around the animal and as they point closer to the direction of the animal, the circle gets smaller and eventually once the player is centre, the circle continues to get smaller until the animal is spotted."
