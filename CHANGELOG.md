@@ -3,6 +3,12 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.25 – Birch rebuilt: cream bark with dark marks, branches the same colour as the trunk, flat green leaf clumps, and no more flicker from fine/thin geometry
+
+- The old birch was an AI-generated soup of ~1500 thin pieces: the branches and stems were part of the leaf mesh (so they stayed green), and the sparse flat leaf cards and sub-pixel stems shimmered in the headset and in the far impostors.
+- New procedural birch (`wildlife/blender/trees/gen_birch.py`): cream trunk with a few dark ring marks, thicker branches in the same cream, closed flat-shaded green clumps in four greens. LODs 1504/798/453/249/127 tris (was 1500/800/450/250/119): same cost. Far LODs use thicker branches so nothing is sub-pixel.
+- Birch impostor cells re-rendered (albedo and normals); atlas stays 4096x1280, other species untouched. Dithered LOD fade, sway, snags, placement counts unchanged. No new save keys, no story restart.
+
 ## v1.31.24 – 2D reeds, twice as many
 
 Neil (t380u): "Can we make the reeds 2d and increase their default density."
