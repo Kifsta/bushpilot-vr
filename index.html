@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.10';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.11';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2811,6 +2811,7 @@ const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.Mesh
 wrist.visible = false;   // v0.77.4 the watch face is on the INSIDE of the wrist (palm side of the forearm) and only shows while that faces your eyes - see wristPose / wristFace (v1.32.0: awake = visible; the case + dial ride WRIST_EXTRA)
 const WRIST_POSE = { p: [0, 0.125, 0], lift: 0.006 };   // hand space (x toward the back of the hand, -y the fingers): centred on the inner cuff, 6 mm proud of it
 const WRIST_TURN = [new THREE.Matrix4().makeRotationZ(-Math.PI / 2), new THREE.Matrix4().makeRotationZ(Math.PI / 2)];   // v0.77.15 about the face normal: left wrist 90 deg clockwise seen from the front, the right wrist its mirror image
+const WPIV = new THREE.Group(); WPIV.matrixAutoUpdate = false; WPIV.name = 'WRIST_PIVOT'; WPIV.userData.noBatch = true;   // v1.31.4 the watch's parent: identity = the grip itself; the body turns it about the wrist so the watch rides the forearm, not the bent hand
 const WRIST_EXTRA = [], _wxM = new THREE.Matrix4();   // v1.32.0 [object, offset matrix]: the watch case + dial and the hover panel ride the wrist pose too
 function wristPose(sx) {   // face out of the palm side; v0.77.15 turned 90 deg (was: text along the forearm, up toward the thumb), so it reads across the wrist with its top toward the fingers on either hand
   const M = new THREE.Matrix4().makeBasis(GV3(0, sx, 0), GV3(0, 0, -1), GV3(-sx, 0, 0)).setPosition(sx * (WRIST_POSE.p[0] - WRIST_POSE.lift), WRIST_POSE.p[1], WRIST_POSE.p[2]);
@@ -5486,9 +5487,12 @@ function gloveBuild() {   // -> { pos, sk, reg } (non-indexed triangles, right h
 }
 function gloveMat() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); m.userData.hSk = { value: Array.from({ length: HN }, () => new THREE.Matrix4().makeScale(0, 0, 0)) };
-  m.onBeforeCompile = sh => { sh.uniforms.hSk = m.userData.hSk;
-    sh.vertexShader = 'attribute vec3 sk;\nuniform mat4 hSk[' + HN + '];\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec4 p0 = vec4(transformed, 1.0); transformed = (sk.z * (hSk[int(sk.x + 0.5)] * p0) + (1.0 - sk.z) * (hSk[int(sk.y + 0.5)] * p0)).xyz; }'); };
-  m.customProgramCacheKey = () => 'glove49'; return m;
+  // v1.31.4 the gauntlet follows the FOREARM, the wrist hinges at the glove's own wrist: the palm-only vertices behind the wrist (bind y < 0 along the palm bone) blend from the palm skin to hCuff (the same
+  // skin with the wrist's swing taken out, about the wrist point; set by the body each frame, off = the old rigid glove bit for bit). Nothing in hSk is touched (Pose Lab / handsexact unchanged).
+  m.userData.hCuff = { value: new THREE.Matrix4() }; m.userData.hCuffOn = { value: 0 }; m.userData.hCuffPl = { value: new THREE.Vector4(0, -1, 0, 0.05) };
+  m.onBeforeCompile = sh => { sh.uniforms.hSk = m.userData.hSk; sh.uniforms.hCuff = m.userData.hCuff; sh.uniforms.hCuffOn = m.userData.hCuffOn; sh.uniforms.hCuffPl = m.userData.hCuffPl;
+    sh.vertexShader = 'attribute vec3 sk;\nuniform mat4 hSk[' + HN + '];\nuniform mat4 hCuff;\nuniform float hCuffOn;\nuniform vec4 hCuffPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec4 p0 = vec4(transformed, 1.0); transformed = (sk.z * (hSk[int(sk.x + 0.5)] * p0) + (1.0 - sk.z) * (hSk[int(sk.y + 0.5)] * p0)).xyz;\n    if (hCuffOn > 0.5 && abs(sk.x - 1.0) < 0.1 && abs(sk.y - 1.0) < 0.1) { float ly = dot(p0.xyz, hCuffPl.xyz) + hCuffPl.w; if (ly < 0.0) transformed = mix(transformed, (hCuff * p0).xyz, 1.0 - smoothstep(-0.055, 0.0, ly)); } }'); };
+  m.customProgramCacheKey = () => 'glove49c'; return m;
 }
 function gloveColours() {   // (re)paint both gloves from Settings > GLOVES
   const p = clamp(GFX.glove | 0, 0, 2); if (p === GLOVE.pal) return; GLOVE.pal = p; const C = GLOVE_PAL[p].map(h => new THREE.Color(h)), _gc2 = new THREE.Color();
@@ -15064,7 +15068,7 @@ function setpTick() {   // after updateHands (fingertips are this frame's)
       const h = WP.hits.find(q => u >= q.x && u < q.x + q.w && v >= q.y && v < q.y + q.h); if (h && typeof h.id === 'string' && h.id.startsWith('tab:') && h.id.slice(4) !== SETP.tab) wpPokeUV(u, v, i); }
   }
 }
-function wristAttach() { const want = GFX.hand ? 'right' : 'left'; for (const g of grips) if (g.userData.src?.handedness === want && wrist.parent !== g) { g.add(wrist); for (const e of WRIST_EXTRA) g.add(e[0]); wristPose(want === 'left' ? -1 : 1); } }   // v0.68.1 the watch on your off hand
+function wristAttach() { const want = GFX.hand ? 'right' : 'left'; for (const g of grips) if (g.userData.src?.handedness === want && WPIV.parent !== g) { g.add(WPIV); WPIV.matrix.identity(); WPIV.matrixWorldNeedsUpdate = true; WPIV.add(wrist); for (const e of WRIST_EXTRA) WPIV.add(e[0]); wristPose(want === 'left' ? -1 : 1); } }   // v0.68.1 the watch on your off hand
 // desktop: the same board as a page overlay (Esc / F2), mouse clicks
 SETP.deskShow = on => { if (!on) { if (SETP.desk) SETP.desk.remove(); SETP.desk = null; return; } if (SETP.desk) return;
   if (document.pointerLockElement) { GQ.selfUnlock = true; document.exitPointerLock(); }
@@ -16177,7 +16181,7 @@ const BODY = (() => {
   const Q = new Float64Array(64);   // 0 body yaw, 1 has yaw, 2 vel x, 3 vel z, 4 prev x, 5 prev z, 6 has prev, 7 walk phase, 8 airborne k, 9 rifle blade k, 10 last mode (0 foot 1 plane)
   const ST = new Float64Array(2 * 16);   // per foot: 0..2 planted pos (world), 3 yaw, 4 step t (<0 planted), 5..7 from, 8 from yaw, 9..11 to, 12 to yaw, 13 has
   const AR = new Float64Array(2 * 8);    // per arm: 0 have glove, 1 stretch, 2 twist, 3 elbow valid, 4 shrug, 5 wrist bend (cos)
-  B.dbg = { AR, ST, Q, EL, TG, SH, KN, AN, HIP, Hp, N, Pv, W, SKU, VIS, EYEU, EYEF, EW };
+  B.dbg = { AR, ST, Q, EL, TG, SH, KN, AN, HIP, Hp, N, Pv, W, SKU, VIS, EYEU, EYEF, EW, GY, GX, GZ, ELP };
   const GBP = [new THREE.Matrix4(), new THREE.Matrix4()], GFLIP = new THREE.Matrix4().makeRotationY(Math.PI);
   const wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
   const setFrame = (k, o, Y, Zh) => {   // length in Q[61] (0 = bind length): no boxed double argument
@@ -16189,7 +16193,17 @@ const BODY = (() => {
     sY.copy(Y).normalize(); sX.copy(Xh).addScaledVector(sY, -Xh.dot(sY)); if (sX.lengthSq() < 1e-10) sX.set(1, 0, 0); sX.normalize(); sZ.crossVectors(sX, sY);
     const st = len > 0 ? len / BLEN[k] : 1; t8.copy(sY).multiplyScalar(st); W[k].makeBasis(sX, t8, sZ).setPosition(o); };
 
-  const NECKL = BLEN[NECK], REACH = L1 + L2, LEGL = LT + LS, NC = 24;
+  const NECKL = BLEN[NECK], LEGL = LT + LS, NC = 24;
+  // ---- v1.31.4 THE ARM TO THE REAL WRIST: with a glove the IK target is the WRIST (the palm bone's origin), the forearm one rigid segment elbow -> wrist, the sleeve ends MW before it (inside the gauntlet),
+  // and the gauntlet itself rides the forearm (glove shader, hCuff) so the only hinges are the elbow and the wrist. Wrist limits (flexion 70, extension 60, radial 20, ulnar 30 deg) steer the elbow
+  // search; if the hand still sits outside them the forearm is turned to the limit about the wrist and the shoulder gives (up to SHG, then the upper arm stretches). The roll is carried along the forearm
+  // (FA 0, FB half, the end all of it: twist bones, not a hinge). The hand pose itself is never touched.
+  const MW = 0.082, SHG = 0.12;   // gauntlet mouth -> wrist (m); the most the shoulder gives to keep the wrist inside its limits
+  const WLIM = new Float64Array([70 * Math.PI / 180, 60 * Math.PI / 180, 20 * Math.PI / 180, 30 * Math.PI / 180]);   // flexion, extension, radial, ulnar
+  const GB = [v(), v()], GTH = [v(), v()];   // back of the hand / thumb side (model space)
+  const AX = new Float64Array(16);   // 0 flexion, 1 deviation, 2 e (1 = at the limit), 8..10 elbow hinge hint
+  const SW = new Float64Array(16);   // per arm: the swing that turns the hand axis onto the forearm (axis xyz, cos, sin)
+  B.dbg.GB = GB; B.dbg.GTH = GTH; B.dbg.AX = AX; B.dbg.SW = SW;
   // the glove's palm bind frame (the gauntlet's axis): GBP[h] = inverse(GLOVE.B[h][1]); h 0 = right, 1 = left. Built once, after gloveInit.
   function gloveBind() { if (!GLOVE.B[0] || !GLOVE.B[1]) return false; GBP[0].copy(GLOVE.B[0][1]).invert(); GBP[1].copy(GLOVE.B[1][1]).invert(); return true; }
   const GL = new Float64Array(4);   // 0 glove bind ready
@@ -16201,14 +16215,22 @@ const BODY = (() => {
     Hp.copy(eye).addScaledVector(hY, -EYE_OFF.y).addScaledVector(hZ, -EYE_OFF.z);
   }
   // ---- elbow on the IK circle: 24 candidates, then two refinements ----
+  function wristAng(s) {   // t5 = forearm direction (elbow -> wrist, unit): the hand's flexion (+ toward the palm) and deviation (+ ulnar) against it; e = distance into the limit ellipse (1 = at the limit)
+    const g = GY[s], bk = GB[s], th = GTH[s];   // (scratch doubles in AX[11..13]: no HeapNumber boxing)
+    AX[11] = t5.x * g.x + t5.y * g.y + t5.z * g.z;
+    AX[0] = Math.atan2(t5.x * bk.x + t5.y * bk.y + t5.z * bk.z, AX[11]); AX[1] = Math.atan2(t5.x * th.x + t5.y * th.y + t5.z * th.z, AX[11]);
+    AX[12] = AX[0] / (AX[0] >= 0 ? WLIM[0] : WLIM[1]); AX[13] = AX[1] / (AX[1] >= 0 ? WLIM[3] : WLIM[2]);
+    AX[2] = Math.sqrt(AX[12] * AX[12] + AX[13] * AX[13]);
+  }
   function elbowCost(s) {   // candidate in Q[50..52], cost out in Q[53] (doubles through a typed array: no HeapNumber boxing per call); reads C (aO), u (t3), r (Q[20]), S (SH), T (TG), hand axes (GX / GY)
     const ex = Q[50], ey = Q[51], ez = Q[52]; const S = SH[s], T = TG[s], gy = GY[s], gx = GX[s];
     t4.set(ex, ey, ez); t5.subVectors(T, t4); const lf = Math.sqrt(t5.x * t5.x + t5.y * t5.y + t5.z * t5.z); if (lf < 1e-6) { Q[53] = 1e9; return; } t5.multiplyScalar(1 / lf);   // forearm dir
-    const al = 1 - (t5.x * gy.x + t5.y * gy.y + t5.z * gy.z); let c = 3.0 * al * al + (al > 0.75 ? (al - 0.75) * 20 : 0);   // wrist bend: aligned with the gauntlet (70 deg = 0.66)
+    let c; if (AR[s * 8 + 6] > 0) { wristAng(s); c = 2.0 * AX[2] * AX[2] + (AX[2] > 1 ? 10 * (AX[2] - 1) + 40 * (AX[2] - 1) * (AX[2] - 1) : 0); }   // v1.31.4 the wrist's own limit ellipse (flexion / extension / radial / ulnar)
+    else { const al = 1 - (t5.x * gy.x + t5.y * gy.y + t5.z * gy.z); c = 3.0 * al * al + (al > 0.75 ? (al - 0.75) * 20 : 0); }   // (no glove: the fist is aligned with the gauntlet, 70 deg = 0.66)
     t6.subVectors(t4, aO); const rr = Math.sqrt(t6.x * t6.x + t6.y * t6.y + t6.z * t6.z); if (rr > 1e-6) t6.multiplyScalar(1 / rr); else t6.copy(t7);   // elbow offset dir
     c += 0.5 * (1 - (t6.x * t7.x + t6.y * t7.y + t6.z * t7.z));   // natural pole (t7)
     { const eh = ey - S.y - 0.03; if (eh > 0) c += 6 * eh + 30 * eh * eh; }   // an elbow above the shoulder only when the hand really needs it
-    { const dv = Math.abs(t5.x * gx.x + t5.y * gx.y + t5.z * gx.z) - 0.34; if (dv > 0) c += 8 * dv * dv; }   // the wrist bends far up / down (flexion) but only ~20 deg sideways (deviation)
+    if (AR[s * 8 + 6] <= 0) { const dv = Math.abs(t5.x * gx.x + t5.y * gx.y + t5.z * gx.z) - 0.34; if (dv > 0) c += 8 * dv * dv; }   // the wrist bends far up / down (flexion) but only ~20 deg sideways (deviation)
     // forearm twist vs the hand: hinge X = (upper dir) x (elbow offset)
     t8.subVectors(t4, S).normalize(); pX.crossVectors(t8, t6); const xl = Math.sqrt(pX.x * pX.x + pX.y * pX.y + pX.z * pX.z); if (xl > 1e-6) { pX.multiplyScalar(1 / xl); const dx = (pX.x * t5.x + pX.y * t5.y + pX.z * t5.z); pX.addScaledVector(t5, -dx).normalize();
       const gd = (gx.x * t5.x + gx.y * t5.y + gx.z * t5.z); pY.copy(gx).addScaledVector(t5, -gd); const gl = Math.sqrt(pY.x * pY.x + pY.y * pY.y + pY.z * pY.z); if (gl > 1e-6) { pY.multiplyScalar(1 / gl); pZ.crossVectors(pX, pY); const tw = Math.atan2((pZ.x * t5.x + pZ.y * t5.y + pZ.z * t5.z), (pX.x * pY.x + pX.y * pY.y + pX.z * pY.z)), ta = Math.abs(tw); if (ta > 1.25) c += 2.5 * (ta - 1.25) * (ta - 1.25); } }
@@ -16226,11 +16248,11 @@ const BODY = (() => {
   // split in three so each part is optimised with its own inlining budget (one big function left three.js calls out of line: boxed doubles = garbage)
   function armIK(s, dt) { armSolve(s); elbowSearch(s); armFrames(s, dt); }
   function armSolve(s) {
-    const S = SH[s], T = TG[s]; let d = Math.sqrt((S.x - T.x) * (S.x - T.x) + (S.y - T.y) * (S.y - T.y) + (S.z - T.z) * (S.z - T.z));
+    const S = SH[s], T = TG[s], LL2 = L2 + MW * (AR[s * 8 + 6] > 0 ? 1 : 0), RCH = L1 + LL2; let d = Math.sqrt((S.x - T.x) * (S.x - T.x) + (S.y - T.y) * (S.y - T.y) + (S.z - T.z) * (S.z - T.z));
     // shrug / reach: the shoulder moves toward a far hand (protraction, up to 7.5 cm) and up for a high hand (4 cm)
-    let shr = 0; if (d > 0.94 * REACH) { shr = d - 0.94 * REACH; if (shr > 0.075) shr = 0.075; const f = shr / d; S.x += (T.x - S.x) * f; S.y += (T.y - S.y) * f; S.z += (T.z - S.z) * f; }
+    let shr = 0; if (d > 0.94 * RCH) { shr = d - 0.94 * RCH; if (shr > 0.075) shr = 0.075; const f = shr / d; S.x += (T.x - S.x) * f; S.y += (T.y - S.y) * f; S.z += (T.z - S.z) * f; }
     t1.subVectors(T, S); const hi = (t1.x * UP.x + t1.y * UP.y + t1.z * UP.z) - 0.08; if (hi > 0) { const up = hi * 0.3 < 0.04 ? hi * 0.3 : 0.04; S.x += UP.x * up; S.y += UP.y * up; S.z += UP.z * up; shr += up; }
-    d = Math.sqrt((S.x - T.x) * (S.x - T.x) + (S.y - T.y) * (S.y - T.y) + (S.z - T.z) * (S.z - T.z)); const k = Math.max(1, d / (REACH * 0.999)), l1 = L1 * k, l2 = L2 * k; AR[s * 8 + 1] = k; AR[s * 8 + 4] = shr;
+    d = Math.sqrt((S.x - T.x) * (S.x - T.x) + (S.y - T.y) * (S.y - T.y) + (S.z - T.z) * (S.z - T.z)); const k = Math.max(1, d / (RCH * 0.999)), l1 = L1 * k, l2 = LL2 * k; AR[s * 8 + 1] = k; AR[s * 8 + 4] = shr;
     t3.subVectors(T, S).multiplyScalar(1 / Math.max(d, 1e-6));   // u
     const a = (l1 * l1 - l2 * l2 + d * d) / (2 * Math.max(d, 1e-6)), r = Math.sqrt(Math.max(l1 * l1 - a * a, 0)); aO.copy(S).addScaledVector(t3, a);
     // natural pole: down, out to this side, a little back
@@ -16247,20 +16269,49 @@ const BODY = (() => {
       Q[50] = aO.x + cs * Q[30] + sn * Q[33]; Q[51] = aO.y + cs * Q[31] + sn * Q[34]; Q[52] = aO.z + cs * Q[32] + sn * Q[35]; elbowCost(s); const c = Q[53]; if (c < bc) { bc = c; best = th; } } }
     EL[s].set(aO.x + (Math.cos(best) * Q[30] + Math.sin(best) * Q[33]) * r, aO.y + (Math.cos(best) * Q[31] + Math.sin(best) * Q[34]) * r, aO.z + (Math.cos(best) * Q[32] + Math.sin(best) * Q[35]) * r);
   }
+  function swingVec(s, o) {   // o turned by this arm's swing (Rodrigues), in place
+    const i = s * 8, kx = SW[i], ky = SW[i + 1], kz = SW[i + 2], c = SW[i + 3], sn = SW[i + 4], d = (kx * o.x + ky * o.y + kz * o.z) * (1 - c);
+    const cx = ky * o.z - kz * o.y, cy = kz * o.x - kx * o.z, cz = kx * o.y - ky * o.x;
+    o.x = o.x * c + cx * sn + kx * d; o.y = o.y * c + cy * sn + ky * d; o.z = o.z * c + cz * sn + kz * d;
+  }
+  function wristFit(s) {   // the forearm turned tt (AX[6]) of the way from the free direction (t7) to the limit direction (t1): t5 = its direction, t8 = the elbow, t2 = the shoulder's move; AX[5] = 1 when the shoulder (<= SHG) + a 4 % stretch can follow
+    const S = SH[s], T = TG[s]; AX[14] = L1 * AR[s * 8 + 1]; AX[15] = AX[6];   // 14 = upper arm length, 15 = tt / scratch
+    t5.set(t7.x + (t1.x - t7.x) * AX[15], t7.y + (t1.y - t7.y) * AX[15], t7.z + (t1.z - t7.z) * AX[15]); AX[15] = 1 / Math.sqrt(t5.x * t5.x + t5.y * t5.y + t5.z * t5.z); t5.x *= AX[15]; t5.y *= AX[15]; t5.z *= AX[15];
+    t8.set(T.x - t5.x * AX[7], T.y - t5.y * AX[7], T.z - t5.z * AX[7]);
+    t4.set(S.x - t8.x, S.y - t8.y, S.z - t8.z); AX[15] = 1 / Math.max(Math.sqrt(t4.x * t4.x + t4.y * t4.y + t4.z * t4.z), 1e-6); t4.x *= AX[15]; t4.y *= AX[15]; t4.z *= AX[15];
+    t2.set(t8.x + t4.x * AX[14] - S.x, t8.y + t4.y * AX[14] - S.y, t8.z + t4.z * AX[14] - S.z); AX[15] = Math.sqrt(t2.x * t2.x + t2.y * t2.y + t2.z * t2.z); if (AX[15] > SHG) { AX[15] = SHG / AX[15]; t2.x *= AX[15]; t2.y *= AX[15]; t2.z *= AX[15]; }
+    t4.set(S.x + t2.x - t8.x, S.y + t2.y - t8.y, S.z + t2.z - t8.z); AX[5] = Math.sqrt(t4.x * t4.x + t4.y * t4.y + t4.z * t4.z) <= AX[14] * 1.04 + 1e-9 ? 1 : 0;
+  }
+  function wristLimit(s) {   // glove arms: if the hand sits outside the wrist's limits against this forearm, turn the forearm toward the limit about the wrist (as far as the shoulder + a 4 % stretch can follow); the elbow follows
+    const E = EL[s];   // (doubles live in AX[11..15]: no HeapNumber boxing. The whole solve runs every frame and is only APPLIED when e > 1, so the JIT sees every branch from the start and never drops to a lower tier mid-session)
+    t7.subVectors(TG[s], E); AX[7] = Math.sqrt(t7.x * t7.x + t7.y * t7.y + t7.z * t7.z); AX[14] = 1 / Math.max(AX[7], 1e-6); t7.multiplyScalar(AX[14]);
+    t5.copy(t7); wristAng(s); AX[3 + s] = 0; SW[s * 8 + 7] = AX[2] > 1 ? 1 : 0;   // SW[7]: the clamp applies
+    AX[15] = Math.max(AX[2], 1); AX[11] = AX[0] / AX[15]; AX[12] = AX[1] / AX[15];
+    t1.copy(GY[s]).addScaledVector(GB[s], Math.tan(AX[11])).addScaledVector(GTH[s], Math.tan(AX[12])); AX[14] = 1 / Math.sqrt(t1.x * t1.x + t1.y * t1.y + t1.z * t1.z); t1.multiplyScalar(AX[14]);
+    AX[11] = 0; AX[12] = 1; AX[13] = 1;   // bisection: a (reachable) / b (not) / tt
+    for (let it = 0; it < 8; it++) { AX[6] = AX[13]; wristFit(s); if (AX[5] > 0) { AX[11] = AX[13]; if (it === 0) break; } else AX[12] = AX[13]; AX[13] = (AX[11] + AX[12]) * 0.5; }
+    AX[6] = AX[11]; wristFit(s); if (SW[s * 8 + 7] > 0) { E.copy(t8); SH[s].add(t2); AX[3 + s] = AX[11] < 1 ? 1 : 0; }   // AX 3 / 4: the limit could not be reached (an arm at full stretch, a hand that can't be anatomical)
+  }
   function armFrames(s, dt) {
-    const S = SH[s], T = TG[s], E = EL[s], r = Q[36];
+    const S = SH[s], T = TG[s], E = EL[s], r = Q[36], gl = AR[s * 8 + 6] > 0;
     if (AR[s * 8 + 3] > 0) { { const al = Math.exp(-dt * 30), P = ELP[s]; E.x += (P.x - E.x) * al; E.y += (P.y - E.y) * al; E.z += (P.z - E.z) * al; } t1.subVectors(E, aO); t1.addScaledVector(t3, -(t1.x * t3.x + t1.y * t3.y + t1.z * t3.z)); if ((t1.x * t1.x + t1.y * t1.y + t1.z * t1.z) > 1e-10) E.copy(aO).addScaledVector(t1.normalize(), r); }   // a short smoothing, back on the circle
     ELP[s].copy(E); AR[s * 8 + 3] = 1;
     // frames: hinge X = upper dir x elbow offset dir; forearm twist split over FA (0) / FB (half) / the hand (all)
-    t4.subVectors(E, S); const lu = Math.sqrt(t4.x * t4.x + t4.y * t4.y + t4.z * t4.z); t4.multiplyScalar(1 / Math.max(lu, 1e-6)); t6.subVectors(E, aO); if ((t6.x * t6.x + t6.y * t6.y + t6.z * t6.z) < 1e-10) t6.set(Q[30], Q[31], Q[32]); t6.normalize();
-    t8.crossVectors(t4, t6).normalize(); t1.copy(t8);   // hinge (t1)
+    t6.subVectors(E, aO); if ((t6.x * t6.x + t6.y * t6.y + t6.z * t6.z) < 1e-10) t6.set(Q[30], Q[31], Q[32]); t6.normalize(); AX[8] = t6.x; AX[9] = t6.y; AX[10] = t6.z;   // the hinge hint comes from the free (unclamped) elbow
+    if (gl) { wristLimit(s); t6.set(AX[8], AX[9], AX[10]); }
+    t4.subVectors(E, S); const lu = Math.sqrt(t4.x * t4.x + t4.y * t4.y + t4.z * t4.z); t4.multiplyScalar(1 / Math.max(lu, 1e-6));
+    t8.crossVectors(t4, t6); if ((t8.x * t8.x + t8.y * t8.y + t8.z * t8.z) < 1e-10) t8.crossVectors(t4, t3); t8.normalize(); t1.copy(t8);   // hinge (t1)
     Q[61] = lu; setFrameX(UARM[s], S, t4, t1);
-    t5.subVectors(T, E); const lf = Math.sqrt(t5.x * t5.x + t5.y * t5.y + t5.z * t5.z); t5.multiplyScalar(1 / Math.max(lf, 1e-6));
+    t5.subVectors(T, E); let lf = Math.sqrt(t5.x * t5.x + t5.y * t5.y + t5.z * t5.z); t5.multiplyScalar(1 / Math.max(lf, 1e-6));
+    if (gl) {   // the swing that takes the hand axis onto the forearm (the wrist's flexion / deviation): the hand's frame with it taken out is the gauntlet's / sleeve end's frame (roll kept)
+      t2.crossVectors(GY[s], t5); const sn = Math.sqrt(t2.x * t2.x + t2.y * t2.y + t2.z * t2.z), cs = GY[s].x * t5.x + GY[s].y * t5.y + GY[s].z * t5.z, i = s * 8;
+      if (sn > 1e-7) { SW[i] = t2.x / sn; SW[i + 1] = t2.y / sn; SW[i + 2] = t2.z / sn; } else if (cs > 0) { SW[i] = 1; SW[i + 1] = 0; SW[i + 2] = 0; } else { SW[i] = GB[s].x; SW[i + 1] = GB[s].y; SW[i + 2] = GB[s].z; }
+      SW[i + 3] = cs; SW[i + 4] = sn; AR[s * 8 + 5] = cs; swingVec(s, GX[s]); swingVec(s, GZ[s]); GY[s].copy(t5); lf -= MW; }   // lf: the sleeve (elbow -> the gauntlet mouth); the glove's cuff takes it from there
     Q[61] = lf; setFrameX(FA[s], E, t5, t1); W[FA[s]].extractBasis(pX, pY, pZ); pX.normalize();   // FA's X
     const gd = (GX[s].x * t5.x + GX[s].y * t5.y + GX[s].z * t5.z); t2.copy(GX[s]).addScaledVector(t5, -gd).normalize(); t6.crossVectors(pX, t2); const tw = Math.atan2((t6.x * t5.x + t6.y * t5.y + t6.z * t5.z), (pX.x * t2.x + pX.y * t2.y + pX.z * t2.z)); AR[s * 8 + 2] = tw;
-    AR[s * 8 + 5] = (t5.x * GY[s].x + t5.y * GY[s].y + t5.z * GY[s].z);
+    if (!gl) AR[s * 8 + 5] = (t5.x * GY[s].x + t5.y * GY[s].y + t5.z * GY[s].z);
     t6.crossVectors(t5, pX); { const ca = Math.cos(tw * 0.5), sa = Math.sin(tw * 0.5); t2.set(pX.x * ca + t6.x * sa, pX.y * ca + t6.y * sa, pX.z * ca + t6.z * sa); } Q[61] = lf; setFrameX(FB[s], E, t5, t2);
-    W[HAND[s]].makeBasis(GX[s], GY[s], GZ[s]).setPosition(T);
+    if (gl) { t2.copy(T).addScaledVector(t5, -MW); W[HAND[s]].makeBasis(GX[s], GY[s], GZ[s]).setPosition(t2); } else W[HAND[s]].makeBasis(GX[s], GY[s], GZ[s]).setPosition(T);
     t2.subVectors(S, cl0[s]); Q[61] = Math.sqrt(t2.x * t2.x + t2.y * t2.y + t2.z * t2.z); setFrame(CLAV[s], cl0[s], t2, cZ);
   }
   const cl0 = [v(), v()], oA = v(), oD = v(), ZS = v(0, 0, 1);
@@ -16301,11 +16352,28 @@ const BODY = (() => {
     FY[s].set(-Math.sin(ST[o + 3]), 0, -Math.cos(ST[o + 3])); FZ[s].copy(UP);
     if (ST[o + 4] >= 0) { const u = Math.min(1, ST[o + 4]), p = Math.sin(Math.PI * u) * 0.35 * (u < 0.5 ? 1 : -0.6); FY[s].addScaledVector(UP, p).normalize(); FZ[s].copy(UP).addScaledVector(FY[s], -(UP.x * FY[s].x + UP.y * FY[s].y + UP.z * FY[s].z)).normalize(); }   // toe-off / heel-strike roll
   }
+  // ---- v1.31.4 the gauntlet and the watch ride the forearm: the swing (SW) about the wrist, as a skin matrix for the glove's cuff vertices and as the watch pivot's matrix ----
+  const _RM = new THREE.Matrix4(), _KM = new THREE.Matrix4(), _KI = new THREE.Matrix4(), _RL = new THREE.Matrix4(), _GI = new THREE.Matrix4(), _RW = new THREE.Matrix4(), WPD = new Float64Array(2);
+  function cuffReset() {
+    for (let i = 0; i < 2; i++) { const m = GLOVE.gm[i]; if (m) m.material.userData.hCuffOn.value = 0; }
+    if (WPD[0] > 0) { WPIV.matrix.identity(); WPIV.matrixWorldNeedsUpdate = true; WPD[0] = 0; }
+  }
+  function cuffOut(s, gi) {
+    const i = s * 8, kx = SW[i], ky = SW[i + 1], kz = SW[i + 2], c = SW[i + 3], sn = SW[i + 4], q = 1 - c, T = TG[s], e = _RM.elements;
+    e[0] = c + q * kx * kx; e[1] = sn * kz + q * ky * kx; e[2] = -sn * ky + q * kz * kx; e[3] = 0;
+    e[4] = -sn * kz + q * kx * ky; e[5] = c + q * ky * ky; e[6] = sn * kx + q * kz * ky; e[7] = 0;
+    e[8] = sn * ky + q * kx * kz; e[9] = -sn * kx + q * ky * kz; e[10] = c + q * kz * kz; e[11] = 0;
+    e[12] = T.x - (e[0] * T.x + e[4] * T.y + e[8] * T.z); e[13] = T.y - (e[1] * T.x + e[5] * T.y + e[9] * T.z); e[14] = T.z - (e[2] * T.x + e[6] * T.y + e[10] * T.z); e[15] = 1;   // the swing about the wrist (model space)
+    const m = GLOVE.gm[gi], ud = m.material.userData, h = m.geometry === GLOVE.geo[0] ? 0 : 1, be = GLOVE.B[h][1].elements;
+    _KM.multiplyMatrices(MINV, xrOffsetMW()); _KI.copy(_KM).invert(); _RL.multiplyMatrices(_RM, _KM).premultiply(_KI);   // glove mesh space -> model space and back
+    ud.hCuff.value.multiplyMatrices(_RL, ud.hSk.value[1]); ud.hCuffOn.value = 1; ud.hCuffPl.value.set(be[1], be[5], be[9], be[13]);
+    const g = grips[gi]; if (WPIV.parent === g) { g.updateWorldMatrix(true, false); _GI.copy(g.matrixWorld).invert(); _RW.multiplyMatrices(MLOC, _RM).multiply(MINV); WPIV.matrix.multiplyMatrices(_GI, _RW).multiply(g.matrixWorld); WPIV.matrixWorldNeedsUpdate = true; WPD[0] = 1; }
+  }
   // ---- the tick: after the hands are final (updateHands), before render ----
   B.tick = dt => {
     let tier = B.on && !TRK.in ? (GFX.body | 0) : 0;   // v1.19.0 no body in the truck's seat (the gloves stay)
     if (DYN.lvl >= 5) tier = Math.min(tier, 1); B.tier = tier;
-    if (tier <= 0) { if (mesh.visible) mesh.visible = false; AR[3] = AR[11] = 0; ST[13] = ST[29] = 0; Q[1] = 0; return; }
+    if (tier <= 0) { if (mesh.visible) mesh.visible = false; AR[3] = AR[11] = 0; ST[13] = ST[29] = 0; Q[1] = 0; AR[6] = AR[14] = 0; cuffReset(); return; }
     depthQueue(); const t0 = performance.now(); if (GL[0] === 0 && GLOVE.gm[0] && gloveBind()) GL[0] = 1;
     const seat = mode === 'plane'; Q[11] = seat ? 1 : 0;
     if (seat) { plane.updateWorldMatrix(true, false); MLOC.copy(plane.matrixWorld); } else MLOC.identity();
@@ -16316,16 +16384,18 @@ const BODY = (() => {
     // arms: the glove when it's drawn; else (desktop) a fist on the stick / throttle, on the desk rifle, or hanging
     const vrH = renderer.xr.isPresenting || HANDS.force; let armVis = 0;
     obstacle();
-    for (let s = 0; s < 2; s++) { let gi = -1;
+    cuffReset();
+    for (let s = 0; s < 2; s++) { let gi = -1; AR[s * 8 + 6] = AR[s * 8 + 7] = 0;
       if (vrH && GL[0] === 1) for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (st && st.vis && GLOVE.gm[i] && GLOVE.gm[i].visible && (st.right ? 1 : 0) === s) gi = i; }
       AR[s * 8] = gi >= 0 ? 1 : 0;
       if (gi >= 0) { const h = s === 1 ? 0 : 1; _M.multiplyMatrices(xrOffsetMW(), GLOVE.gm[gi].material.userData.hSk.value[1]).multiply(GBP[h]); if (s === 0) _M.multiply(GFLIP); _M.premultiply(MINV);
-        _M.extractBasis(GX[s], GY[s], GZ[s]); GX[s].normalize(); GY[s].normalize(); GZ[s].normalize(); TG[s].set(0, -0.082, 0).applyMatrix4(_M);
+        _M.extractBasis(GX[s], GY[s], GZ[s]); GX[s].normalize(); GY[s].normalize(); GZ[s].normalize(); TG[s].set(0, 0, 0).applyMatrix4(_M);   // v1.31.4 the WRIST (was the gauntlet mouth, 8.2 cm back)
+        GB[s].copy(GX[s]).multiplyScalar(-SX[s]); GTH[s].copy(GZ[s]).negate(); AR[s * 8 + 6] = 1; AR[s * 8 + 7] = gi + 1;   // back of the hand / thumb side
         t1.copy(GZ[s]).multiplyScalar(SX[s]); GZ[s].copy(GX[s]).multiplyScalar(-SX[s]); GX[s].copy(t1);   // the hand bone = the glove frame turned 90 deg about its axis, so a relaxed forearm reads zero twist
       }
       else if (vrH) { continue; }   // a lost controller: no arm
       else deskHand(s, seat);
-      armIK(s, dt); armVis |= 1 << s; }
+      armIK(s, dt); if (AR[s * 8 + 6] > 0) cuffOut(s, gi); armVis |= 1 << s; }
     if (tier >= 2) tickLegs(dt);
     // skin matrices, relative to an origin near you (float32 precision stays sub-millimetre anywhere on the 12 km map)
     MOFF.copy(MLOC); if (seat) t1.setFromMatrixPosition(MLOC); else t1.copy(Pv);
@@ -16454,7 +16524,7 @@ const BODY = (() => {
     try { const q = new URLSearchParams(location.search).get('gfx'); if (q) for (const kv of q.split(',')) { const [k, vv] = kv.split(':'); if (k === 'body' && isFinite(+vv)) GFX.body = Math.min(Math.max(Math.round(+vv), 0), 2); } } catch (e) { /* no url */ } }
   if (!GFX_OPT.some(o => o[0] === 'body')) { const i = GFX_OPT.findIndex(o => o[0] === 'glove'); GFX_OPT.splice(i < 0 ? GFX_OPT.length : i + 1, 0, ['body', 'Body', [0, 1, 2], ['HANDS ONLY', 'ARMS', 'FULL'], 'your own arms, body and legs (auto quality thins it)']); }
   if (MENU_ROWS.controls && !MENU_ROWS.controls.includes('body')) { const i = MENU_ROWS.controls.indexOf('glove'); MENU_ROWS.controls.splice(i < 0 ? MENU_ROWS.controls.length : i + 1, 0, 'body'); }
-  B.W = W; B.MLOC = MLOC; B.bind = bind; B.NB = NB; B.fns = { armIK, armSolve, elbowSearch, armFrames, elbowCost, legIK, footTick, tickTorso, tickLegs, deskHand, headPose, obstacle, rifleShoulder, setFrame, setFrameX, nz, asv, tick: B.tick };   // for the tests (tier checks)
+  B.W = W; B.MLOC = MLOC; B.bind = bind; B.NB = NB; B.fns = { armIK, armSolve, elbowSearch, armFrames, elbowCost, wristAng, wristFit, wristLimit, swingVec, cuffOut, legIK, footTick, tickTorso, tickLegs, deskHand, headPose, obstacle, rifleShoulder, setFrame, setFrameX, nz, asv, tick: B.tick };   // for the tests (tier checks)
   Object.defineProperty(B, 'ms', { get: () => Q[60] });
   return B;
 })();
