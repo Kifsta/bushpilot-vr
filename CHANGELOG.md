@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.22 – spotting: the sweet spot is your eye, your fingertip and the animal in one line
+
+Neil (pt377u): "can we make it so the sweet spot is when the players eyes line up with the tip of the finger and the animal?"
+
+- **The aim line is eye -> fingertip** (`cmpSpotTick`): from your head (the camera, the cyclopean eye between your eyes) through the tip of your pointing index finger (`HANDS.st[h].tip`, controller and tracked hands alike). The controller's own pointing direction and the finger's direction no longer matter; it is where the fingertip sits against your eye. Put the tip of your finger over the animal, as if covering it with your fingertip.
+- **Same cue as v1.31.17:** the angle between the eye -> fingertip direction and the eye -> animal direction is measured; within `CONE_DEG` 20 degrees the yellow circle appears on the animal and shrinks as the two lines meet, inside the animal's aim radius (at least `CENTRE_DEG` 2) it keeps shrinking and the animal is spotted after `SPOT_S` 1.0 s. The circle stays centred on the animal. Binoculars are unchanged.
+- **Constants:** `EYE_X` 0 m sideways offset of the eye from the head centre (0 = cyclopean; set 0.032 for a right-eye / -0.032 for a left-eye dominant aim), `FT_MIN` 0.12 m (a fingertip closer than that to the eye has no line), `FT_FWD` 0.3 (the fingertip must be in front of your face, about 72 degrees or less off forward). `cmpPointRay` (the old hand ray) is gone.
+- **Cost:** no allocation (matrix reads and the existing scratch vectors only); `tgarb` still about 3 B/frame while a circle is up (the cached clear-line test), 0 otherwise.
+- **Tests:** `tpoint` 76 (new: tip on the eye line spots; angle measured eye-to-fingertip, 8 degrees; controller aimed at the fox is ignored when the tip is off the line; 25 degrees none / 19 circle; four head positions agree with independent maths; head stepped 25 cm sideways breaks the line; `EYE_X`; fingertip on the eye or behind the head; tracked hand). `t1b`, `tgarb` updated. No save keys, Cub md5 and hands hash unchanged.
 ## v1.31.21 – the rescue party's canoe is a real canoe, afloat at the water's edge, easy to see
 
 Neil (pt377u): "...the canoes ... could not be seen."
