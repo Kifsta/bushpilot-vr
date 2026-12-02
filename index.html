@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.18';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.19';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1 };   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -3308,6 +3308,13 @@ for (const v of VALLEY.slice(4)) {    // creek: head of the drainage -> a kink -
     for (let i = 0; i < n; i++) { const t = i / n, w = Math.sin(t * Math.PI) * 18 * Math.sin(i * 0.21); p.push([ax + (bx - ax) * t + w * (bz - az) / (n * 12), az + (bz - az) * t - w * (bx - ax) / (n * 12)]); } }
   p.push(k[2]); WATERWAYS.push({ pts: p, hw: 3, name: 'creek' });
 }
+// v1.31.19 the east drainage creek ran straight through the Needle Eye Arch's south-east pillar (the creek is 44 m off the arch's axis, the pillar spans 38-78 m): bend it to the middle of the opening.
+// Smooth: a full shift within 40 m (along the arch's axis) of the arch plane, easing back to the old line by 240 m; the creek's carve-free bed, water ribbon, map line, sound and rescue sites all read these points.
+const ARCH_SITE = { c: [3900, 2690], f: [0.7737, 0.6335] };   // the arch's centre + its axis (the way you fly through it); the vista block below builds the rock from these
+{ const [cx, cz] = ARCH_SITE.c, [fx, fz] = ARCH_SITE.f, sx = -fz, sz = fx;
+  for (const w of WATERWAYS) { if (w.name !== 'creek') continue;
+    for (const p of w.pts) { const dx = p[0] - cx, dz = p[1] - cz, f = dx * fx + dz * fz, s = dx * sx + dz * sz; if (Math.abs(s) > 90 || Math.abs(f) > 240) continue;
+      const t = clamp(1 - (Math.abs(f) - 40) / 200, 0, 1), k = t * t * (3 - 2 * t), s2 = s * (1 - k); p[0] = cx + fx * f + sx * s2; p[1] = cz + fz * f + sz * s2; } } }
 const inLake = (x, z) => LAKES.find(L => hyp(x - L.x, z - L.z) < L.r);
 function waterDist(x, z) {   // metres to the nearest water edge (<= 0 = in it), coarse-prefiltered
   let best = 1e9;
@@ -15405,7 +15412,7 @@ const VISTA = BP_SAFE ? { tick() { }, hook: null, prims: [], L: [], found: {}, n
     for (const s of st) V.prims.push({ t: 'cap', x: s.x, z: s.z, r: 200, a: [s.x, wy - 5, s.z], b: [s.x, s.top, s.z], rad: s.r * 0.8, why: 'A SEA STACK' }); }
 
   // ======================= 4. NEEDLE EYE ARCH: a natural arch across the floor of the east drainage, 80 m wide x 60 m clear - fly through it toward the icefall =======================
-  { const C = [3900, 2690], f = [0.7737, 0.6335], s = [-f[1], f[0]], S = 58, H = 74, dep = 28, b = FAR, ac = rockCol(0x9c7c62, 0x86684f, 0xa98d72);
+  { const C = ARCH_SITE.c, f = ARCH_SITE.f, s = [-f[1], f[0]], S = 58, H = 74, dep = 28, b = FAR, ac = rockCol(0x9c7c62, 0x86684f, 0xa98d72);
     const gA = TH(C[0] + s[0] * S, C[1] + s[1] * S), gB = TH(C[0] - s[0] * S, C[1] - s[1] * S), gC = TH(C[0], C[1]), base = Math.max(gA, gB, gC);
     const N = 26, th0 = Math.PI + Math.asin(Math.min(0.95, (base - Math.min(gA, gB) + dep) / H)), th1 = -Math.asin(Math.min(0.95, (base - Math.min(gA, gB) + dep) / H)), spine = [];
     for (let i = 0; i <= N; i++) { const th = lerp(th0, th1, i / N), X = S * Math.cos(th), Y = H * Math.sin(th), tx = -S * Math.sin(th), ty = H * Math.cos(th), tl = hyp(tx, ty), leg = 1 - Math.abs(Math.sin(th));

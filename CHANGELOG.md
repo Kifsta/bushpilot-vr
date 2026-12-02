@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.19 – the east creek no longer runs through the Needle Eye Arch's pillar
+
+Neil (pt377u): "the river ran through one of the arch pillars."
+
+- **Cause:** the east drainage creek (the one from the icefall's meltwater at 4800, 3400 down to 2600, 1600) runs along the arch's axis but 44 m off to the side, which is inside the south-east pillar (the pillar spans 38 to 78 m from the centre line, the creek was 0.7 m inside its rock).
+- **Fix:** after the creek points are built (`ARCH_SITE`, one shared centre + axis that the arch itself is now built from), the creek is bent to the middle of the opening: a full shift within 40 m of the arch plane, easing back to its old line by 240 m (smoothstep, so there is no kink; the slope across is at most 0.33). Nearest creek edge to the rock is now 41 m (was inside it); segment spacing stays 11.9 to 13.4 m.
+- **Everything reads the same points:** the water ribbon, the map line, the water sound, fishing, `waterDist` (so reeds, rescue sites, the beach test and the tree clearing) all follow the new line. The creek has no terrain carve, so nothing needed re-cutting. The reeds only grow on the main river, none near the arch.
+- **Saves:** no new key; nothing in a save depends on the creek line.
+- **Unchanged:** the arch rock, its collision, the main river and the other four creeks.
+- Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25, only 404 is the favicon, `handsexact` `348cc2f00f0127fc393fb0bc0b5e6bc1`.
 ## v1.31.18 – menu + Field Guide: the dot sits on your fingertip; tap it OR pull the trigger
 
 Neil (pt377u): "Make it so the orange dot is always under the tips of the finger. The player can either pull the trigger to select or tap the UI."
