@@ -685,6 +685,10 @@ Soft objective line low in the view; MENU > GAME > TUTORIAL has SHOW OBJECTIVE, 
 New story: Pete's letter on the truck seat > drive and park at the cabin > go into Dad's cabin: pick up the photo, read the logbook to its last page, read the bank's letter, look at (or point at) the cork board > wait by the radio on the bookcase: Pete talks (subtitles over the radio) > walk round the Cub. A soft glow marks each next thing, with a short label at it; the objective line also goes to the clipboard's OBJECTIVES tab. MENU > GAME > TUTORIAL > REPLAY starts this flow.
 v1.31.40, after Pete's call: walk round the Cub and point at (desktop: look at) each glowing part > fuel: nozzle off the red drum into the wing cap where the ghost nozzle sits, squeeze (desktop: stand at the cap, G) > pick up the hangar catalog: the radio is fitted free > climb in: the clipboard opens on CHECK, follow the glow; the RFM tab is pointed out for take-off and landing > at Dry Fork point at Irma (desktop: look, E), answer by pointing at a reply (desktop 1-3), grab the pack on her table > her favour as before > Dad's box on the back seat: fly home, take it (point / grab / E), carry it into the cabin to the ghost on the bench, pull the red tab (point / grab / E), take the torch and the knife.
 
+**v1.31.45:**
+- A long guidance line waits for **OK**: VR, point at it and pull the trigger, or hold the point; desktop, **Enter**.
+- A faint glow at the edge of your view points toward an objective you are not facing.
+
 **v1.31.44:**
 - At Dry Fork, **wave** at Irma to talk (VR: a hand at shoulder height, swept side to side). Pick replies with the pointer, or hold the point on a reply. Desktop: E, then 1–3.
 - Her favour and, later, her thanks with Dad's box come in her talk card.

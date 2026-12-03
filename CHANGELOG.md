@@ -3,6 +3,24 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.45 – Smaller objective icons, an edge glow toward the objective, guidance that waits for OK
+
+Neil (pt400u, items 2 and 5). No restart needed: nothing new is saved. The OK'd lines are remembered for the session only.
+
+- **Objective glows are capped by distance.** Near (within 8 m) a glow is its true size. Further off it stays between 0.7° and 3° across the view; before, it grew with distance past 40 m, and the 30 m Dry Fork marker filled the sky.
+- **Labels:**
+  - at most about 6° wide (was 16°);
+  - on foot a label only appears as you come close, fading in from 22 m;
+  - flying keeps the far ones (Dry Fork, Home) for navigation, at the smaller size.
+- **Edge glow:** while the objective is outside your view (more than about 40° off where you look), a faint soft arc glows at the edge of the view on its side. Its strength is at most 0.2, additive. It fades as you turn toward the objective, and the thing's own glow takes over. It is hidden during Irma's talk card.
+- **Guidance waits for OK:**
+  - a long guidance line (over 64 characters) gets an **OK** button and stays up until you press it: VR, point the UI pointer at it and pull the trigger, or hold the point 0.6 s; desktop, **Enter**;
+  - the line is up to three lines, at a larger size;
+  - a line you have OK'd once comes back without the button;
+  - short lines fade as before;
+  - the objective is always on the clipboard's OBJECTIVES tab.
+- Test: `q35.cjs`.
+
 ## v1.31.44 – Wave to Irma; her quests in her talk card; LOG step on the clipboard and a Field Guide step after the fox
 
 Neil (pt400u, items 7 and 8). No restart needed. The only new state is a flag inside the existing `STORY.said.tut` (`h.pq`, "pest quest heard"). A save sitting on the old journal step, which came before the eagle, picks up at the eagle and hears Irma's favour in her card; the log step now comes after the fox.

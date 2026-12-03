@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.44';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.45';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14378,8 +14378,8 @@ TUT.hl = stItem('hletter', TUT_DESK, TUT_GEO(), 0.31, 0.416, TUT_CW, TUT_CH, TUT
 const TUT_SEAT = new THREE.Vector3(0.36, 0.975, 0.02);   // the truck's bench seat (cab-local): the passenger's side, the cushion top is 0.95
 // ---- the quiet objective line + the letter's glow + the radio lamp ----
 (function () {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.05), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 200; const x = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;   // v1.31.43 up to three lines + an OK button (was one 64 px line)
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8 * 200 / 1024), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
   m.position.set(0, -0.3, -0.85); m.renderOrder = 997; m.visible = false; m.frustumCulled = false; m.userData.noBatch = true; camera.add(m); TUT.cue = m; TUT.cx = x; TUT.ct = t;
   const g = document.createElement('canvas'); g.width = g.height = 64; const gx = g.getContext('2d'), gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,236,170,0.9)'); gr.addColorStop(0.35, 'rgba(255,214,120,0.35)'); gr.addColorStop(1, 'rgba(255,200,100,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64);
   const gm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(g), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -14388,9 +14388,27 @@ const TUT_SEAT = new THREE.Vector3(0.36, 0.975, 0.02);   // the truck's bench se
   em.position.set(0.52, -0.3, -0.8); em.renderOrder = 996; em.visible = false; em.frustumCulled = false; em.userData.noBatch = true; camera.add(em); TUT.edge = em;   // v1.31.31 a soft pulse in the corner of the eye, on the passenger side, while a driver has not yet seen the letter
   const lm = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a20, fog: false })); lm.position.set(0.3145, 0.034, PANEL_Z + 0.014); lm.visible = false; lm.userData.noBatch = true; plane.add(lm); TUT.lamp = lm;
 })();
-function tutCue(txt, hold = 9) {   // one soft line, low in the view: in over a second, held, out over two
-  if (!txt) return; if (txt !== TUT.txt) { TUT.txt = txt; const x = TUT.cx; x.clearRect(0, 0, 1024, 64); let fs = 29; do x.font = 'italic ' + fs + 'px Georgia, serif'; while (x.measureText(txt).width > 984 && --fs > 16); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.fillStyle = 'rgba(244,236,214,1)'; x.strokeText(txt, 512, 33); x.fillText(txt, 512, 33); texDirty(TUT.ct); }
-  TUT.cueT = hold; TUT.cue.visible = true; }
+function tutCue(txt, hold = 9) {   // one soft line, low in the view: in over a second, held, out over two. v1.31.43 a long line waits for OK (pointer / trigger, desktop Enter)
+  if (!txt) return; const ack = txt.length > 64 && hold >= 6 && !(TUT.acked && TUT.acked.has(txt)); if (txt !== TUT.txt || ack !== !!TUT.ack) { TUT.txt = txt; TUT.ack = ack; TUT.ackH = -1; TUT.ackDw = 0; tutCueDraw(); }
+  TUT.cueT = hold; TUT.cue.visible = true; }   // (a line you have OK'd once comes back without the button)
+const TUT_OK = [392, 146, 240, 46];   // the OK button on the cue canvas (x, y, w, h of 1024 x 200)
+function tutCueDraw() { const x = TUT.cx, txt = TUT.txt, ack = !!TUT.ack; x.clearRect(0, 0, 1024, 200);
+  if (ack) { x.fillStyle = 'rgba(18,15,10,0.62)'; x.beginPath(); x.roundRect(6, 4, 1012, 192, 24); x.fill(); x.strokeStyle = 'rgba(255,214,120,0.5)'; x.lineWidth = 2; x.stroke(); }
+  const wrap = () => { const out = []; let l = ''; for (const w of txt.split(' ')) { const t = l ? l + ' ' + w : w; if (x.measureText(t).width > 960 && l) { out.push(l); l = w; } else l = t; } out.push(l); return out; };
+  let fs = 36, L; do { x.font = 'italic ' + fs + 'px Georgia, serif'; L = wrap(); } while (L.length > 3 && --fs > 18);
+  const lh = fs * 1.22, cy = ack ? 74 : 100, y0 = cy - (L.length - 1) * lh / 2; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.fillStyle = 'rgba(244,236,214,1)';
+  L.forEach((l, i) => { x.strokeText(l, 512, y0 + i * lh); x.fillText(l, 512, y0 + i * lh); });
+  if (ack) { const [bx, by, bw, bh] = TUT_OK, hv = TUT.ackH >= 0; x.fillStyle = hv ? 'rgba(255,214,120,0.95)' : 'rgba(255,214,120,0.22)'; x.beginPath(); x.roundRect(bx, by, bw, bh, 14); x.fill(); x.strokeStyle = 'rgba(255,214,120,0.9)'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = hv ? '#1a140c' : '#ffe8b0'; x.font = 'bold 28px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'OK' : 'OK  (ENTER)', bx + bw / 2, by + bh / 2 + 1); }
+  texDirty(TUT.ct); }
+function tutAck() { if (!TUT.ack) return false; TUT.ack = false; (TUT.acked || (TUT.acked = new Set())).add(TUT.txt); TUT.cueT = 0; sfx('tick'); return true; }   // the line fades out (the objective stays on the clipboard's OBJECTIVES tab)
+const TUTK = { tr: [0, 0], _a: new THREE.Vector3(), _b: new THREE.Vector3() };
+function tutAckTick(dt) {   // VR: the UI pointer on the OK button, the trigger (or a 0.6 s hold) presses it
+  const m = TUT.cue; if (!TUT.ack || !m.visible) return; m.updateMatrixWorld(true); let hov = -1, prs = false; const W = 0.8, H = 0.8 * 200 / 1024, [bx, by, bw, bh] = TUT_OK;
+  for (let h = 0; h < 2; h++) { const g = grips[h], src = g && g.userData.src, b = src && src.gamepad && src.gamepad.buttons, v = b && b[0] ? (b[0].value !== undefined ? b[0].value : b[0].pressed ? 1 : 0) : 0, was = TUTK.tr[h]; TUTK.tr[h] = v; const edge = v > 0.6 && was <= 0.6;
+    if (!CMP.PT.on[h]) continue; const a = m.worldToLocal(TUTK._a.copy(CMP.PT.o[h])), e = m.worldToLocal(TUTK._b.copy(CMP.PT.o[h]).add(CMP.PT.d[h])), vz = e.z - a.z; if (Math.abs(vz) < 1e-6) continue; const t = -a.z / vz; if (t < 0) continue;
+    const px = ((a.x + (e.x - a.x) * t) / W + 0.5) * 1024, py = (0.5 - (a.y + (e.y - a.y) * t) / H) * 200; if (px >= bx - 12 && px <= bx + bw + 12 && py >= by - 10 && py <= by + bh + 10) { hov = h; if (edge) prs = true; } }
+  if ((hov >= 0) !== (TUT.ackH >= 0)) { TUT.ackH = hov; TUT.ackDw = 0; tutCueDraw(); } if (hov >= 0) { TUT.ackDw += dt; if (prs || TUT.ackDw > 0.6) tutAck(); } }
 function tutLine() {   // what the objective says right now
   const s = tutS(), h = STORY.said.tut && STORY.said.tut.h || {};
   if (s === 'letter') return 'A letter is waiting on the seat beside you.';
@@ -14406,15 +14424,16 @@ function tutSet(s, quiet) {   // enter a step
 function tutApply() {   // which letters are out, and where
   const s = tutS(); TUT.wl.off = !(s === 'letter' || s === 'drive'); TUT.hl.off = true;
   if (TUT.hl.off !== true) { TUT.hl.m.position.set(TUT_DESK[0], TUT_DESK[1], TUT_DESK[2]); TUT.hl.m.rotation.set(0, TUT_DESK[3], 0); TUT.hl.rest = TUT_DESK.slice(); }
-  if (!tutOn()) { TUT.glow.visible = false; TUT.cue.visible = false; } }
+  if (!tutOn()) { TUT.glow.visible = false; TUT.cue.visible = false; TUT.ack = false; } }
 function tutSeatPlace() { TRKG.updateMatrixWorld(true); TRKG.localToWorld(TUT._p.copy(TUT_SEAT)); const it = TUT.wl; it.m.position.copy(TUT._p); it.m.quaternion.copy(TRKG.quaternion); it.rest = [TUT._p.x, TUT._p.y, TUT._p.z, TRK.yaw]; it.m.updateMatrix(); if (it.gh) it.gh.matrix.copy(it.m.matrix); }
 function tutTick(dt) {
   const on = tutOn(); if (TUT.lamp) { const lit = (TUT.msg || (RAD.ring && STORY.on)) && mode === 'plane' ? (Math.floor(performance.now() / 450) & 1) : 0; if (TUT.lamp.visible !== !!lit) TUT.lamp.visible = !!lit; }
   if (!on) { tutIdle(); if (TUT.cue.visible) TUT.cue.visible = false; if (TUT.glow.visible) TUT.glow.visible = false; return; }
   const s = STORY.said.tut.s, T = STORY.said.tut, H = STORY.held;
   // the cue: fade in, hold, fade out
-  if (TUT.cueT > 0) { TUT.cueT -= dt; TUT.cueA = Math.min(0.78, TUT.cueA + dt * 0.8); } else TUT.cueA = Math.max(0, TUT.cueA - dt * 0.5);
-  TUT.cue.material.opacity = TUT.cueA * (TUTO.anch && TUT.txt === TUTO.ot ? 0 : 1); if (TUT.cueA <= 0 && TUT.cue.visible && TUT.cueT <= 0) TUT.cue.visible = false;
+  if (TUT.ack) { TUT.cueT = Math.max(TUT.cueT, 0.1); TUT.cueA = Math.min(0.95, TUT.cueA + dt * 0.8); }   // v1.31.43 a long line stays until OK
+  else if (TUT.cueT > 0) { TUT.cueT -= dt; TUT.cueA = Math.min(0.78, TUT.cueA + dt * 0.8); } else TUT.cueA = Math.max(0, TUT.cueA - dt * 0.5);
+  TUT.cue.material.opacity = TUT.cueA * (!TUT.ack && TUTO.anch && TUT.txt === TUTO.ot ? 0 : 1); if (TUT.cueA <= 0 && TUT.cue.visible && TUT.cueT <= 0) TUT.cue.visible = false;
   // the letter that matters: kept on the seat, glowing softly until it is read
   const L = null;
   if (TUT.wl && !TUT.wl.off && H !== TUT.wl) tutSeatPlace();
@@ -14925,7 +14944,7 @@ tutApply = (o => function () { o(); const s = tutS(); TUTA.tab.visible = !!s && 
 function tutIdle() {   // no tutorial: the animals go home, the prices come back, the table goes
   if (TUTO.anch || TUTO.G[0].visible) { for (const g of TUTO.G) g.visible = false; for (const L of TUTO.L) L.m.visible = false; TUTO.anch = false; } if (CRAD.sub.visible && !CRAD.on) cradSub('');
   if (TUT2.box.visible || TUT2.ghost.visible || TUT2.gbox.visible || TUT2.rif.visible || TUT2.talk.on) { TUT2.box.visible = TUT2.ghost.visible = TUT2.gbox.visible = TUT2.rif.visible = false; talkClose(); }
-  if (TUT.free) tutFreeSync(); if (TUTA.on) tutAnimals(false); if (TUTA.tab.visible) TUTA.tab.visible = false; if (!TUTA.irma.f.hide) TUTA.irma.f.hide = true; }
+  if (TUT.free) tutFreeSync(); if (TUTA.on) tutAnimals(false); if (TUTA.tab.visible) TUTA.tab.visible = false; if (!TUTA.irma.f.hide) TUTA.irma.f.hide = true; if (TEDGE.m.visible) { TEDGE.m.visible = false; TEDGE.a = 0; } if (TUT.ack) TUT.ack = false; }
 function tutSpotAssist(rec, how, range, dt) {   // desktop: nothing points or raises binoculars, so the crosshair held on it counts
   if (renderer.xr.isPresenting || !rec || !rec.mesh || CMP.seen[rec.id]) return; if (how === 'B' && !BINO.on && !BINO.desk) { TUTA.sp = 0; return; }
   camera.getWorldPosition(TUT._p); camera.getWorldDirection(TUT._q2 || (TUT._q2 = new THREE.Vector3())); const P = rec.mesh.getWorldPosition(TUTA._v || (TUTA._v = new THREE.Vector3())); P.y += rec.spotY;
@@ -15145,12 +15164,28 @@ function tutTargets(s) {
   else if (s === 'tour') { const tr = h.tr || {}; if (!tr.cat) tutAdd(CAT.rest.x, CAT.rest.y + 0.1, CAT.rest.z, 0.4, 'Hangar catalog'); if (!tr.fuel) tutAdd(FUELP.p.x, groundY(FUELP.p.x, FUELP.p.z) + 1.4, FUELP.p.z, 0.8, 'Fuel drums'); if (!tr.board) { const B = dlvS('HOME').board; tutAdd(B[0], groundY(B[0], B[1]) + 1.5, B[1], 0.8, 'Job board'); } }
   else if (s === 'close' && H !== TUT.cl) tutAddV(TUT.cl.m.position, 0.05, 0.4, 'A note from Dad');
   return TUTO.n; }
+// v1.31.43 a faint soft arc at the edge of the view toward the objective while it is out of sight; it fades as the thing comes into view (where its own glow takes over)
+const TEDGE = { m: null, a: 0, _v: new THREE.Vector3(), _q: new THREE.Quaternion() };
+(function () { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(128, 300, 150, 128, 300, 290);
+  gr.addColorStop(0, 'rgba(255,214,120,0)'); gr.addColorStop(0.45, 'rgba(255,220,140,0.85)'); gr.addColorStop(1, 'rgba(255,214,120,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 128);
+  const fade = x.createLinearGradient(0, 0, 256, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.3, 'rgba(0,0,0,0)'); fade.addColorStop(0.7, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = fade; x.fillRect(0, 0, 256, 128);
+  const t = new THREE.CanvasTexture(c); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }));
+  m.renderOrder = 996; m.visible = false; m.frustumCulled = false; m.userData.noBatch = true; camera.add(m); TEDGE.m = m; })();
+function tutEdgeArc(n, dt) { const E = TEDGE, m = E.m; let best = -1, bd = 1e9;
+  for (let i = 0; i < n; i++) { const T = TUTO.T[i]; if (!(T.r > 0 || T.lab)) continue; const d = TUTO._c.distanceToSquared(T.p); if (d < bd && d < T.far * T.far) { bd = d; best = i; } }
+  let want = 0, ang = 0; if (best >= 0 && !(TUT2.talk && TUT2.talk.on)) { camera.getWorldQuaternion(E._q).invert(); const v = E._v.copy(TUTO.T[best].p).sub(TUTO._c).applyQuaternion(E._q), L = v.length() || 1, off = Math.acos(clamp(-v.z / L, -1, 1)) * 57.3;
+    want = 0.2 * clamp((off - 38) / 18, 0, 1); ang = Math.atan2(v.y, v.x); E.ang = ang; }
+  E.a += (want - E.a) * Math.min(1, dt * 3); if (E.a < 0.004) { if (m.visible) m.visible = false; return; }
+  const a = E.ang || 0; m.position.set(Math.cos(a) * 0.7, Math.sin(a) * 0.45, -1); m.rotation.set(0, 0, a - Math.PI / 2); m.material.opacity = E.a * (0.85 + 0.15 * Math.sin(TUT.ph * 2)); m.visible = true; }
 function tutShow(dt) {   // glows + labels on the targets; the fallback panel when there are none
   const s = tutS(), n = s ? tutTargets(s) : 0; camera.getWorldPosition(TUTO._c); TUT.ph += dt; let li = 0;
   const ord = TUTO.ord || (TUTO.ord = []); ord.length = 0; for (let i = 0; i < n; i++) if (TUTO.T[i].lab) ord.push(i); if (ord.length > 4) ord.sort((a, b) => TUTO.T[a].p.distanceToSquared(TUTO._c) - TUTO.T[b].p.distanceToSquared(TUTO._c));   // v1.31.40 the nearest four get the labels
   for (let i = 0; i < 8; i++) { const g = TUTO.G[i]; if (i >= n) { if (g.visible) g.visible = false; continue; } const T = TUTO.T[i], d = TUTO._c.distanceTo(T.p);
-    if (T.r > 0 && d < Math.max(60, T.far)) { g.position.copy(T.p); g.lookAt(TUTO._c); const k = 1 + 0.12 * Math.sin(TUT.ph * 2.2 + i); g.scale.setScalar(T.r / 0.35 * k * Math.max(1, d / 40)); g.material.opacity = 0.3 + 0.2 * Math.sin(TUT.ph * 2.2 + i); g.visible = true; } else if (g.visible) g.visible = false;
-    if (T.lab && li < 4 && ord.indexOf(i) < 4 && d < T.far) { const L = TUTO.L[li++]; tutLabDraw(L, T.lab); const w = clamp(d * 0.28, 0.2, 1e4); L.m.scale.set(w, w, 1); L.m.position.copy(T.p); L.m.position.y += Math.max(T.r * 0.7, 0.03) + w * 0.12; L.m.lookAt(TUTO._c); L.m.material.opacity = Math.min(1, (T.far - d) / Math.max(2, T.far * 0.1)); L.m.visible = true; } }
+    if (T.r > 0 && d < Math.max(60, T.far)) { g.position.copy(T.p); g.lookAt(TUTO._c); const k = 1 + 0.12 * Math.sin(TUT.ph * 2.2 + i), a = T.r / 0.35 * k * 0.7 / Math.max(d, 0.1);   // v1.31.43 the glow's apparent size (rad): its true size near, held between 0.7 and 3 degrees past 8 m (was: grew with distance past 40 m)
+      g.scale.setScalar((d > 8 ? clamp(a, 0.012, 0.05) : a) * Math.max(d, 0.1) / 0.7); g.material.opacity = (0.3 + 0.2 * Math.sin(TUT.ph * 2.2 + i)) * (d > 8 ? 0.8 : 1); g.visible = true; } else if (g.visible) g.visible = false;
+    const lnear = mode === 'plane' ? T.far : Math.min(T.far, 22);   // v1.31.43 on foot a label shows as you come close (fades in from 22 m); flying keeps the far ones for navigation
+    if (T.lab && li < 4 && ord.indexOf(i) < 4 && d < lnear) { const L = TUTO.L[li++]; tutLabDraw(L, T.lab); const w = clamp(d * 0.11, 0.16, 1e4); L.m.scale.set(w, w, 1); L.m.position.copy(T.p); L.m.position.y += Math.max(T.r * 0.7, 0.03) + w * 0.12; L.m.lookAt(TUTO._c); L.m.material.opacity = Math.min(1, (lnear - d) / Math.max(2, lnear * 0.25)); L.m.visible = true; } }   // (label 6 degrees wide at most: was 16)
+  tutEdgeArc(n, dt);
   for (let i = li; i < 4; i++) if (TUTO.L[i].m.visible) TUTO.L[i].m.visible = false;
   TUTO.anch = li > 0;
   // the objective line to the clipboard (OBJECTIVES tab) once a second
@@ -15158,7 +15193,7 @@ function tutShow(dt) {   // glows + labels on the targets; the fallback panel wh
   // the fallback panel: 1.7 m ahead, follows with a lag; only for a line with no label in the world
   const cue = TUT.cue; if (!cue.visible) return; camera.getWorldDirection(TUTO._d); TUTO._d.y = Math.max(-0.5, Math.min(0.3, TUTO._d.y)) - 0.18; TUTO._d.normalize();
   const tx = TUTO._c.x + TUTO._d.x * 1.7, ty = TUTO._c.y + TUTO._d.y * 1.7, tz = TUTO._c.z + TUTO._d.z * 1.7, k = TUTO.fbOn ? Math.min(1, dt * 2.5) : 1;
-  TUTO.fbOn = true; cue.position.x += (tx - cue.position.x) * k; cue.position.y += (ty - cue.position.y) * k; cue.position.z += (tz - cue.position.z) * k; cue.lookAt(TUTO._c); }
+  TUTO.fbOn = true; cue.position.x += (tx - cue.position.x) * k; cue.position.y += (ty - cue.position.y) * k; cue.position.z += (tz - cue.position.z) * k; cue.lookAt(TUTO._c); tutAckTick(dt); }
 // the clipboard build's API (OBJECTIVES / CHECK / RFM tabs): looked up by name so this works before and after it lands; returns false when it is not there
 function tutApi(n, a, b) { let f = null; try { f = eval(n); } catch (e) { f = null; } if (typeof f !== 'function') return false; try { f(a, b); } catch (e) { return false; } return true; }
 // ---- the new steps ----
@@ -15361,7 +15396,7 @@ function tutTick4(dt, s) {
     return true; }
   return false; }
 // desktop: E talks to Irma / picks Dad's box up / sets it down / opens it / takes what is in it; 1-3 answer in the talk
-function tutKey4(e) { const s = tutS(); if (!s || renderer.xr.isPresenting) return false; const K = TUT2.talk, h = STORY.said.tut.h;
+function tutKey4(e) { const s = tutS(); if (!s || renderer.xr.isPresenting) return false; const K = TUT2.talk, h = STORY.said.tut.h; if (e.code === 'Enter' && !K.on && tutAck()) return true;
   if (K.on) { const n = { Digit1: 0, Digit2: 1, Digit3: 2, KeyE: 0 }[e.code]; if (n !== undefined) { talkPick(n); return true; } return false; }
   if (e.code !== 'KeyE') return false; camera.getWorldPosition(TUTO._c);
   if (s === 'supplies' && !h.tk) { TUTA.irma.f.g.getWorldPosition(TUT2._v); TUT2._v.y += 1.2; if (TUTO._c.distanceTo(TUT2._v) < 4.5 && tutLook(TUT2._v, 0.9, 4.5)) { talkOpen(); return true; } }
