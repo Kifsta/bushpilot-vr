@@ -3,6 +3,22 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.40 – Tutorial rework, part 2: the walkaround, a guided refuel, the free radio, the clipboard, Irma's talk, Dad's box, a new knife
+
+Neil (pt391u, tutorial rework, build 2 of 2). Built on the clipboard tabs of v1.31.39 (`openClipboardTab`, `highlightClipboardTab`, `setObjectiveText`).
+
+- **Walkaround**: after Pete's call, each part of the Cub glows with a label - propeller, both tyres, both wings/ailerons, the tail. Point at each one (desktop: look at it) to check it off (6 of 6). The tanks are then drawn down (she has been sitting).
+- **Refuel with ghosts**: the nozzle on the red drum is labelled; a pale ghost nozzle shows exactly how it sits in the nearest wing filler cap; the cap label counts the litres while it fills; when full a ghost on the drum shows where to hang it back. Desktop: stand at the cap and press G, as before.
+- **Mods**: the hangar catalog is labelled "free radio" - pick it up (or point at it) and Pete's COM radio is fitted in the Cub at no charge (skipped if you already have one).
+- **Cockpit**: climbing in opens the clipboard on its **CHECK** tab (highlighted), and the existing glow walks the start-up. On the take-off roll and again on the approach the **RFM** tab is highlighted with a line saying the numbers are there. The flight steps are as before.
+- **Dry Fork**: Irma is labelled; point at her (or squeeze while pointing; desktop: look at her, E) and a talk card opens beside her, readable size, with replies you point at (desktop 1-3). She explains the pack on her table has everything - lunch, glasses, shells, the rifle strapped on - except a torch and a knife. Grab the pack and it is all yours (rifle on your back). Nothing on the shop counter any more; the table holds just the pack. Then her favour (journal, eagle, fox, rifle) as before.
+- **Dad's box**: after the fox, Irma pays you and puts a box of Dad's things (tag "W. MACRAE") on the Cub's back seat; Pete's radio call on the way home asks you to open it at the cabin. At home take it off the seat (point at it, grab it, or E), carry it into the cabin - a ghost box on the bench shows where - then pull the red tab to open the lid: Dad's torch (into your pack) and his sheath knife (on your belt). That finishes the tutorial. Irma's parcel job, the hangar tour and Walt's desk letter are retired (they no longer fit the story).
+- **New knife model**: the sheathed knife has a stitched leather sheath with a belt loop and tip cap, a brass guard, a stacked-leather handle with spacers and an alloy pommel; the drawn knife has the same handle, a brass double guard and a drop-point blade with a fuller and a bright edge. Same size and grip point, so the Pose Lab grips (`pk_knifeL/R`) are unchanged (handsexact unchanged).
+- **Labels** are bigger (about 2° of text at any distance) and only the nearest four show at once.
+- **Saves**: nothing new saved; flags live in `STORY.said.tut.h`. Existing saves keep playing. A save part-way through the old tail (Irma's parcel / the tour / Walt's letter) picks up at Pete's radio call / Dad's box. MENU > GAME > TUTORIAL > REPLAY starts the whole new flow. No story restart needed.
+
+Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25, handsexact `348cc2f00f0127fc393fb0bc0b5e6bc1`, console clean (favicon 404 only).
+
 ## v1.31.39 – Clipboard tabs you can tap, the RFM flight manual, and the UI pointer on the poke menus
 
 Neil (pt391u, asks 2 to 4). Clipboard, pointer and manual only; nothing physical changed (Cub md5, W&B and handsexact all unchanged), no new save keys, and **no story restart is needed**: the tabs are rebuilt from the tab list each time the story state changes, and an existing save just opens on the JOBS tab as before.
