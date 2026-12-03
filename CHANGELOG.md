@@ -3,6 +3,10 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.38 – Hotfix: the MENU pill's show / hide line was swallowed by a comment in v1.31.36
+
+My v1.31.36 compass edit put a `//` comment in the middle of the watch's per-frame line, so `WBTN.m.visible = W.a > 0.01 && !SETP.open` never ran: the MENU pill kept whatever visibility it last had (it stayed up while the menu panel was open, and did not follow the watch waking or sleeping). The line is back; tuip.cjs (23 of 23) caught it. Nothing else changed (Cub md5, handsexact), no new save keys, no story restart needed.
+
 ## v1.31.37 – Tutorial rework, part 1: Pete's letter, Dad's cabin, the radio; objectives you can read
 
 Neil (pt391u, tutorial rework, build 1 of 2). The story is now: Walt is your **dad**. You fell out years ago and left; he went north at the end of August and did not come back; the search has been called off. Old Pete writes to ask you home to sort his affairs, and the truck is yours.
