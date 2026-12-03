@@ -670,3 +670,6 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 
 ## Tutorial (new story only) - v1.31.34
 Soft objective line low in the view; MENU > GAME > TUTORIAL has SHOW OBJECTIVE, SKIP THIS PART, SKIP TUTORIAL, REPLAY. Steps after the fox: walk to Irma (reward: flashlight, $120) > accept IRMA'S PARCEL on the Dry Fork board (desktop 1-3) > load it on the rear seat, strap (desktop /) > fly to Table Mesa, land on the yellow pad > master on, key the mic (VR: hand mic trigger; desktop: hold ') when the radio lamp blinks > fly home > look round the hangar (clipboard CHECK and NOTE pages, the catalog, the fuel drums, the job board) > read Walt's note on his desk.
+
+## Shop catalog - v1.31.35
+A red binder stands on the counter at Dry Fork hardware and at Cutler's store. VR: poke a row to put the item on the counter, poke it again to put it back, poke PAY (or ring the bell). Desktop: look at a page, 1-6 a row, 7 previous page, 8 next page, 9 pay. The old way (take the item off the shelf, bell) still works.

@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.35 – The shop catalog: a ring binder on the counter at Dry Fork hardware and Cutler's store
+
+Neil (pt390u, shop catalogue). Same look and idea as the hangar's catalog; its rows are the shop's own counter items, so every price, owned / not-yet rule, the 4-item counter, the bell and the tutorial's PAID flow are the old code (`shxStage`, `shxHome`, `shxPay`). Nothing new is saved.
+
+- **Browse**: two pages a spread, six rows a page (Dry Fork 11 items on one spread, Cutler's 16 on two), PREV / NEXT. A row shows the price, ON COUNTER, OWNED, NOT YET or (during the tutorial) PAID.
+- **Basket and checkout**: poke a row to put the item on the counter (the basket); poke it again to put it back; COUNTER n / 4 and the running total sit in the footer; PAY rings the bell for you (an empty basket tells you so instead of buying the ammo box). Short of cash says so, as before.
+- **Controls**: VR fingertip poke (armed once the finger has left the page, a buzz on a hit). Desktop: look at a page, 1-6 a row, 7 PREV, 8 NEXT, 9 PAY.
+- **Cost**: two small canvases per shop (4 in all), redrawn only when what they show changes and you are within 7 m (4 Hz check); hidden beyond 70 m; one merged base mesh a binder; no new light or shader.
+- Hank's tutorial line now points at the catalog too.
+
 ## v1.31.34 – The tutorial, build three: Irma's reward, the first parcel, the radio call, home, the tour, Walt's last note
 
 Neil (pt390u steps 7 to 11). Same `STORY.said.tut` (steps `return, package, radio, home, tour, close`, then `done`; `h.rw` reward paid, `h.pj` parcel accepted, `h.tr` tour items seen, `d0` deliveries at the start). No new save key; old saves never see the tutorial.

@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.34';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.35';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2760,6 +2760,7 @@ addEventListener('keydown', e => {
   if (engKey(e)) return;     // v0.19 cockpit keys (U O Y H I P K J, 1-5 windows / doors; Space = starter, held)
   if (emgKey(e)) return;   // v0.58 C takes a call-out by COM radio; 4 at a red EMERGENCY sign
   if (upgKey(e)) return;   // v0.57 1-7 at the parts board; E carries / fits / bolts a part
+  if (scatKey(e)) return;   // v1.31.35 1-9 at a shop catalog
   if (ecoKey(e)) return;   // v0.55 1-4 at a service board
   if (dlvDeskKey(e)) return;   // v0.50 on foot: E carry / load, 1-3 at a job board; / straps
   if (e.code === 'KeyR') crxKeyR();
@@ -9494,6 +9495,64 @@ function fShopBuild(o, ids, at, name) {   // at(i) -> [lx, ly, lz] on the counte
   fTagsBuild(S, o, (i, id) => FTK[id][2] === 'rod' ? [5.12, 1.17, 3.1 - 0.1, Math.PI / 2, 1] : [5.12, 1.17, 3.45 + (i - 1) * 0.16 * 1.2, Math.PI / 2, 0.95]);   // v1.10.9 price tags (customer side of the bench)
   const sg = fSign([['TACKLE', 70], ['THE BASICS', 34], ['MORE AT CUTLER', 30]], 1.0, 0.5); sg.position.copy(L(6.82, 2.75, 3.9)); sg.rotation.y = o.a - Math.PI / 2; sg.userData.noBatch = true; S.G.add(sg); }
 shxFishInit();
+// ===================== v1.31.35 THE SHOP CATALOG: a ring binder on each counter (Dry Fork hardware, Cutler's store) =====================
+// Neil (pt390u). Browse, add to the basket, pay: the same book as the hangar's, but its rows are the shop's own counter items. A row adds the item to the counter (the basket: 4 at a time, as before)
+// or puts it back; PAY rings the bell for you. Everything underneath is the old flow (shxStage / shxHome / shxPay: prices, owned, the tutorial's PAID), nothing is saved.
+// VR: poke a row or a button with a fingertip. Desktop: look at a page, 1-6 a row, 7 PREV, 8 NEXT, 9 PAY. Two small canvases a shop, redrawn only when what they show changes and you are near.
+const SCAT = { all: [], t: 0, W: 512, H: 352, RH: 36, R0: 50, hint: null, _l: new THREE.Vector3(), _r: new THREE.Raycaster(), _h: [], poke: [true, true] };
+function scatMake(s, at) {
+  const G = new THREE.Group(), PW = 0.46, PH = PW * 352 / 512, B = { s, at, G, pg: 0, key: '', PW, PH, m: [], cx: [], tx: [], rows: [], d: 1e9, say: false, vis: true }, wood = 0x6b4a2a;
+  const P = [['b', 1.0, 0.025, 0.2, 0, 0.0125, 0.02, wood], ['b', 1.0, 0.03, 0.03, 0, 0.04, 0.115, wood], ['b', 0.98, 0.3, 0.012, 0, 0.17, -0.07, 0x6a1e1a, -0.4, 0, 0]];
+  const gs = P.map(partGeo), base = new THREE.Mesh(mergeGeometries(gs), ITEM_VM); for (const g of gs) g.dispose(); base.userData.noBatch = true; G.add(base);
+  for (let p = 0; p < 2; p++) { const cv = document.createElement('canvas'); cv.width = SCAT.W; cv.height = SCAT.H; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), jbMat(tex)); m.position.set((p ? 1 : -1) * 0.2375, 0.185, -0.03); m.rotation.x = -0.4; m.userData.noBatch = true; G.add(m); B.m.push(m); B.cx.push(cv.getContext('2d')); B.tx.push(tex); }
+  const L = s.L(at[0], at[1], at[2]); G.position.copy(L); G.rotation.y = s.o.a + at[3]; scene.add(G); SCAT.all.push(B); return B; }
+function scatRows(B) { const a = []; for (const it of SHX.items) if (it.s === B.s && it.m) a.push(it); return a; }
+function scatState(it) { if (it.state === 1 || it.state === 2) return ['ON COUNTER', '#a8641a']; if (it.owned()) return ['OWNED', '#7a7a70']; if (it.cant && it.cant()) return ['NOT YET', '#8a3a2a']; const p = it.pr(); return p > 0 ? ['$' + p, '#2a6a30'] : ['PAID', '#2a6a30']; }
+function scatKey1(B) { const it = scatRows(B); let k = B.pg + '|' + B.s.st.length + '|' + DLV.cash + '|' + (renderer.xr.isPresenting ? 1 : 0); for (let i = B.pg * 12; i < Math.min(it.length, B.pg * 12 + 12); i++) k += scatState(it[i]).join(); return k; }
+function scatDraw(B) {
+  const its = scatRows(B), np = Math.max(1, Math.ceil(its.length / 12)), vr = renderer.xr.isPresenting, tot = shxTotal(B.s), W = SCAT.W, H = SCAT.H;
+  for (let p = 0; p < 2; p++) { const x = B.cx[p]; x.fillStyle = '#f1e8cf'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(120,90,40,0.07)'; for (let i = 0; i < 30; i++) x.fillRect((i * 97) % W, (i * 53) % H, 70, 1);
+    x.textBaseline = 'middle'; x.fillStyle = '#4a1612'; x.font = 'bold 26px Georgia, serif'; x.textAlign = 'left'; x.fillText(p ? 'PAGE ' + (B.pg + 1) + ' / ' + np : (B.s.kk === 'hardware' ? 'DRY FORK HARDWARE' : 'CUTLER\'S STORE'), 20, 26);
+    x.strokeStyle = '#4a1612'; x.lineWidth = 2; x.beginPath(); x.moveTo(16, 46); x.lineTo(W - 16, 46); x.stroke();
+    for (let r = 0; r < 6; r++) { const i = B.pg * 12 + p * 6 + r, y = SCAT.R0 + r * SCAT.RH; if (i >= its.length) continue; const it = its[i], st = scatState(it);
+      if (st[0] === 'ON COUNTER') { x.fillStyle = 'rgba(200,130,40,0.2)'; x.fillRect(10, y, W - 20, SCAT.RH - 4); }
+      x.fillStyle = '#2a2018'; x.font = '19px Georgia, serif'; x.textAlign = 'left'; const nm = it.nm.replace(/^THE /, ''); x.fillText((vr ? '' : (r + 1) + '  ') + nm.slice(0, 26), 20, y + 18);
+      x.fillStyle = st[1]; x.font = 'bold 19px Georgia, serif'; x.textAlign = 'right'; x.fillText(st[0], W - 22, y + 18); x.fillStyle = 'rgba(90,70,40,0.25)'; x.fillRect(16, y + SCAT.RH - 5, W - 32, 1); }
+    // the footer: PREV / NEXT, and the basket + PAY
+    const fy = H - 66; x.font = 'bold 20px Georgia, serif'; x.textAlign = 'center';
+    const btn = (bx, bw, txt, on) => { x.fillStyle = on ? '#3a5a8a' : '#a8a090'; x.fillRect(bx, fy, bw, 46); x.fillStyle = '#fff'; x.fillText(txt, bx + bw / 2, fy + 24); };
+    if (!p) { btn(16, 150, (vr ? '' : '7  ') + '< PREV', B.pg > 0); x.fillStyle = '#4a3a28'; x.textAlign = 'right'; x.font = '19px Georgia, serif'; x.fillText('COUNTER ' + B.s.st.length + ' / 4', W - 22, fy + 24); }
+    else { btn(16, 150, (vr ? '' : '8  ') + 'NEXT >', B.pg < np - 1); x.fillStyle = '#4a3a28'; x.textAlign = 'left'; x.font = '19px Georgia, serif'; x.fillText('$' + tot, 180, fy + 24); btn(W - 166, 150, (vr ? '' : '9  ') + 'PAY', B.s.st.length > 0); }
+    B.tx[p].needsUpdate = true; } }
+function scatHit(B, p, u, v, g) {   // a fingertip / key landed on page p at canvas (u, v)
+  const fy = SCAT.H - 66;
+  if (v >= fy - 4 && v <= fy + 52) { if (!p && u < 170) return scatAct(B, 'prev', g); if (p && u < 170) return scatAct(B, 'next', g); if (p && u > SCAT.W - 176) return scatAct(B, 'pay', g); return false; }
+  const r = Math.floor((v - SCAT.R0) / SCAT.RH); if (r < 0 || r > 5) return false; return scatAct(B, 'row', g, B.pg * 12 + p * 6 + r); }
+function scatAct(B, a, g, i) {
+  const its = scatRows(B), np = Math.max(1, Math.ceil(its.length / 12)); B.key = '';
+  if (a === 'prev') { if (B.pg > 0) { B.pg--; sfx('tick'); } return true; } if (a === 'next') { if (B.pg < np - 1) { B.pg++; sfx('tick'); } return true; }
+  if (a === 'pay') { if (!B.s.st.length) { say('NOTHING IN THE BASKET - POKE AN ITEM IN THE CATALOG FIRST'); sfx('tick'); return true; } shxPay(B.s, g); return true; }
+  const it = its[i]; if (!it) return false; if (it.state === 1 || it.state === 2) { shxHome(it); return true; } if (it.state !== 0) return true; shxStage(it, g); return true; }
+function scatNear() { playerPos(); let b = null, bd = 1e9; for (const B of SCAT.all) { B.d = hyp(PP.x - B.G.position.x, PP.z - B.G.position.z); if (B.d < bd) { bd = B.d; b = B; } } return b; }
+function scatTick(dt) {
+  if ((SCAT.t -= dt) > 0) return; SCAT.t = 0.25; const B = scatNear(); for (const o of SCAT.all) { const v = o.d < 70; if (v !== o.vis) { o.vis = v; o.G.visible = v; } } if (!B || B.d > 7 || mode !== 'foot') { if (B && B.d > 10) B.say = false; return; }
+  if (!B.say && B.d < 4.5) { B.say = true; say('THE SHOP CATALOG ON THE COUNTER - ' + (renderer.xr.isPresenting ? 'POKE AN ITEM TO ADD IT, POKE PAY' : 'LOOK AT A PAGE: 1-6 ADDS, 9 PAYS')); }
+  const k = scatKey1(B); if (k !== B.key) { B.key = k; scatDraw(B); } }
+function scatPoke() {   // VR fingertips on the nearest catalog
+  if (mode !== 'foot' || !HANDS.st.length) return; let B = null; for (const o of SCAT.all) if (o.d < 3 && (!B || o.d < B.d)) B = o; if (!B) return; B.G.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (!st || !st.vis) continue; let hit = false, near = false;
+    for (let p = 0; p < 2; p++) { B.m[p].worldToLocal(SCAT._l.copy(st.tip)); const u = (SCAT._l.x / B.PW + 0.5) * SCAT.W, v = (0.5 - SCAT._l.y / B.PH) * SCAT.H, inP = u >= 0 && u <= SCAT.W && v >= 0 && v <= SCAT.H;
+      if (inP && SCAT._l.z < 0.05 && SCAT._l.z > -0.05) near = true;
+      if (!SCAT.poke[i]) continue; if (inP && SCAT._l.z < 0.012 && SCAT._l.z > -0.05) { SCAT.poke[i] = false; if (scatHit(B, p, u, v, grips[i]) && grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); hit = true; break; } }
+    if (!SCAT.poke[i] && !near && !hit) SCAT.poke[i] = true; } }
+function scatKey(e) {   // desktop: look at a page, 1-6 a row, 7 prev, 8 next, 9 pay
+  if (mode !== 'foot' || TRK.in || renderer.xr.isPresenting) return false; const m = /^Digit([1-9])$/.exec(e.code); if (!m) return false; let B = null; for (const o of SCAT.all) if (o.d < 3.4 && (!B || o.d < B.d)) B = o; if (!B) return false;
+  camera.getWorldPosition(SCAT._l); camera.getWorldDirection(SHX._d); SCAT._r.set(SCAT._l, SHX._d); SCAT._r.far = 3.6; SCAT._h.length = 0; B.G.updateMatrixWorld(true); SCAT._r.intersectObjects(B.m, false, SCAT._h); if (!SCAT._h.length) return false;
+  const p = SCAT._h[0].object === B.m[1] ? 1 : 0, n = +m[1]; if (n === 7) return scatAct(B, 'prev', null); if (n === 8) return scatAct(B, 'next', null); if (n === 9) return scatAct(B, 'pay', null);
+  if (n > 6) return true; return scatAct(B, 'row', null, B.pg * 12 + p * 6 + n - 1) || true; }
+SCAT.at = { DF: [5.28, 1.17, -0.55, -Math.PI / 2], CUTLER: [-0.4, 1.0, 3.7, Math.PI] };
+for (const s of SHX.shops) if (SCAT.at[s.id]) scatMake(s, SCAT.at[s.id]);
 function fHas(id) { return !!FISH.own[id]; }
 function fBuy(id, g) {
   const [nm, pr, k, x] = FTK[id], cons = k === 'lure', have = cons ? (FISH.lures[id] || 0) : k === 'line' ? (FISH.line[id] ? 1 : 0) : FISH.own[id] ? 1 : 0;
@@ -14558,7 +14617,7 @@ shkLine = (o => function (K) {
     if (s === 'rifle') return 'KEEP THE MUZZLE DOWNRANGE AND YOUR FINGER OFF THE TRIGGER TILL YOU\'RE ON IT. I JUST WANT IT SCARED OFF.';
     if (s === 'return') return 'YOU\'RE BACK. I SAW IT RUN. THANK YOU, {P}.';
     return 'MIND THE PROP, {P}. COFFEE\'S ON AT THE DINER.'; }
-  if (K.k === 'hardware' && tutS() === 'supplies') return 'IRMA LEFT YOUR ORDER: RIFLE, GLASSES AND AMMO ON THE RACK - JUST PICK THEM UP, IT\'S PAID. THE REST IS ON HER TABLE.';
+  if (K.k === 'hardware' && tutS() === 'supplies') return 'IRMA LEFT YOUR ORDER: RIFLE, GLASSES AND AMMO - PICK THEM OFF THE RACK OR POKE THEM IN THE CATALOG ON THE COUNTER, IT\'S PAID. THE REST IS ON HER TABLE.';
   return o(K); })(shkLine);
 // ---- the animals (the existing golden eagle and red fox, moved here for these steps) ----
 function tutAnimals(on) {
@@ -20159,7 +20218,7 @@ renderer.setAnimationLoop(() => {
     camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ');
   }
   trkTick(dt);   // v1.19.0 the pickup (its own physics)
-  catTick(dt); shkTick(dt); shxTick(dt);   // v1.20.0 the hangar catalog, the shopkeepers
+  catTick(dt); shkTick(dt); shxTick(dt); scatTick(dt);   // v1.20.0 the hangar catalog, the shopkeepers
   if (mode === 'foot') updateFoot(dt);
   if (tree3dApi && tree3dApi.qaTick) tree3dApi.qaTick(dt);   // hidden ?treeqa= camera (after foot, so the walk doesn't snap it)
   if (tree3dApi && tree3dApi.ready) tree3dApi.tick(dt);
@@ -20199,7 +20258,7 @@ renderer.setAnimationLoop(() => {
   if (instT > 0.1) { instT = 0; drawWrist(); }
   if ((chunkT += dt) > 0.2) { chunkT = 0; updateChunks(); }
   hxTick(dt);                                // v0.24 haptics (engine / buffet / gear + queued pulses)
-  if (xr || HANDS.force) { wtTick(dt); updateHands(dt); setpTick(); jbPoke(); ecoPoke(); upgPoke(); emgPoke(); shxPoke(); }
+  if (xr || HANDS.force) { wtTick(dt); updateHands(dt); setpTick(); jbPoke(); ecoPoke(); upgPoke(); emgPoke(); shxPoke(); scatPoke(); }
   bodyTick(dt); vlTick(); batchTick(); cvlApply(); rvCullCam(); packTick(dt, xr || HANDS.force); gdTick(dt, xr || HANDS.force); survTick(dt, xr || HANDS.force); cabTick(dt, xr || HANDS.force); if (GFX.shadows && FT.n % (mode !== 'plane' ? DYN.sh : (_gsNeed ? 1 : Math.max(2, DYN.sh))) === 0) { renderer.shadowMap.needsUpdate = true; _gsNeed = 0; }   // v1.23.0 in the Cub: only when the focus has moved ~2 shadow texels (auto quality still thins it on foot / parked)
   if (DIRTY_TEX.size) { DIRTY_TEX.forEach(texInit); DIRTY_TEX.clear(); } if (WARM.done && !WARM.jobs.length) binoRender(); if (WARM.done && !WARM.jobs.length) h2Render();   // v0.53 the 7x view (only while raised); v0.81 the textures upload first
   if (xr || HANDS.force) wtApply(); BOOTF.pre = performance.now(); BOOTF.wl = xr && BOOTF.lite > 0; if (BOOTF.wl && BOOTF.lite === 2) warmStart('Entering VR');
