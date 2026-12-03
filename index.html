@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.35';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.36';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -15529,14 +15529,20 @@ function watchStat() {   // 'HDG 270  ALT 1,250 FT  95 KT' - what is already kno
   const f = mode === 'plane' ? _wsv.set(0, 0, -1).applyQuaternion(plane.quaternion) : camera.getWorldDirection(_wsv);
   const hd = Math.round(((Math.atan2(f.x, -f.z) * 180 / Math.PI) + 360) % 360 / 5) * 5 % 360, alt = mode === 'plane' ? ac.pos[1] : footRig.position.y - EYE;
   return 'HDG ' + String(hd).padStart(3, '0') + '  ALT ' + (Math.round(alt * 3.281 / 10) * 10).toLocaleString('en-US') + ' FT' + (mode === 'plane' ? '  ' + Math.round((ac.out.V || 0) * 1.944) + ' KT' : ''); }
-function watchDial() {   // the resting face: the time (dim amber), a dot while a message is waiting
-  const T = dayClock(), k = T + '|' + (msgT > 0 ? 1 : 0) + '|' + (STORY.on ? storyDay() : 0); if (k === WATCH.dk) return; WATCH.dk = k;
-  const x = WATCH.dx; x.fillStyle = '#04080a'; x.fillRect(0, 0, 128, 128);
-  x.strokeStyle = '#2a4650'; x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 58, 0, 6.2832); x.stroke();
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r0 = i % 3 ? 52 : 47; x.strokeStyle = i % 3 ? '#1f343c' : '#3d6572'; x.lineWidth = i % 3 ? 2 : 3; x.beginPath(); x.moveTo(64 + Math.sin(a) * r0, 64 - Math.cos(a) * r0); x.lineTo(64 + Math.sin(a) * 56, 64 - Math.cos(a) * 56); x.stroke(); }
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd17a'; x.font = 'bold 36px monospace'; x.fillText(T, 64, 60);
-  if (STORY.on) { x.fillStyle = '#7fa9b4'; x.font = 'bold 14px monospace'; x.fillText('DAY ' + storyDay(), 64, 88); }
-  if (msgT > 0) { x.fillStyle = '#7fe0ff'; x.beginPath(); x.arc(64, 32, 5, 0, 6.2832); x.fill(); }
+function watchHdg() {   // v1.31.36 the compass heading in degrees (0-360, true as the world's -Z is north): the Cub's nose in the plane, the way you face on foot
+  const f = mode === 'plane' ? _wsv.set(0, 0, -1).applyQuaternion(plane.quaternion) : camera.getWorldDirection(_wsv);
+  return ((Math.atan2(f.x, -f.z) * 180 / Math.PI) + 360) % 360; }
+function watchDial() {   // v1.31.36 the resting face is a compass: a card that turns under a fixed top mark (N E S W, a tick every 10 deg), the heading big in the middle, the time small below, a dot while a message is waiting
+  const hd = watchHdg(), hr = Math.round(hd) % 360, T = dayClock(), k = hr + '|' + T + '|' + (msgT > 0 ? 1 : 0) + '|' + (STORY.on ? storyDay() : 0); if (k === WATCH.dk) return; WATCH.dk = k;
+  const x = WATCH.dx; x.fillStyle = '#04080a'; x.fillRect(0, 0, 128, 128); x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.strokeStyle = '#2a4650'; x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 61, 0, 6.2832); x.stroke();
+  x.save(); x.translate(64, 64); x.rotate(-hd * Math.PI / 180);   // the card turns the other way to the nose, so what is ahead stays under the top mark
+  for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18, mj = i % 3 === 0, r0 = mj ? 53 : 55; x.strokeStyle = i === 0 ? '#ff6a4a' : mj ? '#6fb3c4' : '#35606c'; x.lineWidth = mj ? 3 : 2; x.beginPath(); x.moveTo(Math.sin(a) * r0, -Math.cos(a) * r0); x.lineTo(Math.sin(a) * 58, -Math.cos(a) * 58); x.stroke(); }
+  x.font = 'bold 19px sans-serif'; [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([c, d]) => { const a = d * Math.PI / 180; x.save(); x.translate(Math.sin(a) * 42, -Math.cos(a) * 42); x.rotate(a); x.fillStyle = c === 'N' ? '#ff7a58' : '#d4f4ff'; x.fillText(c, 0, 1); x.restore(); });
+  x.restore();
+  x.fillStyle = '#ffd17a'; x.beginPath(); x.moveTo(64, 14); x.lineTo(56, 1); x.lineTo(72, 1); x.closePath(); x.fill();   // the fixed lubber mark: your heading is the tick under it
+  x.fillStyle = '#ffd17a'; x.font = 'bold 26px monospace'; x.fillText(String(hr).padStart(3, '0'), 64, 62); x.fillStyle = '#7fa9b4'; x.font = 'bold 14px monospace'; x.fillText(T, 64, 84);
+  if (msgT > 0) { x.fillStyle = '#7fe0ff'; x.beginPath(); x.arc(64, 100, 4, 0, 6.2832); x.fill(); }
   x.textBaseline = 'alphabetic'; texDirty(WATCH.dt); }
 function watchCard(force) {   // the awake card: time, wallet, status, the say() lines (grows upward from the pill)
   const st = WATCH.stat, M = msgT > 0 ? msgPage(26) : [], T = dayClock(), tm = WATCH.tm ? 1 : 0, k = T + '|' + DLV.cash + '|' + st + '|' + M.join('|') + '|' + (STORY.on ? 1 : 0) + '|' + tm; if (k === WATCH.ck && !force) return; WATCH.ck = k;
@@ -15587,7 +15593,7 @@ function watchTick() {
   const wa = Math.max(W.a, W.m);
   watchLevel(dt, wa < 0.05 && W.p === 0);
   wrist.visible = wa > 0.01 && !!wrist.parent; wrist.scale.setScalar(0.4 + 0.6 * _ease(wa)); wrist.updateWorldMatrix(true, false);
-  W.card.visible = !vrp; W.card.position.y = W.tm ? 0.05 : 0; W.dial.visible = !(W.a > 0.5 && !vrp); WBTN.m.visible = W.a > 0.01 && !SETP.open;
+  W.card.visible = !vrp; W.card.position.y = 0.05; W.dial.visible = true;   // v1.31.36 the compass stays on show: the awake card sits above it now WBTN.m.visible = W.a > 0.01 && !SETP.open;
   WP.piv.visible = W.p > 0.01 && (!!wrist.parent || WP.det); WP.piv.scale.setScalar((0.15 + 0.85 * _ease(W.p)) * (WP.det ? WP.ds : 1));
   const n = TOD.night, g = W.g;   // night: nothing here may glow (the paper rules of the night-light pass apply to these unlit canvases)
   W.dial.material.color.setScalar(Math.min(1, 0.62 * (1 - 0.72 * n) * (1 + 1.4 * g)));

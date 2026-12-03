@@ -3,6 +3,10 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.36 – A compass on the wrist watch
+
+Neil (pt391u, ask 1). The watch's resting face is now a compass: a card that turns under a fixed amber mark at the top (N in orange, then E S W, a tick every 10°, a longer one every 30°), the heading as a big three-digit number in the middle and the time small beneath it. It reads the Cub's nose heading in the plane and the way you face on foot (the same source as the awake card's HDG line, but exact to 1° instead of 5°), redraws only when the whole-degree heading or the minute changes, and the awake card now sits above the dial instead of covering it, so the compass stays in view after the 3 s look. Nothing physical changed (Cub md5 and handsexact unchanged), no new save keys, no story restart needed. `watchHdg()` returns the heading in degrees.
+
 ## v1.31.35 – The shop catalog: a ring binder on the counter at Dry Fork hardware and Cutler's store
 
 Neil (pt390u, shop catalogue). Same look and idea as the hangar's catalog; its rows are the shop's own counter items, so every price, owned / not-yet rule, the 4-item counter, the bell and the tutorial's PAID flow are the old code (`shxStage`, `shxHome`, `shxPay`). Nothing new is saved.
