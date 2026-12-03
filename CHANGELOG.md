@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.41 – Dad's Skywagon, the clue board's title, a hands-on radio, Irma's voice
+
+Neil (pt393u, tutorial follow-up). No restart needed: nothing new is saved; existing saves keep playing. REPLAY TUTORIAL starts the current flow.
+
+- **Dad's other plane:** Walt went missing in his **Cessna 185 Skywagon**, not the Cub. The Cub at home is the player's to use. The cabin photo now shows Dad with the Skywagon (cream, a red stripe, a tall tail, on wheels at the home strip - not Gordon's Norseman, which stays the hangar clue). The logbook, Pete's truck letter and the cabin radio call all name it; the bank letter did not need a change.
+- **Clue board title:** the hangar corkboard is headed **SEARCH FOR DAD** (the count is still on the same line). The payment chalkboard is unchanged: that is a different board.
+- **Radio install:** the tutorial no longer fits the COM radio instantly from the catalog. Pete pays for it and it waits on the hangar bench; you carry it to the Cub (a ghost silhouette on the mount), then bolt it in - the existing parts flow, still free. Skip this part (or skip the fly step) still fits it so later radio calls work.
+- **Irma's voice:** her talk-card lines are spoken with the same burble as Pete's radio voice (`radVoice`, a slightly higher IRMA timbre). The card itself stays as the subtitle, including as you point through the choices.
+- **Dry Fork tackle:** the rod now hangs on a wall rack; the reels and lures sit in a tidy row on the bench.
+
+Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25, handsexact `348cc2f00f0127fc393fb0bc0b5e6bc1`, console clean (favicon 404 only).
+
 ## v1.31.40 – Tutorial rework, part 2: the walkaround, a guided refuel, the free radio, the clipboard, Irma's talk, Dad's box, a new knife
 
 Neil (pt391u, tutorial rework, build 2 of 2). Built on the clipboard tabs of v1.31.39 (`openClipboardTab`, `highlightClipboardTab`, `setObjectiveText`).

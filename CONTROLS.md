@@ -146,7 +146,7 @@ v0.44 latches: every window and the door are latched while shut. Squeeze the han
 | Town trust (v1.00) | Walk up to a strip's board: its keeper greets you; fuel there is 5 / 10 / 15 % off at KNOWS YOU / TRUSTED / REGULAR | same |
 | Music (v1.00) | Settings > AUDIO > Music: OFF-100 %. v1.13.0: four tracks in the same style (HOME VALLEY, HIGH COUNTRY, LONG SHADOWS, RIVER BEND) take turns in shuffled order, changing every few minutes at the end of a chord | same |
 | Free a snagged lure (v1.00.1) | Jerk the rod up sharply | Click (LMB) |
-| Walt's corkboard (v1.01) | Hangar back wall over his bench: the clues pinned up, red string, CLUES n / 10 | same |
+| Search for Dad (hangar corkboard, v1.01 / title v1.31.41) | Hangar back wall over his bench: titled SEARCH FOR DAD, the clues pinned up, red string, n / 10 | same |
 | Journal (v1.01) | Clipboard LOG tab (v1.16.0: "+ N earlier entries" when long) | Hold the clipboard up (N), tap LOG or . to page to it |
 | The glint on the north ice (v1.01) | From the Cub by day, a winking flash on the snow ~6 km north-west of Home (bearing 320°): fly within ~230 m, below ~380 m AGL, with the sun up and a clear view of the snow. Night does not reveal it | same |
 | Answer a radio call / call Home (v1.02, v1.16.1) | Take the hand mic off its clip, squeeze that hand's trigger. A missed call can be called back the same way; the caller also rings again after about a minute, or on your next landing | Hold ' (quote) |
@@ -682,6 +682,8 @@ Soft objective line low in the view; MENU > GAME > TUTORIAL has SHOW OBJECTIVE, 
 ## Tutorial rework - v1.31.37
 New story: Pete's letter on the truck seat > drive and park at the cabin > go into Dad's cabin: pick up the photo, read the logbook to its last page, read the bank's letter, look at (or point at) the cork board > wait by the radio on the bookcase: Pete talks (subtitles over the radio) > walk round the Cub. A soft glow marks each next thing, with a short label at it; the objective line also goes to the clipboard's OBJECTIVES tab. MENU > GAME > TUTORIAL > REPLAY starts this flow.
 v1.31.40, after Pete's call: walk round the Cub and point at (desktop: look at) each glowing part > fuel: nozzle off the red drum into the wing cap where the ghost nozzle sits, squeeze (desktop: stand at the cap, G) > pick up the hangar catalog: the radio is fitted free > climb in: the clipboard opens on CHECK, follow the glow; the RFM tab is pointed out for take-off and landing > at Dry Fork point at Irma (desktop: look, E), answer by pointing at a reply (desktop 1-3), grab the pack on her table > her favour as before > Dad's box on the back seat: fly home, take it (point / grab / E), carry it into the cabin to the ghost on the bench, pull the red tab (point / grab / E), take the torch and the knife.
+
+v1.31.41: the cabin photo, the logbook and Pete's lines name Dad's Cessna 185 Skywagon (the Cub at home is yours). The hangar corkboard is titled SEARCH FOR DAD. After the walk-round and refuel, Pete's radio is on the hangar bench: carry it to the Cub (a ghost on the mount) and bolt it in, still free. Irma's talk-card lines are spoken, the card staying as the subtitle.
 
 ## Shop catalog - v1.31.35
 A red binder stands on the counter at Dry Fork hardware and at Cutler's store. VR: poke a row to put the item on the counter, poke it again to put it back, poke PAY (or ring the bell). Desktop: look at a page, 1-6 a row, 7 previous page, 8 next page, 9 pay. The old way (take the item off the shelf, bell) still works.
