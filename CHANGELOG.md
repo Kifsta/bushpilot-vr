@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.49 – Field Guide book: a whole-game manual with pictures; clipboard up the leg
+
+Neil (pt400u, items 9 + 10 + 11). No restart needed: nothing new is saved (the guide's `pg` key is unchanged; an old saved page just clamps). Old saves keep playing.
+
+- **The Field Guide book (the one in your pack) gets the RFM treatment.** 12 tabs, 24 guide pages then the 22 species. HANDS (foot controllers with both thumbsticks, point and poke, comfort), FLY (thumbstick = yaw, take-off, landing), CHECK, FUEL (W&B, refuel), JOBS (board, loading, special cargo), TRUCK, MONEY (the note, shops), SPOT (pointing, binoculars), HUNT (rifle, deer, knife), FISH, SURVIVE (gauges, pack, flare, weather), WILD. Each page has a line drawing in the RFM style and short, checked steps (no invented controls). The contents page rows and the page-edge tabs are tappable (fingertip or pointer). Flying detail stays in the clipboard's RFM tab.
+- **Clipboard up the thigh:** home moved 7 cm toward the hip along the paper (it clears the harness and the belly; the watch and the hand reach are unchanged; the in-hand Pose Lab hold is untouched).
+- **Clipboard grab point at the bottom-left:** the yellow hover ring, its tag and the grab target sit at the paper's bottom-left corner instead of the middle (ring + tag; grab radius 13 cm). I read "floating interact marker" as that ring and tag.
+- **Fix: the clipboard hover tag said "undefined"**. It now says CLIPBOARD.
+- No new save keys. Cub md5 and W&B unchanged.
+
 ## v1.31.48 – The cabin's wall chart is the area map
 
 Neil (pt400u, item 1). No restart needed: nothing new is saved.
