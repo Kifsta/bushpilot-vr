@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.51';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.52';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2133,12 +2133,18 @@ function drawInfo(a) {
   if (ac.engineOut && fuel <= 0) warn.push(['NO FUEL', '#f44']); else if (fr < 0.15) warn.push(['LOW FUEL', '#fa3']);
   if (!ENG.running && !a.crashed) warn.push([ENG.cranking ? 'CRANKING' : 'ENGINE OFF', '#fa3']);
   if (PB.on) warn.push(['PARK BRAKE', '#f44']); else if (a.ctl.brake > 0.05) warn.push(['BRAKES', '#fa3']);
-  const lines = a.crashed ? [a.crashReason.slice(0, 22), a.crashReason.slice(22, 44)] : (msgT > 0 && mode === 'plane' ? msgPage(22) : []);
+  const lines = a.crashed ? [a.crashReason.slice(0, 22), a.crashReason.slice(22, 44)] : (msgT > 0 && mode === 'plane' ? msgPage(22).concat([String(Math.floor(msgA / 2.6))]) : []);   // (the page counter in the key: the full-screen pages turn)
   lines.push(`THR ${(a.ctl.throttle * 100).toFixed(0)}%  FPS ${fps}`);
   { const key = warn.join() + lines.join() + flapNotch + fr.toFixed(2); if (key === drawInfo.k) return; drawInfo.k = key; }   // v0.47: no re-upload when nothing changed
   const key = flapNotch + '|' + warn.map(w => w[0]).join() + '|' + lines.join('|');
   if (key === infoKey) return; infoKey = key;
   const x = G.info.x; x.fillStyle = '#111214'; x.fillRect(0, 0, 256, 224); x.textBaseline = 'middle';   // v0.43: annunciator + message window
+  if (!a.crashed && msgT > 0 && mode === 'plane') {   // v1.31.52 Neil: a message (Pete on the radio ...) uses the whole screen, not just the bottom lines (flaps + warnings in a strip on top)
+    const L = wrapText(msg, 22), n = Math.ceil(L.length / 7), pg = Math.min(n - 1, Math.floor(msgA / Math.max(2.6, (msgA + msgT) / n))), M = L.slice(pg * 7, pg * 7 + 7);
+    x.textAlign = 'left'; x.font = 'bold 13px sans-serif'; x.fillStyle = '#888'; x.fillText('FLAPS ' + FLAP_DEG[flapNotch], 8, 12); if (warn.length) { x.textAlign = 'right'; x.fillStyle = warn[0][1]; x.font = 'bold 15px sans-serif'; x.fillText(warn[0][0], 248, 12); }
+    x.fillStyle = '#2a2b2e'; x.fillRect(0, 24, 256, 2); x.fillStyle = '#9f9'; x.font = 'bold 18px monospace'; x.textAlign = 'center';
+    M.forEach((l, i) => x.fillText(l, 128, 42 + i * 24)); if (n > 1) { x.fillStyle = '#5a7a5a'; x.font = '11px sans-serif'; x.fillText((pg + 1) + '/' + n, 236, 214); }
+    texDirty(G.info.t); return; }
   x.textAlign = 'left'; x.fillStyle = '#aaa'; x.font = 'bold 17px sans-serif'; x.fillText('FLAPS', 12, 20);
   FLAP_DEG.forEach((d, i) => { const on = i === flapNotch, cx = 104 + i * 42; x.fillStyle = on ? '#ffd23a' : '#3a3a3a'; x.beginPath(); x.arc(cx, 20, 9, 0, 7); x.fill();
     x.fillStyle = on ? '#111' : '#888'; x.font = 'bold 10px sans-serif'; x.textAlign = 'center'; x.fillText(d, cx, 21); });
@@ -5211,7 +5217,7 @@ function updateCard() {
 }
 
 // ---- v0.51.1 kneeboard: a clipboard on the left thigh listing the active jobs (canvas redrawn only when its text changes) ----
-const KB_W = 512, KB_H = 704, KB = { home: new THREE.Vector3(-0.1465, -0.011, -0.0824),   // v1.31.43 7 cm up the thigh toward the hip along the paper (it was -0.168, 0.003, -0.146); v1.18.0 y -0.017 -> 0.003 (+2 cm, clear of the knee)
+const KB_W = 512, KB_H = 704, KB = { home: new THREE.Vector3(-0.1795, 0.0199, -0.1799),   // v1.31.52 Neil: down the thigh 10.75 cm along the paper so the board's top edge sits on the knee (measured: the seated left knee is 22.5 cm up the paper's axis from v1.31.43's centre, the board's half-height 11.75 cm); v1.31.43 was -0.1465, -0.011, -0.0824
   q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-0.307, 0.286, -0.909).cross(new THREE.Vector3(0.091, 0.955, 0.27)).normalize(), new THREE.Vector3(-0.307, 0.286, -0.909), new THREE.Vector3(0.091, 0.955, 0.27))),   // v1.11.2 flat on top of the left thigh (it sat inside the IK body's leg), its clip toward the knee
   rx: -1.0, ry: 0.22, g: null, desk: false, key: '' };
 { const c = document.createElement('canvas'); c.width = KB_W; c.height = KB_H; KB.c = c; KB.x = c.getContext('2d'); KB.t = new THREE.CanvasTexture(c); KB.t.colorSpace = THREE.SRGBColorSpace; KB.t.generateMipmaps = false; KB.t.minFilter = THREE.LinearFilter; KB.t.anisotropy = 4;
@@ -8009,7 +8015,7 @@ PK_K.tackle = ['TACKLE BOX', 1.6, 1.2, [0.22, 0.1, 0.12], [['b', 0.22, 0.06, 0.1
 PK_K.guide = ['FIELD GUIDE', 0.6, 0.4, [0.15, 0.205, 0.03], [['b', 0.15, 0.205, 0.004, 0, 0, 0.0125, 0x5a3a22], ['b', 0.15, 0.205, 0.004, 0, 0, -0.0125, 0x5a3a22], ['b', 0.006, 0.205, 0.029, -0.072, 0, 0, 0x4a2e1a],
   ['b', 0.142, 0.197, 0.021, 0.003, 0, 0, 0xe8dcc0], ['b', 0.09, 0.03, 0.001, 0.005, 0.05, 0.0148, 0xd8b048]]];
 // <<< V2 GUIDE ITEMS END
-const PK_ROOM = 14, PK_EMPTY = 3, PK_HEAVY = 30, PK_START = ['tarp', 'rope', 'firstaid', 'torch', 'jerky', 'jerky', 'guide'], PK_SL0 = [null, null, 'canteen', 'knife'];   // v1.11.1 a new game: the canteen on your belt, the knife in its sheath   // litres, lb (the empty pack), lb (a warning, never a block)
+const PK_ROOM = 14, PK_EMPTY = 3, PK_HEAVY = 30, PK_START = ['tarp', 'rope', 'firstaid', 'torch', 'jerky', 'jerky'], PK_SL0 = [null, 'knife', 'canteen', 'guide'];   // v1.31.52 Neil: the knife in the right chest holder, the Field Guide on the right hip   // v1.11.1 a new game: the canteen on your belt, the knife in its sheath   // litres, lb (the empty pack), lb (a warning, never a block)
 // >>> V2 HUNT ITEMS BEGIN (hunt-items.js via /workspace/v2-items2/hunt/apply.py)
 // ======================= V2 HUNT ITEMS: the knife's yield (venison cuts, fish fillets) + the 4x rifle scope, as pack / pocket kinds =======================
 // Same format as PK_K: [name, lb, litres, [w h d] in the pack (m), parts (partGeo, centred on the item; +y = up out of your fist)]. Here, before the pack's
@@ -8157,6 +8163,7 @@ function pkPut(k, quiet) {   // into the pack: room by volume, weight only warns
 function pkDrop(k, p, v, ry, nc) { const F = PK.fall.find(f => !f.on);
   if (!F) { const e = [k, p.x, supAt(p.x, p.z, p.y - PK_K[k][3][1] / 2) + PK_K[k][3][1] / 2, p.z, ry]; PK.gnd.push(e); if (SUP.cub) supRide(e); pkGround(); saveSoon(); return; }
   const j = PK.fall.indexOf(F), m = PK.fm[j]; F.on = true; F.k = k; F.p.copy(p); F.v.copy(v); F.ry = ry; F.ft = 0; F.supX = undefined; F.nc = !!nc; pkDone(m.geometry, pkWrite(m.geometry, 0, k, 0, 0, 0, 0)); m.position.copy(p); m.rotation.set(0, ry, 0); m.visible = true; }
+pkDrop = (o => function (k, p, v, ry, nc) { if (k === 'guide' && !RIG.k[3] && mode === 'foot') { RIG.k[3] = 'guide'; slWrite(); pkWeigh(); sfx('clack'); say('FIELD GUIDE - BACK IN ITS HIP HOLDER'); saveSoon(); return; } return o(k, p, v, ry, nc); })(pkDrop);   // v1.31.52 let go of the guide anywhere: it goes back on your right hip
 function pkLetItem(i) { const g = grips[i], k = PK.hk[i], m = PK.hm[i]; m.getWorldPosition(_pkV); PK.hk[i] = null; m.visible = false; scene.add(m);
   if (k === 'swag' && swgLet(i, _pkV)) return; if (cabLet(i, _pkV, k)) return; if (gdLet(i, _pkV, k)) return; if (slPut(i, _pkV, k)) return;   // v1.11.1 near an empty slot that takes it: snapped in
   if (pkOpenFor(g) && pkInOpening(_pkV, 0.03) && pkPut(k)) { HX.pulse(g, 0.2, 14, 'release'); return; }
@@ -8252,7 +8259,8 @@ function packLoad(d) {   // a save without a pack (older than v1.11.0): the star
   PK.gnd = d && Array.isArray(d.gnd) ? d.gnd.filter(e => Array.isArray(e) && ok(e[0]) && e.slice(1, 5).every(v => typeof v === 'number' && isFinite(v))).slice(0, 40).map(e => e.slice(0, 5)) : [];
   if (d && d.st === 'ground' && Array.isArray(d.p) && d.p.length === 3 && d.p.every(v => typeof v === 'number' && isFinite(v))) { scene.add(PK.mesh); PK.mesh.position.fromArray(d.p); PK.mesh.position.y = groundY(d.p[0], d.p[2]) + PK_DROPY; pkLie(+d.ry || 0); PK.st = 'ground'; PK.g = null; PK.mesh.visible = true; pkGeo(true); }
   else { PK.st = 'worn'; PK.g = null; scene.add(PK.mesh); pkGeo(false); }
-  slLoad(d ? d.sl : null, !d); pkContents(); pkGround(); }
+  slLoad(d ? d.sl : null, !d); for (const k of SL_MIG.splice(0)) PK.it.push(k); { const gi = PK.it.indexOf('guide'); if (gi >= 0 && !RIG.k[3]) { PK.it.splice(gi, 1); RIG.k[3] = 'guide'; slWrite(); } }   // v1.31.52 the Field Guide from the pack onto its hip holder (saves carry forward)
+  pkContents(); pkGround(); }
 // ===================== v1.11.1 CHEST RIG + BELT SLOTS: fixed pockets on your body you take things from and snap them back into =====================
 // Two chest-rig pockets (small things: knife, flashlight, jerky), a canteen pouch on the left back of your belt and a knife sheath on your right hip
 // (the cartridge pouch, front right, and the binocular holster, left hip, stay as they were). On the IK body's chest / pelvis frames (head-yaw frame with
@@ -8260,24 +8268,25 @@ function packLoad(d) {   // a save without a pack (older than v1.11.0): the star
 // Draws: the rig 1 + the belt 1 (one batch each, rebuilt only on a change, ITEM_VM: no new program), on foot only.
 const SL_D = [   // id, frame (2 chest / 0 pelvis), local position of the thing's centre (+x right, +y up, +z behind you), takes, name
   ['rigL', 2, [-0.085, 0.0, -0.165], k => PK_K[k][2] <= 0.3, 'CHEST POCKET'], ['rigR', 2, [0.085, 0.0, -0.165], k => PK_K[k][2] <= 0.3, 'CHEST POCKET'],
-  ['belt', 0, [-0.13, 0.03, 0.2], k => k === 'canteen', 'CANTEEN POUCH'], ['sheath', 0, [0.245, -0.02, 0.03], k => k === 'knife', 'KNIFE SHEATH', Math.PI / 2]];   // v1.11.2 clear of the legs: canteen behind the left hip, sheath flat on the right side
+  ['belt', 0, [-0.13, 0.03, 0.2], k => k === 'canteen', 'CANTEEN POUCH'], ['hip', 0, [0.255, -0.02, 0.03], k => k === 'guide', 'HIP HOLDER', Math.PI / 2]];   // v1.31.52 the right hip holds the Field Guide (the knife moved to the right chest holder)   // v1.11.2 clear of the legs: canteen behind the left hip, sheath flat on the right side
 const _slS = GV3(1, 1, 1), SL_R = 0.09, SL_HEAD = [GV3(0, -0.36, 0), GV3(0, -0.66, 0)];   // grab / snap radius (the ammo pouch's is 0.1); HANDS ONLY: chest / pelvis below the eyes
-const RIG = { k: [null, null, 'canteen', 'knife'], m: [], W: [GV3(0, 0, 0), GV3(0, 0, 0), GV3(0, 0, 0), GV3(0, 0, 0)], hin: [false, false] };
+const RIG = { k: [null, 'knife', 'canteen', 'guide'], m: [], W: [GV3(0, 0, 0), GV3(0, 0, 0), GV3(0, 0, 0), GV3(0, 0, 0)], hin: [false, false] };
 { const mk = P => { const gs = P.map(partGeo), g = mergeGeometries(gs); for (const x of gs) x.dispose(); const r = { p: g.attributes.position.array.slice(), n: g.attributes.normal.array.slice(), c: g.attributes.color.array.slice(), cnt: g.attributes.position.count }; g.dispose(); return r; };
   const W = 0x5a5a3a, D = 0x45452c, L = 0x6a4a2a, S = 0x2a2a22;
   PK.KG._rig = mk([['b', 0.075, 0.1, 0.012, 0, -0.03, -0.022, W], ['b', 0.012, 0.1, 0.045, -0.034, -0.03, 0, W], ['b', 0.012, 0.1, 0.045, 0.034, -0.03, 0, W], ['b', 0.075, 0.012, 0.045, 0, -0.08, 0, D], ['b', 0.077, 0.014, 0.014, 0, 0.02, -0.022, D]]);
   PK.KG._rigs = mk([['b', 0.25, 0.025, 0.012, 0, -0.08, -0.026, S]]);   // the rig's band (once, across under the pockets)
   PK.KG._belt = mk([['c', 0.054, 0.12, 10, 0, -0.035, 0, D], ['b', 0.06, 0.03, 0.02, 0, 0.0, -0.055, S]]);
   PK.KG._sheath = mk([['b', 0.045, 0.15, 0.026, 0, -0.045, 0, L], ['b', 0.05, 0.03, 0.03, 0, 0.03, 0, S]]);
+  PK.KG._ghold = mk([['b', 0.17, 0.15, 0.006, 0, -0.085, -0.019, L], ['b', 0.17, 0.035, 0.006, 0, -0.1, 0.019, L], ['b', 0.17, 0.008, 0.044, 0, -0.163, 0, L], ['b', 0.006, 0.12, 0.044, -0.082, -0.1, 0, L], ['b', 0.006, 0.12, 0.044, 0.082, -0.1, 0, L], ['b', 0.05, 0.05, 0.03, 0, 0.0, -0.022, S]]);   // v1.31.52 the guide's hip holder: an open leather sleeve on a belt loop (the book stands in it, cover outward)
   PK.KG._strap = mk([['b', 0.318, 0.035, 0.214, 0, 0.03, 0.0, S]]);   // the belt itself (a thin band round the trousers' waist)
   for (let f = 0; f < 2; f++) { const g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'color']) g.setAttribute(a, new THREE.BufferAttribute(new Float32Array(4500 * 3), 3)); g.setDrawRange(0, 0);
     const m = new THREE.Mesh(g, ITEM_VM); m.userData.noBatch = true; m.frustumCulled = false; m.visible = false; m.matrixAutoUpdate = false; m.name = f ? 'BELT' : 'RIG'; scene.add(m); RIG.m.push(m); } }
 function slWrite() {   // the two batches: pockets + what is in them (on a change only)
   let n0 = 0, n1 = 0; const g0 = RIG.m[0].geometry, g1 = RIG.m[1].geometry;
   n0 = pkWrite(g0, n0, '_rigs', 0, 0, -0.16, 0); n1 = pkWrite(g1, n1, '_strap', 0, 0.02, 0, 0);
-  for (let j = 0; j < 4; j++) { const d = SL_D[j], p = d[2], k = RIG.k[j], ch = d[1] === 2, sk = ch ? '_rig' : j === 2 ? '_belt' : '_sheath';
+  for (let j = 0; j < 4; j++) { const d = SL_D[j], p = d[2], k = RIG.k[j], ch = d[1] === 2, sk = ch ? '_rig' : j === 2 ? '_belt' : '_ghold';
     const ry = d[5] || 0; if (ch) n0 = pkWrite(g0, n0, sk, p[0], p[1], p[2], ry); else n1 = pkWrite(g1, n1, sk, p[0], p[1], p[2], ry);
-    if (k) { const y = p[1] + (ch ? PK_K[k][3][1] / 2 - 0.07 : j === 2 ? 0.0 : 0.0); if (ch) n0 = pkWrite(g0, n0, k, p[0], y, p[2], ry); else n1 = pkWrite(g1, n1, k, p[0], y, p[2], ry); } }
+    if (k) { const y = p[1] + (ch ? (k === 'knife' ? 0.0 : PK_K[k][3][1] / 2 - 0.07) : j === 3 ? -0.07 : 0.0); if (ch) n0 = pkWrite(g0, n0, k, p[0], y, p[2], ry); else n1 = pkWrite(g1, n1, k, p[0], y, p[2], ry); } }
   pkDone(g0, n0); pkDone(g1, n1); }
 function beltGearPose() {   // v1.31.43 the ammo pouch and the binoculars on the belt, posed again after this frame's body (they were posed in huntTick, before bodyTick: one frame behind the belt and rig, so they slid off it on a turn, a crouch or a step)
   if (POUCH.visible) { if (!bodyBelt(POUCH_BELT, POUCH.position, POUCH.quaternion)) { rflPouch(POUCH.position); POUCH.rotation.set(0, headYaw(), 0); } }
@@ -8300,7 +8309,9 @@ function slTake(i, p) { const j = slNear(p, true); if (j < 0) return false; cons
 function slPut(i, p, k) { const j = slNear(p, false, k); if (j < 0) return false; RIG.k[j] = k; slWrite(); pkWeigh(); sfx('clack', RIG.W[j]); HX.pulse(grips[i], 0.25, 14, 'release'); say(PK_K[k][0] + ' - ' + SL_D[j][4]); saveSoon(); return true; }
 function slLb() { let lb = 0; for (const k of RIG.k) if (k) lb += PK_K[k][1]; return lb; }
 function slSave() { return RIG.k.slice(); }
-function slLoad(a, fresh) { for (let j = 0; j < 4; j++) { const k = Array.isArray(a) ? a[j] : fresh ? PK_SL0[j] : null; RIG.k[j] = typeof k === 'string' && Object.prototype.hasOwnProperty.call(PK_K, k) && SL_D[j][3](k) ? k : null; } slWrite(); }
+const SL_MIG = [];
+function slLoad(a, fresh) { if (Array.isArray(a) && a[3] === 'knife') { a = a.slice(); a[3] = null; if (!a[1]) a[1] = 'knife'; else if (!a[0]) a[0] = 'knife'; else SL_MIG.push('knife'); }   // v1.31.52 a save with the knife on the right hip: it moves to a chest holder (the hip holds the Field Guide)
+  for (let j = 0; j < 4; j++) { const k = Array.isArray(a) ? a[j] : fresh ? PK_SL0[j] : null; RIG.k[j] = typeof k === 'string' && Object.prototype.hasOwnProperty.call(PK_K, k) && SL_D[j][3](k) ? k : null; } slWrite(); }
 slWrite();
 pkContents(); pkGround();
 function wbUpdate() {   // v0.50: every piece of cargo aboard is a load at its station (rear seat +37, floor, baggage +57); one held in the seat rides at +11
@@ -11465,7 +11476,7 @@ function kitDo(i) { const K = UPG_KIT[i], [bt] = kitState(i);
 const UPG_M = (() => {   // mounts (plane-local): p = where the part goes, n = bolt axis (out of the part), bolts, geo (vertex coloured), r = snap distance
   const H = Math.PI / 2, dr = (x, y, z) => D2B(x, z, y), dN = (x, y, z) => new THREE.Vector3(x, y, z).transformDirection(CUB_M);
   const inD = parts => mergeGeometries(parts.map(partGeo)).applyMatrix4(CUB_M), inB = parts => mergeGeometries(parts.map(partGeo));
-  const T = [2.3, wy(2.3, 0.3) - 0.24, 0.3], P = [0, -0.5, 0.58], Lw = [-1.6, wy(1.6, -0.5) + 0.07, -0.53], R = [0.03, -0.25 + CK.y, PANEL_Z + 0.03], Ty = [-0.95, -0.91, -0.45];
+  const T = [2.3, wy(2.3, 0.3) - 0.24, 0.3], P = [0, -0.5, 0.58], Lw = [-1.6, wy(1.6, -0.5) + 0.07, -0.53], R = [0.075, -0.185 + CK.y, PANEL_Z + 0.03], Ty = [-0.95, -0.91, -0.45];
   return {
     tank: { p: dr(...T), n: dN(1, 0, 0), r: 0.35, bolts: [[0.03, 0.19, -0.15], [0.03, 0.19, 0.15], [0.155, 0, -0.25], [0.155, 0, 0.25]].map(([a, b, c]) => dr(T[0] + a, T[1] + b, T[2] + c)),
       geo: inD([['c', 0.15, 0.8, 10, T[0], T[1], T[2], 0xc8c8c0, H], ['k', 0.15, 0.1, 10, T[0], T[1], T[2] - 0.45, 0xc8c8c0, -H], ['k', 0.15, 0.1, 10, T[0], T[1], T[2] + 0.45, 0xc8c8c0, H],
@@ -11477,7 +11488,9 @@ const UPG_M = (() => {   // mounts (plane-local): p = where the part goes, n = b
       geo: inD([['c', 0.065, 0.08, 10, Lw[0], Lw[1], Lw[2] + 0.02, 0x55595e, H], ['c', 0.056, 0.012, 10, Lw[0], Lw[1], Lw[2] - 0.025, 0xfff2c0, H], ['b', 0.2, 0.05, 0.02, Lw[0], Lw[1], Lw[2] + 0.005, 0x333333]]) },
     radio: { p: new THREE.Vector3(...R), n: new THREE.Vector3(0, 0, 1), r: 0.22, bolts: [-0.07, 0.07].map(a => new THREE.Vector3(R[0] + a, R[1] + 0.016, R[2] + 0.052)),
       geo: inB([['b', 0.16, 0.05, 0.1, R[0], R[1], R[2], 0x222222], ['b', 0.15, 0.045, 0.006, R[0], R[1], R[2] + 0.05, 0x111111], ['b', 0.05, 0.016, 0.004, R[0] - 0.02, R[1], R[2] + 0.054, 0x6ad06a],
-        ['c', 0.009, 0.012, 8, R[0] + 0.05, R[1], R[2] + 0.056, 0x888888, H], ['c', 0.009, 0.012, 8, R[0] - 0.06, R[1], R[2] + 0.056, 0x888888, H]]) },
+        ['c', 0.009, 0.012, 8, R[0] + 0.05, R[1], R[2] + 0.056, 0x888888, H], ['c', 0.009, 0.012, 8, R[0] - 0.06, R[1], R[2] + 0.056, 0x888888, H],
+        ['b', 0.17, 0.004, 0.11, R[0], R[1] + 0.027, R[2] - 0.005, 0x3a3c40], ['b', 0.005, 0.072, 0.11, R[0] - 0.0825, R[1] + 0.01, R[2] - 0.005, 0x3a3c40], ['b', 0.005, 0.072, 0.11, R[0] + 0.0825, R[1] + 0.01, R[2] - 0.005, 0x3a3c40],
+        ['b', 0.17, 0.03, 0.004, R[0], R[1] + 0.035, R[2] - 0.036, 0x3a3c40]]) },   // v1.31.52 Neil: it floated 8.5 cm under the panel, beside the switch strip - now it hangs in a tray whose cheeks + back flange meet the panel's lower edge, right of the switch strip
     tyres: { p: new THREE.Vector3(Ty[0] - 0.05, Ty[1], Ty[2]), n: new THREE.Vector3(-1, 0, 0), r: 0.45, fitOnly: true, bolts: [0, 1, 2, 3].map(k => new THREE.Vector3(Ty[0] - 0.24, Ty[1] + 0.08 * Math.cos(k * H), Ty[2] + 0.08 * Math.sin(k * H))),
       geo: inB([['c', 0.44 + UPG_TD, 0.4, 12, Ty[0], Ty[1], Ty[2], 0x1a1a1a, 0, 0, H], ['c', 0.15, 0.44, 8, Ty[0], Ty[1], Ty[2], 0xb8b8b0, 0, 0, H]]) },
   };
@@ -12999,11 +13012,11 @@ const ST_LETTER = () => ['VALLEY CREDIT UNION', 'MAIN STREET, CUTLER', '', 'TO: 
   'We were sorry to hear about your father.', 'Walt flew for this valley longer than this', 'office has kept books, and we hoped, as', 'everyone did, that the search would find him.', '',
   'His note with us stands at $40,000. Under its', 'terms the balance falls due before the first', 'snow closes the strips - about two weeks.', '',
   'Pay as you can. Chalk each payment on Walt\'s', 'board in the hangar; the mail run brings it', 'to me. If the hangar is to stay in the family,', 'the season is yours to fly.', '', '- Eleanor Voss, Loans'];
-const ST_LOG = [   // v1.31.37 Neil: his last flights - the weather closing in, the bank, and (quietly) the falling out with you
-  ['MACRAE AIR SERVICE', 'PILOT\'S LOG - W. MACRAE', '', 'AUG 02  V.C. PAYMENT  $600 - SHORT', 'AUG 05  LODGE  GROCERIES       1.1', '        CEILING LOWER EVERY WEEK.', 'AUG 09  RANGER STN  SAR, HIKERS  2.2', 'AUG 12  DRY FORK  FEED            1.4', '        FLEW IN RAIN. SHOULDN\'T HAVE.', 'AUG 14  SKYWAGON - N. ICE         2.9', '        PAST THE MAIN ICE THIS TIME.'],
-  ['AUG 17  RIDGE  NAILS, CEMENT     1.6', '        WIND OFF THE BENCHES. BAD.', 'AUG 20  PETE SAYS I\'M A FOOL TO', '        FLY IN THIS. PETE IS RIGHT.', '        THE BANK IS RIGHT TOO.', 'AUG 23  CREEK BAR  PUMP PARTS   1.0', '        FOG TILL 9. WAITED. LATE.', 'AUG 27  V.C. PAYMENT  $400 - SHORT', '        TWO MORE LOADS A WEEK', '        OR WE LOSE THE HANGAR.'],
-  ['Dad went out on the last mail run of the', 'season, thirty years back, in the Norseman,', 'and the search quit at the main icefield', 'in the snow. I never did. Every fall I take', 'the Skywagon north and leave the Cub here.', '', 'I said things to my own kid I would take', 'back, if I knew where to send them.', 'Wrote twice. Didn\'t post either.', 'Maybe next spring.'],
-  ['AUG 28  WX CLEAR NORTH.', '        SKYWAGON - ONE MORE LOOK', '        BEFORE THE SNOW.', '', '', '        Still looking.', '        North ice.']];
+const ST_LOG = [   // v1.31.52 Neil (round 3): Dad's worry about the weather, the debt he can't get ahead of, and (quietly) the falling-out with you; no legacy story in it
+  ['MACRAE AIR SERVICE', 'PILOT\'S LOG', '', 'AUG 02  BANK PAYMENT  $600 - SHORT', 'AUG 05  LODGE  GROCERIES       1.1', '        CEILING LOWER EVERY WEEK.', 'AUG 09  RANGER STN  SAR, HIKERS  2.2', 'AUG 12  DRY FORK  FEED            1.4', '        FLEW IN RAIN. SHOULDN\'T HAVE.', 'AUG 14  MESA  MAIL                1.3', '        ICE ON THE STRUTS AT 3000.'],
+  ['AUG 17  RIDGE  NAILS, CEMENT     1.6', '        WIND OFF THE BENCHES. BAD.', 'AUG 20  PETE SAYS I\'M A FOOL TO', '        FLY IN THIS. PETE IS RIGHT.', '        THE BANK DOESN\'T CARE.', 'AUG 23  CREEK BAR  PUMP PARTS   1.0', '        FOG TILL 9. WAITED. LATE.', 'AUG 27  BANK PAYMENT  $400 - SHORT', '        TWO MORE LOADS A WEEK', '        OR WE LOSE THE HANGAR.'],
+  ['Snow on the tops already, three weeks early.', 'Every week the weather gets meaner and', 'the note gets bigger. I can\'t fly my way', 'out of this on my own any more.', '', 'I said things to my own kid I would take', 'back, if I knew how to start.', 'Wrote twice. Didn\'t post either.', 'Maybe when the note is paid.'],
+  ['AUG 28  WX LOW, GETTING LOWER.', '        ONE MORE LOAD BEFORE', '        THE SNOW.', '', '', '        Should call the kid.']];
 // ---- drawing ----
 function stPaper(x, w, h, col = '#efe6cf') { x.fillStyle = col; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(120,90,40,0.06)'; for (let i = 0; i < 40; i++) x.fillRect((i * 97) % w, (i * 53) % h, 60, 2); }
 function stLines(x, L, X, Y, dy, font, col = '#2a2418') { x.font = font; x.fillStyle = col; x.textAlign = 'left'; L.forEach((t, i) => x.fillText(t, X, Y + i * dy)); }
@@ -14992,7 +15005,7 @@ function tutSupplyPlace(force) {   // what is missing is on the table (idempoten
   PK.gnd = PK.gnd.filter(e => !((e[0] === 'knife' || e[0] === 'jerky') && hyp(e[1] - tx, e[3] - tz) < 1.2));   // v1.31.40 the pack holds it all (lunch inside); the knife is Dad's, later
   pkGround(); saveSoon(); }
 function tutStrip() {   // a NEW story: no pack, knife or lunch yet (they wait at Dry Fork), no rifle or binoculars (the shop has them)
-  PK.it = PK_START.filter(k => k !== 'jerky' && k !== 'torch'); for (let i = 0; i < 2; i++) { PK.hk[i] = null; PK.hm[i].visible = false; } PK.gnd = [];
+  PK.it = PK_START.filter(k => k !== 'jerky' && k !== 'torch' && k !== 'guide'); for (let i = 0; i < 2; i++) { PK.hk[i] = null; PK.hm[i].visible = false; } PK.gnd = [];
   slLoad([null, null, 'canteen', null], false); PK.st = 'worn'; PK.g = null; tutSupplyPlace(true); pkContents(); pkGround(); pkWeigh(); }
 function tutGiveTable() {   // the pack on your back, the knife on your hip, lunch in the pack
   if (PK.st !== 'worn' && PK.st !== 'held') { PK.g = null; pkWear(true); }
@@ -15148,7 +15161,7 @@ RAD_CALLS.push({ id: 'tuthome', ask: 1, k: () => tutS() === 'radio', then: () =>
     ['PETE', 'IRMA SAYS SHE GAVE YOU YOUR DAD\'S BOX. TAKE IT UP TO THE CABIN AND OPEN IT THERE. I PACKED IT MYSELF.'], ['YOU', 'COPY. COMING HOME.'],
     ['PETE', 'GOOD. KEY THE MIC ANY TIME YOU WANT A WORD: I\'LL TELL YOU WHAT\'S OWED AND WHERE TO LOOK NEXT. HOME OUT.']] });
 for (const c of RAD_CALLS) if (c.id !== 'tuthome' && c.id !== 'tutfly' && c.id !== 'tutend') c.k = (o => () => !tutOn() && o())(c.k);   // while the tutorial runs, Pete only rings about the tutorial
-const tutHasTorch = () => PK.it.includes('torch') || PK.hk.includes('torch');
+const tutHasTorch = () => PK.it.includes('torch') || PK.hk.includes('torch') || RIG.k.includes('torch');
 function tutJobFind() { const L = DLV.offers.DRYFORK || []; return L.find(j => j.title === TUT_JOB) || null; }
 function tutJobMake() {   // Irma's parcel: a real job on the Dry Fork board, one small parcel to the nearest bush strip
   const L = DLV.offers.DRYFORK, T = STORY.said.tut; if (!L || tutJobFind()) return; const j = dlvGen('DRYFORK', false, true, 'MESA'); if (!j) return;
@@ -15513,8 +15526,8 @@ function tutBoxPlace() { const B = TUT2.box, st = tutBoxState();
     if (B.parent !== TRKG) TRKG.add(B); B.position.set(x, y, z); B.rotation.set(0, 0, 0); }
   else { if (B.parent !== scene) scene.add(B); camera.getWorldPosition(TUTO._c); camera.getWorldDirection(TUTO._d); TUTO._d.y = 0; TUTO._d.normalize(); B.position.set(TUTO._c.x + TUTO._d.x * 0.42, TUTO._c.y - 0.62, TUTO._c.z + TUTO._d.z * 0.42); B.rotation.set(0, Math.atan2(TUTO._d.x, TUTO._d.z) + Math.PI / 2, 0); }
   const h = STORY.said.tut.h, op = st === 'bench' && h.bo ? 1 : 0; TUT2.open += (op - TUT2.open) * Math.min(1, 0.05 * 6); TUT2.lid.rotation.z = -TUT2.open * 1.95; TUT2.bt.visible = !h.bt; TUT2.bkn.visible = !h.bkn; }
-function tutBoxGive(k) { const h = STORY.said.tut.h; if (k === 'torch') { h.bt = 1; if (!tutHasTorch()) { if (PK.it.length < PK_ROOM) PK.it.push('torch'); else PK.hk[PK.hk[0] ? 1 : 0] = 'torch'; pkContents(); pkWeigh(); } sfx('pick'); say('DAD\'S TORCH - IN YOUR PACK (TRIGGER TO TURN IT ON' + (renderer.xr.isPresenting ? ')' : ', O ON DESKTOP)')); }
-  else { h.bkn = 1; if (!tutHasKnife()) { RIG.k[3] = 'knife'; slWrite(); } sfx('pick'); say('DAD\'S SHEATH KNIFE - ON YOUR BELT, RIGHT HIP'); }
+function tutBoxGive(k) { const h = STORY.said.tut.h; if (k === 'torch') { h.bt = 1; let w = 'IN YOUR PACK'; if (!tutHasTorch()) { if (!RIG.k[0]) { RIG.k[0] = 'torch'; slWrite(); w = 'IN YOUR LEFT CHEST HOLDER'; } else if (PK.it.length < PK_ROOM) PK.it.push('torch'); else PK.hk[PK.hk[0] ? 1 : 0] = 'torch'; pkContents(); pkWeigh(); } sfx('pick'); say('DAD\'S TORCH - ' + w + ' (TRIGGER TO TURN IT ON' + (renderer.xr.isPresenting ? ')' : ', O ON DESKTOP)')); }   // v1.31.52 the left chest holder
+  else { h.bkn = 1; let w = 'IN YOUR RIGHT CHEST HOLDER'; if (!tutHasKnife()) { if (!RIG.k[1]) RIG.k[1] = 'knife'; else if (!RIG.k[0]) { RIG.k[0] = 'knife'; w = 'IN YOUR LEFT CHEST HOLDER'; } else { PK.it.push('knife'); w = 'IN YOUR PACK'; } slWrite(); pkContents(); pkWeigh(); } sfx('pick'); say('DAD\'S SHEATH KNIFE - ' + w); }   // v1.31.52 the right chest holder
   saveSoon(); if (h.bt && h.bkn) { sfx('ping'); tutCue('His torch and his knife. Whatever else he left, these he meant you to have.', 10); tutSet('board', true); } }
 // ---- the per-frame part (from tutTickNew) ----
 function tutTick4(dt, s) {
@@ -20548,7 +20561,7 @@ const GDE = (() => {
   function setPose() { BOX.position.set(F[3], F[4], F[5]); BOX.quaternion.setFromAxisAngle(vUp, F[6]); BOX.visible = true; }
   // ---------------- desktop: L the guide, \ the tackle box ----------------
   function deskBook() { if (F[10] === 1) { F[10] = 0; BOOK.visible = !!F[15]; say('FIELD GUIDE PUT AWAY'); return; }
-    if (!has('guide')) { camera.getWorldPosition(v1); if (!F[1] && v1.distanceTo(v2.set(CAB.x, CAB.y, CAB.z)) < 2.5) { if (!pkPut('guide', true)) { say('NO ROOM IN THE PACK FOR THE FIELD GUIDE'); return; } F[1] = 1; CAB.m.visible = false; saveSoon(); }
+    if (!has('guide')) { camera.getWorldPosition(v1); if (!F[1] && v1.distanceTo(v2.set(CAB.x, CAB.y, CAB.z)) < 2.5) { if (!RIG.k[3]) { RIG.k[3] = 'guide'; slWrite(); pkWeigh(); } else if (!pkPut('guide', true)) { say('NO ROOM IN THE PACK FOR THE FIELD GUIDE'); return; } F[1] = 1; CAB.m.visible = false; saveSoon(); }
       else { say(F[1] ? 'NO FIELD GUIDE ON YOU' : 'NO FIELD GUIDE ON YOU - ONE LIES ' + (CAB.cabin ? 'ON THE CABIN BOOKSHELF' : 'ON THE STUMP BY THE CABIN')); return; } }
     if (F[10] === 2) F[10] = 0; F[10] = 1; if (!PG) PG = pages(); spread(FRONT, F[7]); show(FRONT); LEAF.visible = false; F[8] = 0; BOOK.visible = true; deskPose(); sfx('paper'); say('FIELD GUIDE - , AND . TURN THE PAGES, L PUTS IT AWAY'); }
   function deskBox() { if (!has('tackle') && !F[2]) { say(anyLure() ? 'NO TACKLE BOX ON YOU' : 'NO TACKLE YET - LURES AT A TACKLE COUNTER COME WITH A BOX'); return; }
@@ -20620,7 +20633,7 @@ const GDE = (() => {
   renderer.initTexture(CT); renderer.initTexture(CV[0].t); renderer.initTexture(CV[1].t); prewarm();
   const API = { F, PICK, HK, BOX, BOOK, LEAF, WV, CARD, BM, HL, CAB, CV, MAT, TX, TZF, TZB, pages: () => PG, CHP, GB_OVER, fns: { tick, tie, rigSet, tray, turn, trigHeld, boxOpen, bookOpen, spread, deskBook, deskBox, prewarm, warmDepth, boxRefresh, nearRod, card, batch },
     tick, save, load, grab, release, let: letGo, trig: trigHeld, tie, turn, go, TB, TABS,
-    cab() { return CAB; }, cabReset() { F[1] = 0; CAB.m.visible = true; }, cabTake(i) { if (F[1]) return; F[1] = 1; CAB.m.visible = false; if (i >= 0) { pkTake(i, 'guide'); HK[i] = 2; } else if (!has('guide')) pkPut('guide', true); saveSoon(); },   // v1.31.51 the tutorial's guide step
+    cab() { return CAB; }, cabReset() { F[1] = 0; CAB.m.visible = true; }, cabTake(i) { if (F[1]) return; F[1] = 1; CAB.m.visible = false; if (i >= 0) { pkTake(i, 'guide'); HK[i] = 2; } else if (!has('guide')) { if (!RIG.k[3]) { RIG.k[3] = 'guide'; slWrite(); pkWeigh(); } else pkPut('guide', true); } sfx('pick'); say('THE FIELD GUIDE - ON YOUR RIGHT HIP' + (renderer.xr.isPresenting ? '' : ' (L OPENS IT)')); saveSoon(); },   // v1.31.52 the tutorial's guide step
     state() { return { given: F[0], cabinTaken: F[1], setDown: F[2], spread: F[7], spreads: NS(), turning: F[8] > 0, desk: F[10], boxOpen: F[14], bookOpen: F[15], renders: F[19], uploads: F[20], ties: F[22], pick: [PICK[0], PICK[1]], tied: FLURE_IDS[GFX.flure | 0] }; } };
   gdReady = true; load(gdPend || null);
   return API;

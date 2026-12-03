@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.52 – Tutorial round 3, stage 2a: equipment holders, Dad's logbook, the COM radio on its mount, full-screen radio text, clipboard top at the knee
+
+Neil (pt406u 0.2, pt408u; brief tut-brief/round3.md). No restart needed, no new save keys (old saves migrate on load).
+
+- **Holders:** the Field Guide rides in a leather **hip holder on your right hip** (grip it there to take it out; let go of it anywhere and it goes back in its holder). The knife moved to the **right chest holder**; Dad's torch goes in the **left chest holder** (chapter M). The guide is no longer a pack item.
+- **Save migration:** a save with the knife on the right hip puts it in the right chest holder (or the left one, or the pack if both are full); a guide in the pack moves to the hip holder.
+- **Dad's logbook (cabin, chapter B)** rewritten: four pages on the weather turning, the bank payments falling short, and the falling-out with his kid ("Should call the kid."). No more Walt/hangar-tour/other-plane text.
+- **COM radio:** it no longer floats 8.5 cm under the panel - it hangs in a tray whose cheeks and back flange meet the panel's lower edge, right of the switch strip (bolts unchanged).
+- **Radio text on the Cub's message screen** uses the whole screen (7 lines, paged; flaps + the top warning in a strip above) instead of the bottom two lines.
+- **Clipboard:** its home moved 10.75 cm down the thigh so the board's TOP edge sits at your left knee (hover ring still bottom-left, grab radius unchanged).
+- Tests: bp-tut-qa/q41.cjs (holders through turns/crouch/steps, migration, box give, knee, radio mount, screen rows) and q40 (A–O) pass.
+
 ## v1.31.51 – Tutorial round 3, stage 1 (structure): chapter goals, the new order, Pete's ringing radio, Dad's guide on the bookshelf, the job board and Pete's last call
 
 Neil (pt406u item 0.2, pt407u, pt408u, pt409u, pt410u; brief tut-brief/round3.md). No restart needed, no new save keys (all in STORY.said.tut: h.ga = goals OK'd, h.gt, h.jb0).
