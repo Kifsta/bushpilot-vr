@@ -6,6 +6,14 @@ A new game starts **on foot beside the Cub** at the cabin strip. Climb in (Y / F
 
 v0.50 turns it into a **bush delivery** game: take a job off a strip's job board, carry the cargo to the Cub, strap it down, fly it out and set it down on the destination's yellow pad to get paid. See **Delivery jobs** below.
 
+## Clipboard tabs, the RFM and the compass (v1.31.36 / v1.31.39)
+- **Compass (v1.31.36):** the watch's resting face is a compass. The card turns under a fixed amber mark at the top (N orange, then E S W, a tick every 10°), the three-digit heading is in the middle and the time is small beneath. It shows the Cub's nose heading in the plane and the way you face on foot. The awake card (time, cash, status) now sits above the dial, so the compass stays in view.
+- **Clipboard tabs (v1.31.39):** two rows. Top row: OBJECTIVES, JOBS, LOG (story games), CHECK, RFM, NOTE (story games). Second row: W&B, CUB, PERF. Every tab is a tap target: touch it with a fingertip of the free hand, or point the free hand's orange dot at it and pull the trigger. The old way still works: the trigger of the hand holding the clipboard (or `,` and `.` on desktop) turns to the next page, and on the RFM tab it turns the manual's pages first. Default tab is JOBS.
+  - **OBJECTIVES** shows the current objective (the tutorial's line when it sets one, else the story goal page, else FREE FLIGHT). **NOTE** is an empty slot for now: the bank's letter lives on the cabin desk.
+  - A tab can pulse amber when something wants you to open it (the tutorial sets that).
+- **RFM tab (v1.31.39):** the Cub's quick flight manual. The first page is the chapter list; tap a chapter to jump to it. Chapters: 1 CONTROLS, 2 START, 3 TAKE-OFF, 4 CLIMB + CRUISE, 5 APPROACH, 6 LANDING, 7 EMERGENCIES. Each has a line drawing, a short numbered list, and PREV / INDEX / NEXT buttons. **The thumbsticks are YAW (rudder):** either thumbstick left / right (the one pushed further wins) swings the nose and steers the tail wheel; they never pitch or roll. Pitch and roll are your hand on the stick (grip), power is your hand on the throttle knob, brakes are the trigger of the free hand, flaps and trim are on the roof.
+- **Pointer on the world's poke menus (v1.31.39):** the job boards, the shop catalogs' pages, the hangar catalog's service and parts pages, the red emergency signs, Walt's story board and the held clipboard also take the UI pointer: aim the free hand's fingertip at one and the orange dot + target ring appear, the hand points, and the trigger presses with the same latch and press lock as the watch menu. Poking with a fingertip still works exactly as before. (The shop counter's loose items are still fingertip only.)
+
 ## Weather (v0.75)
 - **v0.79 rain fronts:** two lines of rain shafts, each under a dark cloud base, drift slowly across the map with the clouds (from the west-northwest, 5–9 m/s). From a distance you see grey curtains of rain hanging under them. Fly or stand under one and it rains: streaks, rain sound, a greyer sky and visibility down to about 4 km. Fly out of it and it clears. Above the cloud base (about 760 m) it's dry. There is still no wind: the rain moves, the air doesn't push the Cub. The clipboard METAR shows VCSH when a front is within about 9 km of home and -SHRA when one is over it. The fronts are saved, are off with Weather OFF, and don't show with a forced `?wx=` (use `?front=x,z` to put a shaft somewhere).
 - The weather changes slowly by itself: **clear** (most of the time), **haze**, **light overcast**, **low cloud + mist** in the valleys, **light rain**, and at dawn (EARLY time of day) the odd **fog bank**. A change takes 4-6 minutes and a state lasts 8-25 minutes.
@@ -41,7 +49,7 @@ Nine holds now come from Neil's Pose Lab codes, each mirrored for the other hand
 - **Rifle forend:** the support hand sits 33 cm down the bore (about 6 cm further toward the muzzle than v0.87), still on the wood.
 - **Binoculars (v1.18.0: bought at the Dry Fork hardware, $45; v1.22.0: off the rack with a price tag, paid at the bell):** same place as before (eyepieces on the thumb side), new fingers. Raise them to your eyes for the view as before.
 - **Map (v1.16.2):** one hand holds a lower corner; the free part of the sheet sags and flops a little (it flattens when you put it back). With both hands the sheet sits between them and is stretched flatter.
-- **Checklist (v1.31.31):** the laminated card that hung under the right of the panel, next to the hand mic, is gone. The same checklist is the clipboard's last page, **CHECK** (page 8 in a story game, page 5 otherwise); the clipboard's hold is unchanged.
+- **Checklist (v1.31.31):** the laminated card that hung under the right of the panel, next to the hand mic, is gone. The same checklist is the clipboard's **CHECK** tab (v1.31.39: tabs are named, not numbered; see the clipboard section below); the clipboard's hold is unchanged.
 - **Logbooks, the photo, Gordon's letter (v1.16.3):** they flex gently in your hand. Bring one within 13 cm of where it lives and a yellow ghost shows; let go and it snaps home.
 - **Hand mic:** in your fist, the cord on it. It doesn't transmit anything yet.
 - **Park brake:** Neil's fist on the T-handle, with the thumb on the bar (v0.88.3). It stays on it through the whole pull.
@@ -64,7 +72,7 @@ Nine holds now come from Neil's Pose Lab codes, each mirrored for the other hand
 | Primer | v0.44: it is locked in. Grab the chrome T-handle and twist it a quarter turn to unlock it, then pull it all the way out and push it back in (one shot per stroke). Push it home and twist it back to lock it. v0.46.1: the twist has to be deliberate (past about 30° and held for a moment), and while you're pumping it ignores how your wrist rolls. It only locks again once it's fully home and you twist it back the way it came | P (one stroke) |
 | Mags OFF > R > L > BOTH > START | Grab the key and twist clockwise / back (click + buzz per position). v0.44: keep twisting past BOTH, against the spring, to START, and the engine cranks while you hold it. Let go and it springs back to BOTH | I (Space to crank) |
 | Starter | Squeeze and hold the grip on the red START button (the glove points its index finger at it), or turn the key to START | Hold Space |
-| Checklist (v1.31.31) | The clipboard's last page, CHECK: take the clipboard off your left thigh, trigger to page on (it wraps round) | J holds the clipboard up on CHECK, J again puts it away |
+| Checklist (v1.31.31) | The clipboard's CHECK tab: take the clipboard off your left thigh, trigger to page on (it wraps round) | J holds the clipboard up on CHECK, J again puts it away |
 
 Start: fuel ON, master ON, mixture RICH, carb heat COLD, prime 2–3 strokes (cold) or 0–1 (warm), throttle cracked (~10%), mags BOTH, hold the starter until it runs (~700 rpm).
 Flooded? Throttle full and crank, then pull the throttle back when it fires.
@@ -131,7 +139,7 @@ v0.44 latches: every window and the door are latched while shut. Squeeze the han
 ## Story (v0.99)
 | | VR | Desktop |
 |---|---|---|
-| Read the bank's letter | Clipboard page 5, NOTE | Hold the clipboard up (N), . to page 5 |
+| Read the bank's letter | v1.31.39: no longer on the clipboard; it lies on the desk in Dad's cabin. The clipboard's NOTE tab is a free slot (empty until something pins a note there) | Hold the clipboard up (N), tap / flip to NOTE |
 | Pay on Walt's board (hangar back wall) | Poke PAY $500 / $1,000 / $5,000 with a fingertip | Stand near the board: 1 / 2 / 3 |
 | Walt's logbook, the photo (his desk) | Grip to pick up, trigger turns the page, let go puts it back | Look at it + E; , / . turn pages; E puts it down |
 | New story / new free play | Settings > SAVE / LOAD: NEW STORY or NEW FREE PLAY, poke twice | same, click twice |
@@ -139,7 +147,7 @@ v0.44 latches: every window and the door are latched while shut. Squeeze the han
 | Music (v1.00) | Settings > AUDIO > Music: OFF-100 %. v1.13.0: four tracks in the same style (HOME VALLEY, HIGH COUNTRY, LONG SHADOWS, RIVER BEND) take turns in shuffled order, changing every few minutes at the end of a chord | same |
 | Free a snagged lure (v1.00.1) | Jerk the rod up sharply | Click (LMB) |
 | Walt's corkboard (v1.01) | Hangar back wall over his bench: the clues pinned up, red string, CLUES n / 10 | same |
-| Journal (v1.01) | Clipboard page 6, LOG (v1.16.0: "+ N earlier entries" when long) | Hold the clipboard up (N), . to page 6 |
+| Journal (v1.01) | Clipboard LOG tab (v1.16.0: "+ N earlier entries" when long) | Hold the clipboard up (N), tap LOG or . to page to it |
 | The glint on the north ice (v1.01) | From the Cub by day, a winking flash on the snow ~6 km north-west of Home (bearing 320°): fly within ~230 m, below ~380 m AGL, with the sun up and a clear view of the snow. Night does not reveal it | same |
 | Answer a radio call / call Home (v1.02, v1.16.1) | Take the hand mic off its clip, squeeze that hand's trigger. A missed call can be called back the same way; the caller also rings again after about a minute, or on your next landing | Hold ' (quote) |
 | Walt's map fills in (v1.03, story) | Fly or walk: the paper map inks in round you (wider the higher you fly); named places + lakes found low overhead pay; 25 / 50 / 75 % mapped pays | same |
@@ -163,7 +171,7 @@ v0.44 latches: every window and the door are latched while shut. Squeeze the han
 | Polaroid camera (v1.11.13) | $35 on the stump by the supply crate: grip it to buy. Hold it, trigger = take a picture (flash at night); take the print from the front slot with your other hand; it develops in about 7 s. Let go of a print near the cabin's corkboard to pin it; squeeze a pinned print to take it down. 24 pictures kept, saved | P near it buys it; P takes a picture (print into your pack); P at the corkboard pins your newest print |
 | Home cabin (v1.11.13) | Walk in through the open door on the east side (facing the road). The stove lights the room at night; the survival cot is inside by the bunk | same |
 | Papers going home (v1.16.1) | Hold the clipboard or the map within 13 cm of its home spot: a yellow transparent ghost shows the exact stowed pose (only while letting go would snap it there). Let go and it snaps onto the ghost | same |
-| What to do next (v1.16.0) | Clipboard page 7, GOAL: the current step, bearing / distance / height to it, a hint if you're stuck, the steps done. Also "NEXT:" on Walt's chalkboard and a blue GOAL pin on the paper map. A short wrist message shows when the step changes | Hold the clipboard up (N), . to page 7 |
+| What to do next (v1.16.0) | Clipboard OBJECTIVES tab (was GOAL): the current step, bearing / distance / height to it, a hint if you're stuck, the steps done. Also "NEXT:" on Walt's chalkboard and a blue GOAL pin on the paper map. A short wrist message shows when the step changes | Hold the clipboard up (N), tap OBJECTIVES or . to page to it |
 | Story hints (v1.16.0) | Settings > COMFORT > Story hints: ON / OFF (default ON): the wrist message on a new step and the stuck nudge. The GOAL page stays | same |
 | Sound: RECORDED / CLASSIC (v1.11.12) | Settings > AUDIO > Sound: RECORDED plays the recorded CC0 sound pack (engine, wind, rain, river, birds, footsteps, switches, cargo, rifle ...); CLASSIC plays the original synthesized sounds. Switches live, saved. Credits: sfx/CREDITS.md. `?nosfx` turns the pack off | – |
 | Ambient life (v1.08) | Settings > COMFORT > Ambient life FULL / LOW / OFF: birds, waterfowl, fish jumps, chimney and campfire smoke, insects, fireflies, leaves, mist. Auto quality thins it. Trees sway harder in overcast, rain and fronts | same |

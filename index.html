@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.38';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.39';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -5105,7 +5105,7 @@ const KB_W = 512, KB_H = 704, KB = { home: new THREE.Vector3(-0.168, 0.003, -0.1
   q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-0.307, 0.286, -0.909).cross(new THREE.Vector3(0.091, 0.955, 0.27)).normalize(), new THREE.Vector3(-0.307, 0.286, -0.909), new THREE.Vector3(0.091, 0.955, 0.27))),   // v1.11.2 flat on top of the left thigh (it sat inside the IK body's leg), its clip toward the knee
   rx: -1.0, ry: 0.22, g: null, desk: false, key: '' };
 { const c = document.createElement('canvas'); c.width = KB_W; c.height = KB_H; KB.c = c; KB.x = c.getContext('2d'); KB.t = new THREE.CanvasTexture(c); KB.t.colorSpace = THREE.SRGBColorSpace; KB.t.generateMipmaps = false; KB.t.minFilter = THREE.LinearFilter; KB.t.anisotropy = 4;
-  KB.m = new THREE.Group(); const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.206), new THREE.MeshBasicMaterial({ map: KB.t, color: 0xdedede })); paper.position.set(0, -0.006, 0.002); paper.userData.noBatch = true; KB.m.add(paper);
+  KB.m = new THREE.Group(); const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.206), new THREE.MeshBasicMaterial({ map: KB.t, color: 0xdedede })); paper.position.set(0, -0.006, 0.002); paper.userData.noBatch = true; KB.m.add(paper); KB.paper = paper;
   const back = new THREE.Mesh(mergeGeometries([['b', 0.17, 0.235, 0.006, 0, 0, -0.002, 0x7a5232], ['b', 0.07, 0.022, 0.012, 0, 0.106, 0.004, 0xb0b4b8], ['b', 0.02, 0.012, 0.016, 0, 0.1, 0.008, 0x8a8e92]].map(partGeo)), ITEM_VM);
   back.userData.noBatch = true; KB.m.add(back); KB.m.userData.noBatch = true; }
 const KB_HW = 0.085, KB_HH = 0.1175, KB_HOLD_S = 1.2, PAPER_IN = 0.009, KB_ROLL = 0, KB_YAW = 0.35, KB_GRIPX = Math.PI / 2 - 0.186, KB_PIN = new THREE.Vector3(0.018, 0.045, 0), _ppM = new THREE.Matrix4();   // v0.77.3 board half-size, held scale, the pinch inset from the corner
@@ -5140,16 +5140,151 @@ function kbLines() {   // the text, one entry per active job
 }
 // v0.64 clipboard pages: JOBS (the manifest), W&B, CUB (damage / maintenance), PERF (fuel, endurance, V-speeds at this weight). VR: trigger of the hand holding it = next page;
 // desktop: , and . while it is held up (N)
-KB.page = 0; let KB_PAGES = ['JOBS', 'W&B', 'CUB', 'PERF', 'CHECK'];   // v0.99 + NOTE (the bank's letter) in a story game; v1.31.31 + CHECK (the Cub's checklist) last, in both
+// v1.31.39 clipboard tabs: two rows of tabs, each one a tap target (a fingertip, or the UI pointer from a distance) beside the old page flip (the holding hand's trigger / , and .).
+// Tab ids: OBJECTIVES, JOBS, LOG (story), CHECK, RFM, NOTE (story), then W&B, CUB, PERF. The pages are named: nothing indexes by number any more.
+KB.page = 1; let KB_PAGES = ['OBJECTIVES', 'JOBS', 'CHECK', 'RFM', 'W&B', 'CUB', 'PERF'];
+const KB_SUB = ['W&B', 'CUB', 'PERF'], KB_HDR = 62, KB_OFF = KB_HDR - 34, KB_ALIAS = { GOAL: 'OBJECTIVES', OBJECTIVE: 'OBJECTIVES', OBJ: 'OBJECTIVES', JOURNAL: 'LOG', CHECKLIST: 'CHECK', MANUAL: 'RFM', WB: 'W&B', NOTES: 'NOTE', LETTER: 'NOTE', PERFORMANCE: 'PERF', MAINTENANCE: 'CUB' };
+Object.assign(KB, { hit: [], glow: {}, obj: '', note: null, letter: false, rfm: 0, tabHook: null, ok: [0, 0], lastTap: '' });
+function kbPagesFor(story) { return story ? ['OBJECTIVES', 'JOBS', 'LOG', 'CHECK', 'RFM', 'NOTE', 'W&B', 'CUB', 'PERF'] : ['OBJECTIVES', 'JOBS', 'CHECK', 'RFM', 'W&B', 'CUB', 'PERF']; }
+function kbSetPages(story) { const cur = KB_PAGES[KB.page]; KB_PAGES = kbPagesFor(story); const i = KB_PAGES.indexOf(cur); KB.page = i >= 0 ? i : KB_PAGES.indexOf('JOBS'); KB.key = ''; }
+// ---- the API the tutorial / story use (also on window.BP_CLIP) ----
+function kbId(id) { id = String(id || '').toUpperCase().trim(); return KB_ALIAS[id] || id; }
+function openClipboardTab(id, show) {   // true if the tab exists in this game (LOG and NOTE are story-only); show: desktop brings the clipboard up too
+  const i = KB_PAGES.indexOf(kbId(id)); if (i < 0) return false; if (i !== KB.page) { KB.page = i; KB.key = ''; if (KB_PAGES[i] === 'RFM' && KB.rfm < 0) KB.rfm = 0; }
+  if (show && !renderer.xr.isPresenting) KB.desk = true; kbDraw(); return true; }
+function clipboardTab() { return KB_PAGES[KB.page]; }   // the id of the tab that is open
+function clipboardOpen() { return !!(KB.desk || KB.g); }   // the clipboard is up (held in VR, or shown on desktop)
+function clipboardTabs() { return KB_PAGES.slice(); }
+function highlightClipboardTab(id, on = true) { id = kbId(id); if (KB_PAGES.indexOf(id) < 0) return false; if (on) KB.glow[id] = 1; else delete KB.glow[id]; KB.key = ''; return true; }   // a pulsing amber glow on the tab
+function setObjectiveText(str) { KB.obj = str ? String(str) : ''; KB.key = ''; return KB.obj; }   // what the OBJECTIVES tab shows (empty: the story goal page, or FREE FLIGHT)
+function getObjectiveText() { return KB.obj; }
+function onClipboardTab(fn) { KB.tabHook = typeof fn === 'function' ? fn : null; }   // fn(id, how): called when the player opens a tab (how: 'tap' | 'flip')
+function setClipboardNote(src) { KB.note = src || null; KB.key = ''; }   // NOTE tab content: a string, or a function (ctx, w, h) that draws the page. null clears it
+function clearClipboardNote() { KB.note = null; KB.letter = false; KB.key = ''; }
+function setClipboardLetter(on) { KB.letter = !!on; KB.key = ''; }   // the bank's debt letter on the NOTE tab (off by default since v1.31.37: the story puts it on the cabin desk, stDrawLetter draws it)
+function openClipboardChapter(n) { const r = RFM_CH.findIndex(c => c[0] === String(n).toUpperCase()); n = r >= 0 ? r + 1 : +n; if (!(n >= 0 && n <= RFM_CH.length)) return false; KB.rfm = n; return openClipboardTab('RFM'); }
+function clipboardChapter() { return KB.rfm; }   // 0 = the RFM index, 1..7 = the chapters
+function kbWas(i, how) { const id = KB_PAGES[i]; if (KB.tabHook) try { KB.tabHook(id, how); } catch (e) { void e; } return id; }
 function kbCheck() {   // v1.31.31 J (desktop): the clipboard up on its CHECK page; J again (on that page) puts it away
   const i = KB_PAGES.indexOf('CHECK'); if (KB.desk && KB.page === i) { kbHome(); say('CHECKLIST AWAY'); return; }
-  KB.page = i; KB.key = ''; KB.desk = true; kbDraw(); say('CHECKLIST - THE CLIPBOARD\'S LAST PAGE (J TO PUT AWAY, , AND . TURN PAGES)'); }
-function kbPage(d = 1) { KB.page = (KB.page + d + KB_PAGES.length) % KB_PAGES.length; KB.key = ''; kbDraw(); sfx('tick'); }
-function kbTabs(x) {   // the page tabs along the clip
-  const w = KB_PAGES.length > 7 ? 46 : KB_PAGES.length > 6 ? 52 : KB_PAGES.length > 5 ? 62 : KB_PAGES.length > 4 ? 74 : 92; x.textBaseline = 'middle'; x.font = KB_PAGES.length > 7 ? 'bold 11px sans-serif' : KB_PAGES.length > 6 ? 'bold 14px sans-serif' : KB_PAGES.length > 5 ? 'bold 15px sans-serif' : KB_PAGES.length > 4 ? 'bold 16px sans-serif' : 'bold 17px sans-serif'; x.textAlign = 'center';
-  KB_PAGES.forEach((n, i) => { const X = 10 + i * (w + 4); x.fillStyle = i === KB.page ? '#2a3a5a' : '#d8d2c0'; x.fillRect(X, 4, w, 26); x.fillStyle = i === KB.page ? '#fff' : '#555'; x.fillText((i + 1) + ' ' + n, X + w / 2, 18, w - 3); });
-  x.textAlign = 'right'; x.fillStyle = '#777'; x.font = KB_PAGES.length > 4 ? '12px sans-serif' : '14px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'TRIGGER: NEXT' : ', . PAGES', KB_W - 10, 18); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  KB.page = i; KB.key = ''; KB.desk = true; kbDraw(); say('CHECKLIST - THE CLIPBOARD\'S CHECK TAB (J TO PUT AWAY, , AND . TURN PAGES)'); }
+function kbPage(d = 1, how = 'flip') {   // the RFM tab turns its own pages first; past its ends the next tab opens
+  if (KB_PAGES[KB.page] === 'RFM' && KB.rfm + d >= 0 && KB.rfm + d <= RFM_CH.length) KB.rfm += d;
+  else { const was = KB_PAGES[KB.page]; KB.page = (KB.page + d + KB_PAGES.length) % KB_PAGES.length; if (KB_PAGES[KB.page] === 'RFM') KB.rfm = d > 0 ? 0 : RFM_CH.length; void was; }
+  KB.key = ''; kbDraw(); sfx('tick'); kbWas(KB.page, how); }
+function kbTapAt(u, v) {   // a tap at canvas (u, v): a tab, a chapter, a PREV / NEXT. Returns true if something took it
+  for (const h of KB.hit) if (u >= h.x && u <= h.x + h.w && v >= h.y && v <= h.y + h.h) {
+    const id = h.id; KB.lastTap = id;
+    if (id.startsWith('tab:')) { const i = KB_PAGES.indexOf(id.slice(4)); if (i < 0) return false; if (id === 'tab:RFM') KB.rfm = 0; if (i !== KB.page || id === 'tab:RFM') { KB.page = i; KB.key = ''; kbDraw(); kbWas(i, 'tap'); } sfx('tick'); return true; }
+    if (id.startsWith('rfm:')) { const n = id.slice(4); KB.rfm = n === '+' ? Math.min(RFM_CH.length, KB.rfm + 1) : n === '-' ? Math.max(0, KB.rfm - 1) : +n; KB.key = ''; kbDraw(); sfx('tick'); return true; }
+    return false; }
+  return false; }
+const _kbP = new THREE.Vector3();
+function kbUV(w) {   // world point -> [u, v, z] on the clipboard's paper (canvas pixels, metres off the face), or null
+  const p = KB.paper; if (!p || !KB.m.parent) return null; p.updateWorldMatrix(true, false); p.worldToLocal(_kbP.copy(w)); const s = KB.m.scale.x || 1;
+  const u = (_kbP.x / 0.15 + 0.5) * KB_W, v = (0.5 - _kbP.y / 0.206) * KB_H; if (u < -20 || u > KB_W + 20 || v < -20 || v > KB_H + 20) return null; return [u, v, _kbP.z * s]; }
+function kbPoke() {   // v1.31.37 a fingertip of the FREE hand taps a tab / chapter / NEXT on the held clipboard (arms when clear of the page, fires once on touch)
+  if (!KB.g || !KB.m.visible || !renderer.xr.isPresenting || !HANDS.st.length) return;
+  for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (!st.vis || grips[i] === KB.g) continue; const h = kbUV(st.tip);
+    if (!KB.ok[i] && (!h || h[2] > 0.04)) KB.ok[i] = 1;
+    if (KB.ok[i] && h && h[2] < 0.012 && h[2] > -0.05) { KB.ok[i] = 0; if (kbTapAt(h[0], h[1]) && grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); } } }
+function kbTabs(x) {   // the tabs along the clip: two rows (the main ones, then W&B / CUB / PERF), a pulsing glow on any the tutorial asked for; every one is a tap target (kbDraw clears KB.hit first; the page body adds its own)
+  const top = KB_PAGES.filter(n => KB_SUB.indexOf(n) < 0), sub = KB_PAGES.filter(n => KB_SUB.indexOf(n) >= 0), pul = 0.5 + 0.5 * Math.sin(performance.now() / 230);
+  x.textBaseline = 'middle'; x.textAlign = 'center';
+  const row = (L, Y, H, w, fs, gap) => L.forEach((n, i) => { const X = 10 + i * (w + gap), on = KB_PAGES[KB.page] === n;
+    if (KB.glow[n]) { x.save(); x.shadowColor = '#ffb020'; x.shadowBlur = 8 + 14 * pul; x.fillStyle = 'rgba(255,190,50,' + (0.55 + 0.4 * pul) + ')'; wRR(x, X - 3, Y - 3, w + 6, H + 6, 6); x.fill(); x.restore(); }
+    x.fillStyle = on ? '#2a3a5a' : KB.glow[n] ? '#fff0c0' : '#d8d2c0'; wRR(x, X, Y, w, H, 4); x.fill(); if (KB.glow[n]) { x.strokeStyle = '#ff9a1a'; x.lineWidth = 2.5; wRR(x, X, Y, w, H, 4); x.stroke(); }
+    x.fillStyle = on ? '#fff' : KB.glow[n] ? '#7a3a00' : '#555'; x.font = 'bold ' + fs + 'px sans-serif'; x.fillText(n, X + w / 2, Y + H / 2 + 1, w - 4); KB.hit.push({ x: X - 1, y: Y - 2, w: w + 2 + gap - 2, h: H + 4, id: 'tab:' + n }); });
+  row(top, 4, 28, Math.min(86, (KB_W - 20 - 4 * (top.length - 1)) / top.length), 12, 4); row(sub, 35, 23, 68, 12, 4);
+  x.textAlign = 'right'; x.fillStyle = '#777'; x.font = '12px sans-serif'; x.fillText(renderer.xr.isPresenting ? 'TAP A TAB / TRIGGER: NEXT' : ', . PAGES', KB_W - 10, 47); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
 }
+// ---- v1.31.39 the RFM tab: the Cub's quick flight manual. Page 0 is the chapter list (every row a tap target); 1-7 are the chapters, each a line drawing on the page texture,
+// the steps, and PREV / INDEX / NEXT. The drawing is canvas strokes in an ink + Cub-yellow style, no images. ----
+const RFM_CH = [['CONTROLS', 'WHAT EACH CONTROL DOES'], ['START', 'ENGINE START'], ['TAKE-OFF', 'LINE UP, ROLL, LIFT OFF'], ['CLIMB + CRUISE', 'FLAPS UP, POWER BACK'], ['APPROACH', 'THE CIRCUIT: DOWNWIND, BASE, FINAL'], ['LANDING', 'FLARE, HOLD OFF, THREE POINTS'], ['EMERGENCIES', 'ENGINE OUT, FIRE, STALL, BOUNCE']];
+const RFM_STEPS = [
+  [['THUMBSTICKS = YAW (RUDDER)', 'EITHER STICK, LEFT / RIGHT: THE NOSE SWINGS AND THE TAIL WHEEL STEERS. THEY DO NOT PITCH OR ROLL.'], ['HAND ON THE STICK (GRIP)', 'PULL BACK = NOSE UP, PUSH = NOSE DOWN, SIDEWAYS = ROLL.'], ['HAND ON THE THROTTLE KNOB', 'PUSH IN = POWER, PULL OUT = IDLE.'], ['TRIGGER OF THE FREE HAND', 'BRAKES. KEEP THE STICK BACK WHEN TAXIING.'], ['ON THE ROOF', 'T-GRIP = FLAPS, CRANK = ELEVATOR TRIM.']],
+  [['1 FUEL VALVE ON, MASTER ON'], ['2 MIXTURE RICH, CARB HEAT COLD'], ['3 PRIME 2-3 COLD, 0-1 WARM'], ['4 THROTTLE CRACKED ABOUT 10%'], ['5 MAGS BOTH'], ['6 HOLD START UNTIL SHE RUNS'], ['7 ABOUT 700 RPM, CHECK OIL PRESSURE'], ['FLOODED? FULL THROTTLE AND CRANK, THEN IDLE. THE FULL LIST IS ON THE CHECK TAB.', 0]],
+  [['1 FLAPS UP (15 FOR A SHORT FIELD)'], ['2 LINE UP, THEN LET THE BRAKES GO'], ['3 SMOOTH FULL POWER'], ['4 YAW (THUMBSTICK) HOLDS THE LINE'], ['5 STICK A TOUCH FORWARD: TAIL UP'], ['6 ABOUT 50 MPH: EASE BACK, SHE LIFTS'], ['7 LET HER FLY LEVEL, THEN CLIMB']],
+  [['1 CLIMB AT BEST-CLIMB SPEED (VY)'], ['2 FLAPS UP, NOTCH BY NOTCH'], ['3 AT HEIGHT, POWER BACK TO ~65%'], ['4 WIND THE TRIM TO TAKE THE LOAD OFF'], ['5 WATCH FUEL + ENDURANCE (PERF TAB)'], ['6 NAVIGATE: WATCH COMPASS + MAP'], ['SPEEDS AT YOUR WEIGHT ARE ON THE PERF TAB.', 0]],
+  [['1 JOIN DOWNWIND, ABOUT 500 FT UP'], ['2 ABEAM THE NUMBERS: POWER BACK, FLAPS 15'], ['3 TURN BASE: FLAPS 30 IF YOU NEED THEM'], ['4 TURN FINAL, LINED UP ON THE STRIP'], ['5 APPROACH SPEED: 1.3 VS0 (PERF TAB)'], ['6 TRIM FOR IT, THEN FLY THE SPOT'], ['YAW (THUMBSTICK) LINES YOU UP. THE STICK SETS THE SPEED.', 0]],
+  [['1 OVER THE THRESHOLD: POWER TO IDLE'], ['2 FLARE: EASE THE STICK BACK, HOLD HER OFF'], ['3 LET HER SETTLE ON ALL THREE WHEELS'], ['4 STICK FULL BACK: THE TAIL STAYS DOWN'], ['5 YAW (THUMBSTICK) KEEPS HER STRAIGHT'], ['6 THEN BRAKE: TRIGGER, GENTLY'], ['NEVER BRAKE HARD WITH THE STICK FORWARD: SHE TIPS ONTO HER NOSE.', 0]],
+  [['ENGINE OUT', 'NOSE DOWN, GLIDE AT VY. PICK A FIELD INTO WIND. FUEL ON, MIXTURE RICH, CARB HEAT, MAGS BOTH. THEN LAND STRAIGHT AHEAD.'], ['ENGINE FIRE', 'FUEL OFF, MIXTURE CUTOFF, LAND AT ONCE.'], ['STALL (BUFFET, NOSE DROPS)', 'STICK FORWARD, FULL POWER, YAW KEEPS THE WINGS LEVEL.'], ['BOUNCE', 'POWER ON AND GO AROUND. DO NOT FORCE HER DOWN.']]];
+function rfmInk(x, w = 4) { x.strokeStyle = '#1f2f4a'; x.fillStyle = '#1f2f4a'; x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]); }
+function rfmArrow(x, x1, y1, x2, y2, col = '#c4271d', w = 4, hs = 11) { const a = Math.atan2(y2 - y1, x2 - x1); x.save(); x.strokeStyle = x.fillStyle = col; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2 - Math.cos(a) * hs * 0.6, y2 - Math.sin(a) * hs * 0.6); x.stroke();
+  x.beginPath(); x.moveTo(x2, y2); x.lineTo(x2 - Math.cos(a - 0.45) * hs, y2 - Math.sin(a - 0.45) * hs); x.lineTo(x2 - Math.cos(a + 0.45) * hs, y2 - Math.sin(a + 0.45) * hs); x.closePath(); x.fill(); x.restore(); }
+function rfmCub(x, cx, cy, s, pit = 0) {   // the Cub from the side, nose right; pit = nose-up degrees. The main wheel bottom is 35 units below the centre
+  x.save(); x.translate(cx, cy); x.rotate(-pit * Math.PI / 180); x.scale(s, s); rfmInk(x, 3.2 / s + 0.4);
+  x.fillStyle = '#f2c230'; x.beginPath(); x.moveTo(-62, -5); x.lineTo(-72, -29); x.lineTo(-57, -29); x.lineTo(-44, -9); x.closePath(); x.fill(); x.stroke();   // the fin
+  x.beginPath(); x.moveTo(55, -6); x.lineTo(44, -17); x.lineTo(12, -19); x.lineTo(-24, -10); x.lineTo(-62, -5); x.lineTo(-62, 2); x.lineTo(-24, 8); x.lineTo(22, 14); x.lineTo(57, 10); x.closePath(); x.fill(); x.stroke();   // the body
+  x.fillStyle = '#cfe6f2'; x.beginPath(); x.moveTo(14, -16); x.lineTo(40, -14); x.lineTo(31, -3); x.lineTo(13, -3); x.closePath(); x.fill(); x.stroke();   // the window
+  x.lineWidth = 3; x.beginPath(); x.moveTo(8, -28); x.lineTo(24, 11); x.moveTo(36, -28); x.lineTo(28, 12); x.stroke();   // the struts
+  x.lineWidth = 7; x.beginPath(); x.moveTo(-10, -29); x.lineTo(46, -29); x.stroke();   // the wing seen edge-on
+  x.lineWidth = 5; x.strokeStyle = '#7a8794'; x.beginPath(); x.moveTo(60, -25); x.lineTo(60, 21); x.stroke();   // the prop
+  rfmInk(x, 3); x.beginPath(); x.moveTo(26, 12); x.lineTo(31, 25); x.stroke(); x.beginPath(); x.arc(31, 27, 8, 0, 6.2832); x.fill(); x.beginPath(); x.moveTo(-60, 2); x.lineTo(-58, 9); x.stroke(); x.beginPath(); x.arc(-58, 11, 3.6, 0, 6.2832); x.fill(); x.restore(); }
+function rfmCubTop(x, cx, cy, s, rud = 0) {   // from above, nose up; rud = the rudder's angle in degrees
+  x.save(); x.translate(cx, cy); x.scale(s, s); rfmInk(x, 3.4 / s + 0.4);
+  x.fillStyle = '#fbf8ee'; x.fillRect(-64, -26, 128, 24); x.strokeRect(-64, -26, 128, 24); x.fillRect(-26, 40, 52, 12); x.strokeRect(-26, 40, 52, 12);
+  x.fillStyle = '#f2c230'; x.beginPath(); x.moveTo(0, -58); x.bezierCurveTo(11, -50, 11, -20, 7, 10); x.lineTo(3, 56); x.lineTo(-3, 56); x.lineTo(-7, 10); x.bezierCurveTo(-11, -20, -11, -50, 0, -58); x.closePath(); x.fill(); x.stroke();
+  x.lineWidth = 5; x.strokeStyle = '#7a8794'; x.beginPath(); x.moveTo(-20, -62); x.lineTo(20, -62); x.stroke();
+  const a = rud * Math.PI / 180; x.strokeStyle = '#c4271d'; x.lineWidth = 6 / s * s; x.beginPath(); x.moveTo(0, 56); x.lineTo(Math.sin(a) * 18, 56 + Math.cos(a) * 18); x.stroke(); x.restore(); }
+function rfmGround(x, y, x0 = 14, x1 = KB_W - 14) { rfmInk(x, 3); x.beginPath(); x.moveTo(x0, y); x.lineTo(x1, y); x.stroke(); x.lineWidth = 2; for (let i = x0 + 6; i < x1 - 8; i += 22) { x.beginPath(); x.moveTo(i, y + 2); x.lineTo(i - 8, y + 11); x.stroke(); } }
+function rfmTxt(x, t, X, Y, f = 'bold 16px sans-serif', col = '#1f2f4a', al = 'center') { x.fillStyle = col; x.font = f; x.textAlign = al; x.fillText(t, X, Y); x.textAlign = 'left'; }
+function rfmArt(x, n, Y, H) {   // the line drawing for chapter n in the band [Y, Y + H], full page width
+  x.save(); x.beginPath(); x.rect(10, Y, KB_W - 20, H); x.clip(); x.fillStyle = '#fbf8ee'; x.fillRect(10, Y, KB_W - 20, H); x.strokeStyle = '#c9c2ac'; x.lineWidth = 2; x.strokeRect(10, Y, KB_W - 20, H); const cy = Y + H / 2;
+  if (n === 1) {   // two thumbsticks, both YAW, beside the Cub from above with its rudder swung
+    for (const [X, nm] of [[84, 'LEFT'], [428, 'RIGHT']]) { rfmInk(x, 4); x.fillStyle = '#e4dfcd'; wRR(x, X - 46, cy - 52, 92, 118, 30); x.fill(); x.stroke(); x.fillStyle = '#fbf8ee'; x.beginPath(); x.arc(X, cy - 14, 28, 0, 6.2832); x.fill(); x.stroke(); x.fillStyle = '#f2c230'; x.beginPath(); x.arc(X, cy - 14, 15, 0, 6.2832); x.fill(); x.stroke();
+      rfmArrow(x, X - 8, cy - 14, X - 40, cy - 14, '#c4271d', 4, 11); rfmArrow(x, X + 8, cy - 14, X + 40, cy - 14, '#c4271d', 4, 11); rfmTxt(x, 'YAW', X, cy + 36, 'bold 24px sans-serif', '#c4271d'); rfmTxt(x, nm + ' STICK', X, Y + H - 9, 'bold 13px sans-serif', '#556'); }
+    rfmCubTop(x, 256, cy - 6, 0.82, 22); x.save(); x.strokeStyle = '#c4271d'; x.lineWidth = 3.5; x.setLineDash([6, 6]); x.beginPath(); x.arc(256, cy - 6, 62, -2.3, -0.84); x.stroke(); x.stroke(); x.beginPath(); x.arc(256, cy - 6, 62, 3.98, 5.4); x.stroke(); x.restore();
+    rfmArrow(x, 322, cy - 56, 336, cy - 40, '#c4271d', 3.5, 10); rfmArrow(x, 190, cy - 56, 176, cy - 40, '#c4271d', 3.5, 10); rfmTxt(x, 'RUDDER: NOSE LEFT / RIGHT', 256, Y + H - 9, 'bold 13px sans-serif', '#556');
+  } else if (n === 2) {   // the prop from the front, a turning arrow, "CLEAR PROP"
+    rfmInk(x, 4); x.fillStyle = '#f2c230'; x.beginPath(); x.arc(256, cy, 52, 0, 6.2832); x.fill(); x.stroke(); x.fillStyle = '#1f2f4a'; x.beginPath(); x.arc(256, cy, 9, 0, 6.2832); x.fill();
+    x.save(); x.translate(256, cy); x.rotate(-0.5); x.fillStyle = '#7a8794'; for (const sg of [1, -1]) { x.beginPath(); x.moveTo(0, 0); x.lineTo(sg * 7, -78); x.lineTo(sg * -3, -82); x.closePath(); x.fill(); x.stroke(); } x.restore();
+    x.strokeStyle = '#c4271d'; x.lineWidth = 4; x.beginPath(); x.arc(256, cy, 88, 0.2, 2.5); x.stroke(); rfmArrow(x, 200, cy + 86, 190, cy + 82, '#c4271d', 4, 12);
+    x.fillStyle = '#fff'; rfmInk(x, 3); wRR(x, 340, Y + 20, 150, 44, 10); x.fill(); x.stroke(); rfmTxt(x, '"CLEAR PROP!"', 415, Y + 49, 'bold 20px sans-serif'); x.beginPath(); x.moveTo(350, Y + 64); x.lineTo(338, Y + 86); x.lineTo(372, Y + 64); x.fill();
+    rfmTxt(x, 'FUEL', 70, cy - 8, 'bold 22px sans-serif'); rfmTxt(x, 'ON', 70, cy + 20, 'bold 28px sans-serif', '#2a7a2a'); rfmTxt(x, 'MAGS', 440, cy + 40, 'bold 22px sans-serif'); rfmTxt(x, 'BOTH', 440, cy + 66, 'bold 24px sans-serif', '#2a7a2a');
+  } else if (n === 3) {   // roll, tail up, lift off
+    const gy = Y + H - 34; rfmGround(x, gy); rfmCub(x, 92, gy - 26.3 * 0.9, 0.9, 14.6); rfmCub(x, 256, gy - 35 * 0.9, 0.9, 0); rfmCub(x, 420, gy - 80, 0.9, 12);
+    rfmArrow(x, 150, gy - 70, 190, gy - 70, '#c4271d', 4, 11); rfmArrow(x, 314, gy - 70, 354, gy - 70, '#c4271d', 4, 11); rfmArrow(x, 400, gy - 6, 470, gy - 50, '#2a7a2a', 4, 11);
+    rfmTxt(x, '1 FULL POWER', 92, Y + 22, 'bold 15px sans-serif'); rfmTxt(x, '2 TAIL UP', 256, Y + 22, 'bold 15px sans-serif'); rfmTxt(x, '3 LIFT OFF', 420, Y + 22, 'bold 15px sans-serif'); rfmTxt(x, 'YAW HOLDS THE LINE', 256, Y + H - 9, 'bold 13px sans-serif', '#556');
+  } else if (n === 4) {   // a climb with a dashed path, a speed dial
+    x.save(); x.strokeStyle = '#8a98a6'; x.lineWidth = 3; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(20, Y + H - 28); x.lineTo(380, Y + 34); x.stroke(); x.restore(); rfmGround(x, Y + H - 14, 14, 200);
+    rfmCub(x, 270, cy - 8, 1.05, 12); rfmArrow(x, 330, cy - 50, 372, cy - 78, '#2a7a2a', 4.5, 12); rfmInk(x, 4); x.fillStyle = '#fff'; x.beginPath(); x.arc(432, cy + 28, 44, 0, 6.2832); x.fill(); x.stroke();
+    x.lineWidth = 2.5; for (let i = 0; i <= 8; i++) { const a = (-210 + i * 30) * Math.PI / 180; x.beginPath(); x.moveTo(432 + Math.cos(a) * 36, cy + 28 + Math.sin(a) * 36); x.lineTo(432 + Math.cos(a) * 43, cy + 28 + Math.sin(a) * 43); x.stroke(); }
+    x.strokeStyle = '#c4271d'; x.lineWidth = 4; x.beginPath(); x.moveTo(432, cy + 28); x.lineTo(432 + Math.cos(-1.0) * 34, cy + 28 + Math.sin(-1.0) * 34); x.stroke(); rfmTxt(x, 'VY', 432, cy + 62, 'bold 20px sans-serif', '#c4271d'); rfmTxt(x, 'CLIMB, THEN CRUISE AT ~65%', 215, Y + H - 9, 'bold 13px sans-serif', '#556', 'left');
+  } else if (n === 5) {   // the circuit from above, runway on the left
+    rfmInk(x, 3); x.fillStyle = '#6a6f78'; x.fillRect(116, Y + 30, 20, H - 60); x.fillStyle = '#fff'; for (let i = Y + 38; i < Y + H - 44; i += 24) x.fillRect(124, i, 4, 12);
+    x.strokeStyle = '#1f2f4a'; x.lineWidth = 3.5; x.setLineDash([9, 7]); x.beginPath(); x.moveTo(300, Y + 34); x.lineTo(380, Y + 34); x.lineTo(380, Y + H - 34); x.lineTo(150, Y + H - 34); x.lineTo(150, Y + H - 56); x.stroke(); x.setLineDash([]);
+    rfmArrow(x, 380, Y + 34, 380, Y + 112, '#c4271d', 4.5, 12); rfmArrow(x, 372, Y + H - 34, 290, Y + H - 34, '#c4271d', 4.5, 12); rfmArrow(x, 126, Y + H - 34, 126, Y + H - 54 - 20, '#2a7a2a', 4.5, 12);
+    rfmTxt(x, 'DOWNWIND', 405, cy - 4, 'bold 14px sans-serif', '#1f2f4a', 'center'); x.save(); x.translate(405, cy - 4); x.restore(); rfmTxt(x, 'BASE', 262, Y + H - 44, 'bold 15px sans-serif'); rfmTxt(x, 'FINAL', 98, cy + 40, 'bold 15px sans-serif', '#2a7a2a'); rfmTxt(x, 'STRIP', 126, Y + 22, 'bold 13px sans-serif', '#556');
+    rfmCubTop(x, 380, Y + 54, 0.34, 0); rfmTxt(x, 'POWER BACK + FLAPS ABEAM THE NUMBERS', 256, Y + H - 9, 'bold 12px sans-serif', '#556');
+  } else if (n === 6) {   // descent, flare, three points
+    const gy = Y + H - 30; rfmGround(x, gy); x.save(); x.strokeStyle = '#8a98a6'; x.lineWidth = 3; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(20, Y + 30); x.quadraticCurveTo(300, gy - 60, 470, gy - 24); x.stroke(); x.restore();
+    rfmCub(x, 96, Y + 74, 0.8, -4); rfmCub(x, 252, gy - 46 * 0.8 - 6, 0.8, 8); rfmCub(x, 410, gy - 26.3 * 0.9, 0.9, 14.6);
+    rfmTxt(x, '1 IDLE', 96, Y + 22, 'bold 15px sans-serif'); rfmTxt(x, '2 FLARE', 252, Y + 22, 'bold 15px sans-serif'); rfmTxt(x, '3 THREE POINTS', 410, Y + 22, 'bold 15px sans-serif'); rfmArrow(x, 410, Y + 64, 410, Y + 100, '#c4271d', 4, 11); rfmTxt(x, 'STICK BACK, TAIL DOWN', 256, Y + H - 9, 'bold 13px sans-serif', '#556');
+  } else if (n === 7) {   // a warning triangle, an engine-out glide to a field
+    rfmInk(x, 5); x.fillStyle = '#f2c230'; x.beginPath(); x.moveTo(84, cy - 62); x.lineTo(142, cy + 44); x.lineTo(26, cy + 44); x.closePath(); x.fill(); x.stroke(); rfmTxt(x, '!', 84, cy + 28, 'bold 62px sans-serif');
+    const gy = Y + H - 24; rfmGround(x, gy, 190, KB_W - 14); x.fillStyle = '#cfe3b4'; x.fillRect(340, gy - 8, 130, 8); x.save(); x.strokeStyle = '#8a98a6'; x.lineWidth = 3; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(200, Y + 38); x.lineTo(400, gy - 10); x.stroke(); x.restore();
+    rfmCub(x, 270, Y + 70, 0.8, -8); rfmTxt(x, 'ENGINE OUT: GLIDE', 340, Y + 24, 'bold 15px sans-serif'); rfmTxt(x, 'PICK A FIELD', 405, gy - 18, 'bold 13px sans-serif', '#2a6a22'); }
+  x.restore(); x.setLineDash([]); x.textBaseline = 'alphabetic'; }
+function rfmWrap(x, t, X, Y, w, lh) { const W = t.split(' '); let l = '', n = 0; for (const s of W) { if (l && x.measureText(l + ' ' + s).width > w) { x.fillText(l, X, Y + n * lh); n++; l = s; } else l = l ? l + ' ' + s : s; } if (l) { x.fillText(l, X, Y + n * lh); n++; } return n; }
+function rfmBody(x) {   // drawn straight onto the page under the tabs (y from KB_HDR)
+  const n = KB.rfm, Y0 = KB_HDR; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  if (n === 0) {
+    rfmTxt(x, 'RFM', 22, Y0 + 40, 'bold 38px sans-serif', '#1f2f4a', 'left'); rfmTxt(x, 'PA-18 SUPER CUB QUICK FLIGHT MANUAL', 22, Y0 + 64, 'bold 15px sans-serif', '#556', 'left'); rfmCub(x, 440, Y0 + 40, 0.5, 8);
+    RFM_CH.forEach((c, i) => { const Y = Y0 + 82 + i * 59; x.fillStyle = '#ece6d2'; wRR(x, 12, Y, KB_W - 24, 53, 8); x.fill(); x.strokeStyle = '#c9c2ac'; x.lineWidth = 2; x.stroke();
+      x.fillStyle = '#2a3a5a'; x.beginPath(); x.arc(44, Y + 27, 19, 0, 6.2832); x.fill(); rfmTxt(x, String(i + 1), 44, Y + 35, 'bold 22px sans-serif', '#fff'); rfmTxt(x, c[0], 76, Y + 25, 'bold 24px sans-serif', '#1a1a1a', 'left'); rfmTxt(x, c[1], 76, Y + 45, '14px sans-serif', '#555', 'left');
+      rfmTxt(x, '>', KB_W - 34, Y + 36, 'bold 28px sans-serif', '#2a3a5a', 'left'); KB.hit.push({ x: 12, y: Y, w: KB_W - 24, h: 53, id: 'rfm:' + (i + 1) }); });
+    const Y = Y0 + 82 + 7 * 59 + 4; x.fillStyle = '#fff3c4'; wRR(x, 12, Y, KB_W - 24, KB_H - Y - 14, 8); x.fill(); x.strokeStyle = '#d9a92a'; x.lineWidth = 2.5; x.stroke(); x.fillStyle = '#7a3a00'; x.font = 'bold 19px sans-serif'; x.fillText('THE THUMBSTICKS ARE YAW (RUDDER).', 26, Y + 28); x.font = '16px sans-serif'; x.fillStyle = '#5a3a10'; rfmWrap(x, 'TAP A CHAPTER. THE TRIGGER OF THE HAND HOLDING THE CLIPBOARD TURNS TO THE NEXT PAGE.', 26, Y + 52, KB_W - 52, 20);
+    return; }
+  const c = RFM_CH[n - 1], S = RFM_STEPS[n - 1]; rfmTxt(x, n + '  ' + c[0], 22, Y0 + 38, 'bold 32px sans-serif', '#1f2f4a', 'left'); rfmTxt(x, c[1], 22, Y0 + 58, 'bold 14px sans-serif', '#778', 'left');
+  const AH = n === 1 ? 175 : 220, AY = Y0 + 68; rfmArt(x, n, AY, AH); let y = AY + AH + 32;
+  for (const [h, b] of S) { if (b === 0) { x.fillStyle = '#fff3c4'; const hh = 52; wRR(x, 12, y - 22, KB_W - 24, hh, 8); x.fill(); x.fillStyle = '#7a3a00'; x.font = 'bold 15px sans-serif'; const k = rfmWrap(x, h, 22, y - 3, KB_W - 44, 19); void k; y += hh + 4; continue; }
+    x.fillStyle = '#1a1a1a'; x.font = 'bold 21px sans-serif'; x.fillText(h, 22, y, KB_W - 44); y += b ? 22 : 31; if (b) { x.fillStyle = '#444'; x.font = '16px sans-serif'; const k = rfmWrap(x, b, 22, y - 4, KB_W - 44, 19); y += k * 19 + 10; } }
+  const BY = KB_H - 50, btn = (X, t, id, on) => { x.fillStyle = on ? '#2a3a5a' : '#c9c5b8'; wRR(x, X, BY, 150, 38, 8); x.fill(); rfmTxt(x, t, X + 75, BY + 26, 'bold 20px sans-serif', on ? '#fff' : '#888'); if (on) KB.hit.push({ x: X, y: BY - 4, w: 150, h: 46, id }); };
+  btn(14, '< PREV', 'rfm:-', true); btn(181, 'INDEX', 'rfm:0', true); btn(348, 'NEXT >', 'rfm:+', n < RFM_CH.length);
+}
+window.BP_CLIP = { openClipboardTab, clipboardTab, clipboardOpen, clipboardTabs, highlightClipboardTab, setObjectiveText, getObjectiveText, onClipboardTab, setClipboardNote, clearClipboardNote, setClipboardLetter, openClipboardChapter, clipboardChapter, drawDebtLetter: (x, w, h) => stDrawLetter(x, w || 400, h || 520), readDebtLetter: () => storyReadLetter(), compassHeading: () => watchHdg() };   // v1.31.37 for the tutorial / story code and the console; Object.assign(window, BP_CLIP) so the bare names work too
+Object.assign(window, window.BP_CLIP);
 function kbBar(x, X, Y, W, f, col) { x.fillStyle = '#ddd6c4'; x.fillRect(X, Y, W, 14); x.fillStyle = col; x.fillRect(X, Y, W * clamp(f, 0, 1), 14); x.strokeStyle = '#666'; x.lineWidth = 1; x.strokeRect(X, Y, W, 14); }
 function kbVs(P) {   // book PA-18-150 speeds (mph) scaled by the square root of weight / gross; Va comes down with weight too
   const r = Math.sqrt(P.lb / WNB.GROSS_LB), q = v => Math.round(v * r);
@@ -5160,11 +5295,22 @@ function kbPerfData() {   // fuel aboard, endurance and the speeds for the weigh
   const cur = ENG.running ? Math.max(0.05, ac.power || 0) : 0;
   return { P, gal, cru: gal / burn(0.65) * 60, full: gal / burn(1) * 60, cur: cur ? gal / burn(cur) * 60 : 0, curP: cur, V: kbVs(P) };
 }
-function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
-  const E = ECO, P = WBS.plan, pg = KB.page; x.textAlign = 'left'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif';
-  if (KB_PAGES[pg] === 'CHECK') {   // v1.31.31 the Cub's checklist (the card that hung by the hand mic): the same text, drawn 1.28x so it reads at arm's length
-    x.save(); x.translate(0, 36); x.scale(KB_W / 400, KB_W / 400); cubCheckDraw(x); x.restore(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.setLineDash([]); kbTabs(x);
-  } else if (pg === 1) {
+function kbObjBody(x) {
+  const t = KB.obj.trim(); if (!t && STORY.on) { goalKbBody(x); return; }
+  x.textAlign = 'left'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif'; x.fillText('OBJECTIVES', 22, 66);
+  if (!t) { x.fillStyle = '#555'; x.font = 'bold 26px sans-serif'; x.fillText('FREE FLIGHT', 22, 130); x.font = '21px sans-serif'; rfmWrap(x, 'NO OBJECTIVE RIGHT NOW. TAKE A JOB AT A STRIP\'S BOARD, OR FLY WHEREVER YOU LIKE.', 22, 168, KB_W - 44, 28); return; }
+  x.fillStyle = '#fff3c4'; wRR(x, 14, 92, KB_W - 28, 330, 10); x.fill(); x.fillStyle = '#e8a020'; x.fillRect(14, 100, 8, 314); x.fillStyle = '#2a1a05'; x.font = 'bold 30px Georgia, serif'; rfmWrap(x, t, 38, 140, KB_W - 76, 40);
+  x.fillStyle = '#777'; x.font = '16px sans-serif'; x.fillText('THE TABS ALONG THE TOP TURN THE PAGES: TAP ONE.', 22, KB_H - 24, KB_W - 44); }
+function kbNoteBody(x) {
+  if (KB.letter) { storyKbBody(x); return; }
+  stPaper(x, KB_W, KB_H, '#f2ecd8'); x.textAlign = 'left'; x.fillStyle = '#2a2418'; x.font = 'bold 26px Georgia, serif'; x.fillText('NOTES', 22, 80); const N = KB.note;
+  if (typeof N === 'function') { x.save(); x.translate(0, 96); N(x, KB_W, KB_H - 96); x.restore(); return; }
+  x.fillStyle = '#6a5638'; x.font = (N ? '24px' : 'italic 22px') + ' Georgia, serif'; if (N) rfmWrap(x, String(N), 22, 130, KB_W - 44, 34); else x.fillText('NOTHING PINNED HERE RIGHT NOW.', 22, 130, KB_W - 44); }
+function kbBody(x) {   // every page but JOBS (that one is in kbDraw) and RFM
+  const E = ECO, P = WBS.plan, pg = KB_PAGES[KB.page]; x.textAlign = 'left'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif';
+  if (pg === 'CHECK') {   // v1.31.31 the Cub's checklist (the card that hung by the hand mic): the same text, drawn 1.28x so it reads at arm's length
+    x.save(); x.translate(0, 36); x.scale(KB_W / 400, KB_W / 400); cubCheckDraw(x); x.restore(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.setLineDash([]);
+  } else if (pg === 'W&B') {
     x.fillText('WEIGHT & BALANCE', 22, 66); const rows = wbRows(); let y = 104; x.font = '21px sans-serif';
     for (const [n, lb, arm] of rows) { x.fillStyle = (n.startsWith('BAGGAGE') && lb > WNB.BAG_MAX_LB) || n.includes('LOOSE') ? '#b8301e' : '#222'; x.fillText(n, 22, y, 300); x.textAlign = 'right'; x.fillText(lb.toFixed(0) + ' LB', 410, y); x.fillStyle = '#666'; x.fillText(arm, KB_W - 22, y); x.textAlign = 'left'; y += 28; }
     x.fillStyle = '#222'; x.fillRect(22, y - 18, KB_W - 44, 2); x.font = 'bold 24px sans-serif'; x.fillText('TOTAL', 22, y + 8); x.textAlign = 'right'; x.fillStyle = P.over ? '#b8301e' : '#222'; x.fillText(P.lb.toFixed(0) + ' / ' + WNB.GROSS_LB + ' LB', 410, y + 8);
@@ -5172,7 +5318,7 @@ function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
     x.font = '19px sans-serif'; x.fillStyle = '#444'; x.fillText('CG LIMITS +' + P.fwd.toFixed(1) + ' TO +' + WNB.AFT.toFixed(1) + ' IN   PAYLOAD LEFT ' + Math.max(0, Math.floor(WNB.GROSS_LB - P.lb)) + ' LB', 22, y + 38, KB_W - 44);
     const cy = y + 54, ch = KB_H - 58 - cy; wbChart(x, 70, cy, KB_W - 96, ch, P, 1.6);
     const [st, col] = wbStatus(P); x.fillStyle = col; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.fillText(st, KB_W / 2, KB_H - 12); x.textAlign = 'left';
-  } else if (pg === 2) {
+  } else if (pg === 'CUB') {
     x.fillText('THE CUB - MAINTENANCE', 22, 66, KB_W - 44); let y = 112; const line = (t, c = '#222', f = 'bold 22px') => { x.fillStyle = c; x.font = f + ' sans-serif'; x.fillText(t, 22, y, KB_W - 44); y += 32; };
     line('TACH ' + E.hrs.toFixed(1) + ' HRS   LANDINGS ' + E.ldg);
     line(E.svc > 100 ? '100-HOUR OVERDUE BY ' + (E.svc - 100).toFixed(1) + ' HRS' : '100-HOUR DUE IN ' + (100 - E.svc).toFixed(1) + ' HRS', E.svc > 100 ? '#b8301e' : E.svc > 95 ? '#a07010' : '#222');
@@ -5184,10 +5330,10 @@ function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
     line('FULL POWER AVAILABLE ' + Math.round(cap * 100) + '%', cap < 1 ? '#b8301e' : '#2a5a22', '20px'); line('BRAKING ' + Math.round(bk * 100) + '%', bk < 1 ? '#b8301e' : '#2a5a22', '20px');
     if (E.sink) line('LAST TOUCHDOWN ' + Math.round(E.sink * 196.85) + ' FPM', E.sink > (UPG.tyres ? 2.4 : 2.0) ? '#b8301e' : '#444', '20px');
     x.fillStyle = '#666'; x.font = '17px sans-serif'; x.fillText('SERVICE, OIL, TYRES + REPAIRS: THE HOME HANGAR CATALOG', 22, KB_H - 16, KB_W - 44);
-  } else if (pg === 6) { goalKbBody(x); kbTabs(x);   // v1.16.0 the goal
-  } else if (pg === 5) { journalKbBody(x); kbTabs(x);   // v1.01 the journal
-  } else if (pg === 4) { storyKbBody(x); kbTabs(x);   // v0.99 the bank's letter
-  } else if (pg === 3) {
+  } else if (pg === 'OBJECTIVES') { kbObjBody(x);   // v1.31.37 the objective line (setObjectiveText), else the story goal page (v1.16.0), else FREE FLIGHT
+  } else if (pg === 'LOG') { journalKbBody(x);   // v1.01 the journal
+  } else if (pg === 'NOTE') { kbNoteBody(x);   // v1.31.37 the note slot (the debt letter went to the cabin desk)
+  } else if (pg === 'PERF') {
     const D = kbPerfData(), V = D.V; x.fillText('PERFORMANCE', 22, 66); let y = 108; const line = (t, c = '#222', f = 'bold 22px') => { x.fillStyle = c; x.font = f + ' sans-serif'; x.fillText(t, 22, y, KB_W - 44); y += 31; };
     line('WEIGHT ' + D.P.lb.toFixed(0) + ' LB' + (D.P.over ? ' - OVER GROSS' : ''), D.P.over ? '#b8301e' : '#222');
     line('FUEL ' + D.gal.toFixed(1) + ' GAL' + (UPG.tank ? ' (WITH AUX)' : ''), D.gal < 4 ? '#b8301e' : '#222');
@@ -5201,14 +5347,15 @@ function kbBody(x) {   // pages 2-4 (page 1 is the jobs list below)
   }
 }
 function kbKey() {   // what each page shows, rounded so the canvas only redraws when something you can read changed
-  const E = ECO, P = WBS.plan, pg = KB.page;
-  if (KB_PAGES[pg] === 'CHECK') return 'C' + (renderer.xr.isPresenting ? 1 : 0);   // v1.31.31 a fixed page (the tabs show the VR hint)
-  if (pg === 1) return WBS.key + '|' + (renderer.xr.isPresenting ? 1 : 0);
-  if (pg === 2) return [E.hrs.toFixed(1), E.svc.toFixed(1), E.oil.toFixed(1), Math.round(E.tyre * 100), Math.round(E.brake * 100), Math.round(E.gear * 100), Math.round(E.eng * 100), E.seized, E.ldg, Math.round(E.sink * 196.85), renderer.xr.isPresenting].join('|');
-  if (pg === 6) return GOAL.kbk + '|' + MH.key + (STORY.on ? '' : 'F');
-  if (pg === 5) return 'J' + STORY.log.length + '|' + storyDay() + '|' + DISC.n + '|' + clueGot().length;
-  if (pg === 4) return 'N' + storyOwed() + '|' + storyLeft() + '|' + STORY.snow + '|' + renderer.xr.isPresenting;
-  if (pg === 3) { const D = kbPerfData(); return [P.lb.toFixed(0), D.gal.toFixed(1), Math.floor(D.cru), Math.floor(D.cur), Math.round(D.curP * 100), renderer.xr.isPresenting, GFX.wx ? wxMetar() + wxTrend() : 0].join('|'); }
+  const E = ECO, P = WBS.plan, pg = KB_PAGES[KB.page], xr = renderer.xr.isPresenting ? 1 : 0;
+  if (pg === 'CHECK') return 'C' + xr;   // v1.31.31 a fixed page (the tabs show the VR hint)
+  if (pg === 'RFM') return 'R' + KB.rfm + '|' + xr;
+  if (pg === 'W&B') return WBS.key + '|' + xr;
+  if (pg === 'CUB') return [E.hrs.toFixed(1), E.svc.toFixed(1), E.oil.toFixed(1), Math.round(E.tyre * 100), Math.round(E.brake * 100), Math.round(E.gear * 100), Math.round(E.eng * 100), E.seized, E.ldg, Math.round(E.sink * 196.85), xr].join('|');
+  if (pg === 'OBJECTIVES') return KB.obj ? 'O' + KB.obj : GOAL.kbk + '|' + MH.key + (STORY.on ? '' : 'F') + '|' + xr;
+  if (pg === 'LOG') return 'J' + STORY.log.length + '|' + storyDay() + '|' + DISC.n + '|' + clueGot().length;
+  if (pg === 'NOTE') return 'N' + KB.letter + '|' + (typeof KB.note === 'function' ? performance.now() | 0 : KB.note) + '|' + (KB.letter ? storyOwed() + '|' + storyLeft() + '|' + STORY.snow : '') + '|' + xr;
+  if (pg === 'PERF') { const D = kbPerfData(); return [P.lb.toFixed(0), D.gal.toFixed(1), Math.floor(D.cru), Math.floor(D.cur), Math.round(D.curP * 100), xr, GFX.wx ? wxMetar() + wxTrend() : 0].join('|'); }
   return '';
 }
 function kbStatus() {   // v1.18.0 the lines that left the wrist watch: fuel, engine / speed, clock / warnings / the board you're at
@@ -5216,9 +5363,12 @@ function kbStatus() {   // v1.18.0 the lines that left the wrist watch: fuel, en
   return [`FUEL ${(fuel / FUEL_MAX * 100).toFixed(0)}% ${(fuel / 3.785).toFixed(1)} GAL${UPG.tank ? ' +' + (UPG.aux / 3.785).toFixed(1) + ' AUX' : ''}${FUELP.on ? ' FILLING' : ''}  -  ` + (mode === 'plane' ? `ENG ${ENG.running ? 'RUN ' + Math.round(ENG.rpm / 50) * 50 : ENG.cranking ? 'CRANK' : 'OFF'}  ${Math.round(kt)} KT` : 'ON FOOT') + '  -  ' + dayClock(),
     [ecoWarn(), repLine()].filter(Boolean).join('  -  ')]; }
 function kbDraw() {
-  if (KB.page) { const k = 'P' + KB.page + '|' + kbKey(); if (k === KB.key) return; KB.key = k; const x = KB.x; x.fillStyle = '#f4f1e6'; x.fillRect(0, 0, KB_W, KB_H); kbTabs(x); kbBody(x); texDirty(KB.t); return; }
-  const L = kbLines(), ST = kbStatus(), k = DLV.cash + '|' + JSON.stringify(L) + ST.join() + renderer.xr.isPresenting; if (k === KB.key) return; KB.key = k;
-  const x = KB.x; x.fillStyle = '#f4f1e6'; x.fillRect(0, 0, KB_W, KB_H); x.fillStyle = '#c9d6e8'; for (let y = 96; y < KB_H; y += 34) x.fillRect(0, y, KB_W, 1.5); kbTabs(x);
+  const nm = KB_PAGES[KB.page], tk = KB_PAGES.length + '|' + (Object.keys(KB.glow).length ? Math.floor(performance.now() / 110) + Object.keys(KB.glow).join() : 0);   // v1.31.37 the tab strip's own key: the glow pulses
+  if (nm !== 'JOBS') { const k = 'P' + nm + '|' + tk + '|' + kbKey(); if (k === KB.key) return; KB.key = k; const x = KB.x; x.fillStyle = '#f4f1e6'; x.fillRect(0, 0, KB_W, KB_H); KB.hit.length = 0;
+    if (nm === 'RFM') rfmBody(x); else { x.save(); x.translate(0, KB_OFF); x.scale(1, (KB_H - KB_OFF) / KB_H); kbBody(x); x.restore(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.setLineDash([]); }
+    kbTabs(x); texDirty(KB.t); return; }
+  const L = kbLines(), ST = kbStatus(), k = DLV.cash + '|' + JSON.stringify(L) + ST.join() + renderer.xr.isPresenting + tk; if (k === KB.key) return; KB.key = k;
+  const x = KB.x; x.fillStyle = '#f4f1e6'; x.fillRect(0, 0, KB_W, KB_H); KB.hit.length = 0; x.save(); x.translate(0, KB_OFF); x.scale(1, (KB_H - KB_OFF) / KB_H); x.fillStyle = '#c9d6e8'; for (let y = 96; y < KB_H; y += 34) x.fillRect(0, y, KB_W, 1.5);
   x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1a1a1a'; x.font = 'bold 30px sans-serif'; x.fillText('JOBS', 22, 60); x.textAlign = 'right'; x.fillStyle = '#1e6a2a'; x.fillText('$' + DLV.cash.toLocaleString('en-US'), KB_W - 22, 60); x.textAlign = 'left';
   x.font = 'bold 14px sans-serif'; x.fillStyle = '#334'; x.fillText(ST[0], 22, 76, KB_W - 40); if (ST[1]) { x.fillStyle = '#a0401e'; x.fillText(ST[1], 22, 91, KB_W - 40); }   // v1.18.0 (was on the watch)
   if (!L.length) { x.fillStyle = '#555'; x.font = 'bold 26px sans-serif'; x.fillText('NO JOBS', 22, 140); x.font = '22px sans-serif'; x.fillText('TAKE ONE AT A STRIP\'S', 22, 180); x.fillText('JOB BOARD (GOLD ON THE MAP)', 22, 210); }
@@ -5231,13 +5381,14 @@ function kbDraw() {
     x.fillStyle = '#333'; x.font = F(19); x.fillText(e.pcs, 40, Y + o(124), KB_W - 58);
     x.fillStyle = e.sp ? '#8a1a6a' : '#333'; x.font = 'bold ' + F(21); x.fillText((e.sp ? { fragile: 'FRAGILE ', perish: 'PERISHABLE ', live: 'LIVE ' }[e.sp] : '') + e.due, 40, Y + o(154), KB_W - 70 - rw);
     x.fillStyle = e.warn ? '#b8301e' : '#2a5a22'; x.font = 'bold ' + F(20); x.fillText(e.st, 40, Y + o(184), KB_W - 58); });
-  texDirty(KB.t);
+  x.restore(); x.textBaseline = 'alphabetic'; x.textAlign = 'left'; kbTabs(x); texDirty(KB.t);
 }
 function updateKb() {
   if (KB.desk && !renderer.xr.isPresenting) { camera.add(KB.m); KB.m.position.set(0.0, -0.02, -0.32); KB.m.rotation.set(0, 0, 0); KB.m.scale.setScalar(1.15); return; }
   if (KB.desk) kbHome();
   if (!KB.g) return;
-  { const gp = KB.g.userData.src?.gamepad; if (gp && pressedEdge(gp, 0, 'kbT')) { kbPage(1); hap(KB.g, 0.25, 10); } }   // v0.64 trigger of the hand holding it = next page
+  { const gp = KB.g.userData.src?.gamepad; if (gp && pressedEdge(gp, 0, 'kbT')) { kbPage(1); hap(KB.g, 0.25, 10); } }
+  kbPoke();   // v1.31.37 a fingertip of the other hand taps a tab   // v0.64 trigger of the hand holding it = next page
   const sx = paperSx(KB.g);   // v0.77.3 pinched at its lower-left (left hand) / lower-right (right hand) corner, the page clear of the hand
   scene.add(KB.m); KB.m.scale.setScalar(KB_HOLD_S);
   paperHeld(KB.g, sx < 0 ? 'kbL' : 'kbR', _cm).decompose(KB.m.position, KB.m.quaternion, _ppS); KB.m.scale.setScalar(KB_HOLD_S);   // v0.77.8 the clipboard turns 1:1 with your hand (no billboard)
@@ -12743,7 +12894,7 @@ function storyTick(dt) {
       const gp = g.userData.src?.gamepad; if (gp && pressedEdge(gp, 0, 'stT') && H.pages > 1) { STORY.page = (STORY.page + 1) % H.pages; sfx('tick'); HX.pulse(g, 0.25, 10, 'ui'); } }
     else { camera.getWorldDirection(_sbD); H.pg.position.copy(_sbC).addScaledVector(_sbD, 0.42); H.pg.position.y -= 0.03; H.pg.quaternion.copy(camera.getWorldQuaternion(_stQ)); if (hyp(_sbC.x - H.rest[0], _sbC.z - H.rest[2]) > 4) storyPut(); }
     storyRead(H); }
-  if (KB.page === 4 && (KB.g || KB.desk) && !STORY.read.letter) { STORY.read.letter = 1; storyLog('Valley Credit\'s letter: Walt\'s note, $40,000, due before the first snow.'); say('THE NOTE: $40,000 BEFORE THE FIRST SNOW. FLY THE VALLEY\'S JOBS - CHALK THE PAYMENTS ON WALT\'S BOARD IN THE HANGAR'); }
+  if (KB.letter && KB_PAGES[KB.page] === 'NOTE' && (KB.g || KB.desk)) storyReadLetter();   // v1.31.37 only when the letter is on the clipboard (setClipboardLetter(true)); the cabin desk calls storyReadLetter() itself
 }
 const _stQ = new THREE.Quaternion();
 function storyRead(H) { act3Read(H); if (H.id === 'log' && STORY.page === H.pages - 1 && !STORY.read.log) { STORY.read.log = 1; storyLog('Walt\'s logbook, the last page: "Still looking. North ice."'); say('"STILL LOOKING. NORTH ICE." - DAD WAS STILL SEARCHING FOR HIS OWN FATHER, GORDON'); }
@@ -12770,7 +12921,8 @@ function storySnow() { STORY.snow = true; STORY.act = Math.max(STORY.act, 2); co
   stItem('photo', [X0 - 4.3, y0 + 0.09, Z0 - 0.12, Math.PI / 2 - 0.35], mergeGeometries([['b', 0.012, 0.18, 0.14, 0, 0, 0, 0x3a2a1a], ['b', 0.004, 0.16, 0.12, 0.007, 0, 0, 0xd8ccb0]].map(partGeo)).rotateZ(-0.12), 0.26, 0.325, 512, 640, 1, (x) => stDrawPhoto(x));
   stFace(SITEMS[SITEMS.length - 1], stDrawPhoto, 0.12, 0.15, 0.0095, -0.12); }
 // ---- the clipboard's 5th page: the bank's letter ----
-function storyKbPages() { KB_PAGES = STORY.on ? ['JOBS', 'W&B', 'CUB', 'PERF', 'NOTE', 'LOG', 'GOAL', 'CHECK'] : ['JOBS', 'W&B', 'CUB', 'PERF', 'CHECK']; if (KB.page >= KB_PAGES.length) KB.page = 0; KB.key = ''; }
+function storyReadLetter() { if (STORY.read.letter) return; STORY.read.letter = 1; storyLog('Valley Credit\'s letter: Walt\'s note, $40,000, due before the first snow.'); say('THE NOTE: $40,000 BEFORE THE FIRST SNOW. FLY THE VALLEY\'S JOBS - CHALK THE PAYMENTS ON WALT\'S BOARD IN THE HANGAR'); }   // v1.31.37 the letter's first read (was inline on the clipboard's NOTE page); the cabin desk calls this when the letter is read there
+function storyKbPages() { kbSetPages(STORY.on); }   // v1.31.39 named tabs (see kbPagesFor)
 function storyKbBody(x) { stDrawLetter(x, KB_W, KB_H, 76); x.fillStyle = '#7a3020'; x.font = 'bold 21px sans-serif'; x.fillText('OWED $' + storyOwed().toLocaleString('en-US') + ' - ' + (STORY.snow && !STORY.ext ? 'THE SNOW IS HERE' : stDays(storyLeft()) + ' LEFT') + ' - PAID $' + STORY.paid.toLocaleString('en-US'), 22, KB_H - 18, KB_W - 44); }
 // ---- start, show, save ----
 function storyShow() { golReset(); const on = STORY.on; SB.desk.visible = SB.m.visible = on; for (const it of SITEMS) it.m.visible = on; storyKbPages(); STORY.key = ''; if (typeof CB !== 'undefined') clueShow(); if (typeof A2 !== 'undefined') act2Show(); if (typeof A3 !== 'undefined') act3Show(); }
@@ -12779,8 +12931,8 @@ function storyBegin() {   // a brand-new story game: up in Walt's hangar, a late
   for (const S of DLV_STRIPS) DLV.offers[S.id] = []; DLV.seq = 1; dlvInit(false); for (const S of DLV_STRIPS) S.key = '';
   if (GFX.dayl > 0) DAY.h = 8.25; updateDay(0);
   const x = HANGAR.x - 1.6, z = HANGAR.z + 0.4; footRig.position.set(x, groundY(x, z) + EYE, z); footRig.rotation.set(0, Math.PI / 2, 0); bodyYaw = Math.PI / 2; lookYaw = lookPitch = 0;
-  KB.page = 4; storyLog('Walt\'s hangar, Home Strip. The Cub, the debt, and a search he never finished.');
-  say('WALT\'S HANGAR, HOME STRIP. THE GOAL PAGE (TAB 7) ON YOUR CLIPBOARD SAYS WHAT TO DO NEXT AND WHERE'); saveSoon(); }
+  KB.page = Math.max(0, KB_PAGES.indexOf('OBJECTIVES')); KB.rfm = 0; KB.key = ''; storyLog('Walt\'s hangar, Home Strip. The Cub, the debt, and a search he never finished.');
+  say('WALT\'S HANGAR, HOME STRIP. THE OBJECTIVES TAB ON YOUR CLIPBOARD SAYS WHAT TO DO NEXT AND WHERE'); saveSoon(); }
 function storySave() { return STORY.on ? { on: 1, act: STORY.act, paid: STORY.paid, fee: STORY.fee, gh: Math.round(STORY.gh * 1000) / 1000, ext: STORY.ext, snow: STORY.snow ? 1 : 0, read: STORY.read, log: STORY.log, pays: STORY.pays, said: STORY.said } : { on: 0 }; }
 function storyLoad(d) {   // older saves (no story field) and free-play saves stay free play
   const n = (v, a, b, def) => isFinite(+v) && v !== null ? clamp(+v, a, b) : def;
@@ -13353,7 +13505,7 @@ function mhMap(x, X, Z, F) { if (!MH) return; const T = mhTgt(); if (!T) return;
   x.save(); x.lineWidth = 3; x.strokeStyle = '#2a6a5a'; x.setLineDash([4, 3]); x.beginPath(); x.arc(px, py, 12, 0, 6.283); x.stroke(); x.setLineDash([]); x.fillStyle = '#2a6a5a'; x.beginPath(); x.moveTo(px, py - 6); x.lineTo(px + 5, py); x.lineTo(px, py + 6); x.lineTo(px - 5, py); x.closePath(); x.fill();
   x.font = 'bold 13px ' + F; x.fillText('dr kane ' + T.k + '/5', px, py - 20); x.restore(); }
 goalKbBody = (o => function (x) { if (STORY.on) return o(x);   // free play: the page says so, with her side job under it
-  const W = KB_W - 44; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif'; x.fillText('GOAL', 22, 66);
+  const W = KB_W - 44; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif'; x.fillText('OBJECTIVES', 22, 66);
   x.textAlign = 'right'; x.fillStyle = '#6a6a6a'; x.font = '17px sans-serif'; x.fillText('FREE PLAY', KB_W - 22, 66); x.textAlign = 'left';
   x.fillStyle = '#1e3a6a'; x.font = 'bold 25px sans-serif'; let y = golWrap(x, 'FREE FLIGHT - FLY THE BOARDS, FILL THE MAP', 22, 108, W, 31, 3) + 12;
   y = mhKbBox(x, y, W); if (MH.st >= 5) { x.fillStyle = '#2a5a3a'; x.font = 'italic 18px sans-serif'; golWrap(x, 'Dr Kane\'s moose study is supplied: Moosehide Hill stays open, with work on her board.', 22, y + 10, W, 24, 3); } })(goalKbBody);
@@ -13382,7 +13534,7 @@ function golTick(dt) {
 // ---- the clipboard's GOAL page ----
 function golWrap(x, t, X, Y, w, lh, max) { const W = t.split(' '); let l = '', n = 0; for (const s of W) { if (l && x.measureText(l + ' ' + s).width > w) { if (++n >= max) { x.fillText(l + '...', X, Y + (n - 1) * lh); return Y + n * lh; } x.fillText(l, X, Y + (n - 1) * lh); l = s; } else l = l ? l + ' ' + s : s; } x.fillText(l, X, Y + n * lh); return Y + (n + 1) * lh; }
 function goalKbBody(x) {
-  const G = GOAL, W = KB_W - 44; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif'; x.fillText('GOAL', 22, 66);
+  const G = GOAL, W = KB_W - 44; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1a1a1a'; x.font = 'bold 32px sans-serif'; x.fillText('OBJECTIVES', 22, 66);
   x.textAlign = 'right'; x.fillStyle = '#6a6a6a'; x.font = '17px sans-serif'; x.fillText(G.st >= 16 ? 'STORY COMPLETE' : 'STEP ' + (G.dn + 1) + ' OF 16', KB_W - 22, 66); x.textAlign = 'left';
   x.fillStyle = '#1e3a6a'; x.font = 'bold 25px sans-serif'; let y = golWrap(x, G.txt, 22, 108, W, 31, 4) + 2;
   if (G.has && G.dst >= 0) { x.fillStyle = '#e2eaf6'; x.fillRect(14, y, KB_W - 28, 104); x.strokeStyle = '#7a90b8'; x.lineWidth = 2; x.strokeRect(14, y, KB_W - 28, 104);
@@ -15974,6 +16126,25 @@ function wpDrag(o, d) {   // the handle follows the aim: the panel's grab point 
   _uD2.copy(_uP).sub(_uE); const L = _uD2.length(); if (L < 0.3 || L > 2.5) _uP.copy(_uE).addScaledVector(_uD2, Math.max(0.3, Math.min(2.5, L)) / Math.max(L, 1e-4));
   xrOffset.updateWorldMatrix(true, false); xrOffset.worldToLocal(_uP); WP.root.position.lerp(_uP, 0.6); WP.root.quaternion.identity(); WP.root.scale.setScalar(1); }
 function wpDragEnd() { const D = UIP.drag; if (!D) return; WP.hRel = performance.now(); WP.hMove = D.mv; UIP.drag = null; }
+// ---- v1.31.39 the pointer on the world's poke surfaces: the job boards, the shop catalogs, the hangar catalog's service + parts pages, the red emergency signs, Walt's story board and the held clipboard.
+// Each has the same action as its fingertip poke (which still works); the aim ray picks it, the same latch + press lock + target ring apply. The free hand shows the pointing pose only while the aim is on one.
+const _uSf = new THREE.Vector3(), _sfP = new THREE.Vector3(); UIP.sf = [null, null];
+const sfFree = i => grips[i] !== KB.g && grips[i] !== CAT.g;
+UIP.SF = [
+  { n: 'jobs', max: 6, hw: JB_PW / 2, hh: JB_PH / 2, cw: JB_W, ch: JB_H, m: null, S: null, on(i) { const S = DLV.nearS; if (!S || mode !== 'foot' || !sfFree(i)) return false; this.S = S; this.m = S.m; return true; },
+    act(i, u, v) { const r = Math.floor((v - 54) / 86); if (r >= 0 && r < 3 && v - 54 - r * 86 < 80) { jbAccept(this.S, r); return true; } return false; } },
+  ...[0, 1].map(p => ({ n: 'scat' + p, max: 6, hw: 0.1, hh: 0.1, cw: SCAT.W, ch: SCAT.H, m: null, B: null, p, on(i) { if (mode !== 'foot' || !sfFree(i)) return false; let B = null; for (const o of SCAT.all) if (o.d < 4 && (!B || o.d < B.d)) B = o; if (!B) return false; this.B = B; this.m = B.m[this.p]; this.hw = B.PW / 2; this.hh = B.PH / 2; return true; },
+    act(i, u, v) { return scatHit(this.B, this.p, u, v, grips[i]); } })),
+  { n: 'svc', max: 6, hw: 0.1, hh: 0.1, cw: SVB_W, ch: SVB_H, m: null, F: null, B: null, on(i) { const F = ECO.near; if (!F || ECO.nearD > 4.5 || mode !== 'foot' || !sfFree(i)) return false; this.F = F; this.B = F.B; this.m = F.B.m; this.hw = F.B.PW / 2; this.hh = F.B.PH / 2; return true; },
+    act(i, u, v) { const B = this.B, r = Math.floor((v - B.r0) / B.rh); if (r >= 0 && r < B.rows.length && u > SVB_W - 170) { ecoDo(this.F, r); return true; } return false; } },
+  { n: 'parts', max: 6, hw: 0.1, hh: 0.1, cw: SVB_W, ch: SVB_H, m: null, on(i) { if (UPB.d > 4 || mode !== 'foot' || !sfFree(i)) return false; this.m = UPB.m; this.hw = UPB.PW / 2; this.hh = UPB.PH / 2; return true; },
+    act(i, u, v) { const r = Math.floor((v - UPB.r0) / UPB.rh); if (r >= 0 && r < UPB.rows.length && u > SVB_W - 170) { upgDo(r); return true; } return false; } },
+  { n: 'sign', max: 6, hw: EMG_PW / 2, hh: EMG_PH / 2, cw: 1, ch: 1, m: null, s: null, on(i) { if (mode !== 'foot' || !sfFree(i)) return false; camera.getWorldPosition(_sfP); let b = null, bd = 36; for (const g of EMG_SIGNS) { const d = (g.x - _sfP.x) ** 2 + (g.z - _sfP.z) ** 2; if (d < bd) { bd = d; b = g; } } if (!b) return false; this.s = b; this.m = b.m; return true; },
+    act() { emgSignAct(this.s.S); return true; } },
+  { n: 'board', max: 6, hw: SB.W / 2, hh: SB.H / 2, cw: 1024, ch: 640, m: null, on(i) { if (!STORY.near || !sfFree(i)) return false; this.m = SB.m; return true; },
+    act(i, u, v) { if (v > 444 && v < 520) { const b = Math.floor((u - 44) / 290); if (b >= 0 && b < 3 && (u - 44) % 290 < 260) { storyPay(b); return true; } } return false; } },
+  { n: 'clip', max: 2, hw: 0.075, hh: 0.103, cw: KB_W, ch: KB_H, m: null, on(i) { if (!KB.g || !KB.m.visible || !KB.paper || grips[i] === KB.g || !renderer.xr.isPresenting || (mode === 'plane' && (ac.out.V || 0) > 3)) return false; this.m = KB.paper; return true; },
+    act(i, u, v) { return kbTapAt(u, v); } }];
 function uipTick() {
   if (UIP.touch) { for (let i = 0; i < 2; i++) { UIP.P[i] = false; UIP.hk[i] = -1; UIP.toc[i] = 0; UIP.kind[i] = ''; UIP.edge[i] = false; if (UIP.dot[i].visible) UIP.dot[i].visible = false; if (UIP.tg[i].visible) UIP.tg[i].visible = false; } return; }   // the legacy fingertip pokes (tests): the old behaviour whole
   const brk = GDE.BOOK, bookOn = mode === 'foot' && brk.visible && !!GDE.F[15] && GDE.F[8] === 0;
@@ -15984,7 +16155,10 @@ function uipTick() {
     else { const v = gp?.buttons[0]?.value ?? 0, pd = !!gp?.buttons[0]?.pressed; pr = pr ? (v > UIP.TRIG_OFF || pd) : (v >= UIP.TRIG_ON || pd); pv = pd ? 1 : v; }
     UIP.edge[i] = pr && !UIP.pr[i]; UIP.pr[i] = pr; const pulling = pr || pv > 0.12;
     const poker = !!st && st.right === !GFX.hand, book = bookOn && GDE.F[15] !== i + 1 && GDE.PICK[i] < 0;
-    const want = !!st && st.vis && (st.mode === 'free' || st.mode === 'tracked') && ((pmOn && (poker || pmOn === SETP)) || (SETP.open && SETP.vrp && poker) || (pillOn && poker) || book);
+    let sfB = null, sfT = 3; UIP.sf[i] = null;   // v1.31.37 a world surface under the aim (a wider margin once the hand already points, so it does not flicker at an edge)
+    if (st && st.vis && (st.mode === 'free' || st.mode === 'tracked') && !UIP.drag && !pmOn && !book && uipRay(i, st, _uO, _uD)) { const mg = UIP.P[i] ? 0.2 : 0.03;
+      for (const f of UIP.SF) { if (!f.on(i)) continue; const t = uipHit(f.m, _uO, _uD, f.hw + mg, f.hh + mg, _uC); if (t >= 0 && t < f.max && t < sfT) { sfT = t; sfB = f; _uSf.copy(_uC); } } }
+    const want = !!st && st.vis && (st.mode === 'free' || st.mode === 'tracked') && ((pmOn && (poker || pmOn === SETP)) || (SETP.open && SETP.vrp && poker) || (pillOn && poker) || book || !!sfB);
     UIP.P[i] = want; UIP.hk[i] = -1; UIP.toc[i] = 0; UIP.kind[i] = '';
     const tg = UIP.tg[i]; if (!want) { if (dot.visible) dot.visible = false; if (tg.visible) tg.visible = false; if (UIP.drag && UIP.drag.i === i) wpDragEnd(); UIP.lat[i].k = ''; continue; }
     // the dot: ON the fingertip (the contact point), drawn on top of the hand, a constant look at any distance
@@ -15997,10 +16171,11 @@ function uipTick() {
     if (pmOn === WP && WP.h && poker) { const t = uipHit(WP.h, _uO, _uD, 0.03, 0.03, _uC); if (t >= 0 && t < bt + 0.02 && Math.hypot(_uC.x, _uC.y) <= 0.03) { bt = Math.min(bt, t); _uH.copy(_uC); kind = 'handle'; hm = WP.h; } }   // v1.31.28 the round handle under the panel (a 3 cm target for a 1.7 cm disc)
     if (pillOn && poker) { const t = uipHit(WBTN.m, _uO, _uD, 0.04, 0.02, _uC); if (t >= 0 && t < bt) { bt = t; _uH.copy(_uC); kind = 'pill'; hm = WBTN.m; } }
     if (book) { const k = GDE.TABS.rayAt(_uO, _uD); if (k > 0) { const R = GDE.TABS.RH; if (R[5] < bt) { bt = R[5]; kind = k === 1 ? 'tab' : 'toc'; hm = brk; _uH.set(R[2], R[3], R[4]); UIP.hk[i] = k === 1 ? R[1] : -1; UIP.toc[i] = k === 2 ? R[1] : 0; } } }
+    if (sfB && sfT < bt) { bt = sfT; _uH.copy(_uSf); kind = 'sf'; hm = sfB.m; U = (_uH.x / (2 * sfB.hw) + 0.5) * sfB.cw; V = (0.5 - _uH.y / (2 * sfB.hh)) * sfB.ch; UIP.sf[i] = sfB; }
     UIP.kind[i] = kind; UIP.t[i] = bt;
     // v1.31.28 the aim is LATCHED while the trigger is not being pulled: pulling the trigger tips the controller, so the press goes to what was under the aim as the pull began (inside LATCH_S), not wherever the aim drifted to by the time it clicked
     const lat = UIP.lat[i], now = performance.now();
-    if (!pulling) { lat.k = kind; lat.U = U; lat.V = V; lat.hk = UIP.hk[i]; lat.toc = UIP.toc[i]; lat.hm = hm; lat.t = now; if (kind) lat.p.copy(_uH); }
+    if (!pulling) { lat.k = kind; lat.U = U; lat.V = V; lat.hk = UIP.hk[i]; lat.toc = UIP.toc[i]; lat.sf = UIP.sf[i]; lat.hm = hm; lat.t = now; if (kind) lat.p.copy(_uH); }
     let useLat = UIP.edge[i] && lat.k && now - lat.t < UIP.LATCH_S * 1000;
     if (useLat) { lat.hm.updateWorldMatrix(true, false); _uP.copy(lat.p).applyMatrix4(lat.hm.matrixWorld).sub(_uO); const al = _uP.dot(_uD); useLat = al > 0 && _uP.addScaledVector(_uD, -al).length() < UIP.LATCH_R; }   // ...but only if the aim is still near that spot (a different spot picked on purpose wins)
     if (!kind) { if (tg.visible) tg.visible = false; if (!useLat) continue; }
@@ -16009,11 +16184,12 @@ function uipTick() {
       const dist = _uE.distanceTo(_uP); tg.position.copy(_uP).lerp(_uE, 0.004 / Math.max(dist, 0.05)); camera.getWorldQuaternion(tg.quaternion); tg.scale.setScalar(Math.max(UIP.DOT_R * 1.7, UIP.DOT_K * dist) * (pr ? 0.8 : 1)); tg.visible = true; }
     // the press
     if (UIP.edge[i] && uipOk(i, 'trig')) {
-      if (useLat) { kind = lat.k; U = lat.U; V = lat.V; UIP.hk[i] = lat.hk; UIP.toc[i] = lat.toc; hm = lat.hm; _uH.copy(lat.p); }
+      if (useLat) { kind = lat.k; U = lat.U; V = lat.V; UIP.hk[i] = lat.hk; UIP.toc[i] = lat.toc; UIP.sf[i] = lat.sf; hm = lat.hm; _uH.copy(lat.p); }
       uipMark(i, 'trig');
       if (kind === 'wp' || kind === 'board') { (kind === 'wp' ? wpPokeUV : setpPokeUV)(U, V, i); }
       else if (kind === 'pill') { SETP.wArm = false; setpOpen(!SETP.open, false); if (grips[i]) HX.pulse(grips[i], 0.5, 18, 'ui'); }
       else if (kind === 'handle') { if (WP.det && now - (WP.hRel || 0) < 450 && (WP.hMove || 0) < 0.03) { wpAttach(); WP.hRel = 0; sfx('click'); } else { camera.getWorldPosition(_uE); WP.h.getWorldPosition(_uP); UIP.drag = { i, t0: Math.max(0.25, Math.min(2.2, _uE.distanceTo(_uP))), hd0: Math.max(0.15, _uE.distanceTo(_uO)), mv: 0, p0: null }; sfx('pick'); } if (grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); }
+      else if (kind === 'sf') { const f = UIP.sf[i]; if (f && f.on(i) && f.act(i, U, V) && grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); }
       else if (kind === 'tab') { if (GDE.TABS.lock() <= 0) { GDE.TABS.TST[2]++; GDE.TABS.fire(UIP.hk[i], i); } }
       else if (kind === 'toc') { if (GDE.TABS.lock() <= 0) GDE.TABS.page(UIP.toc[i], i); } }
     else if (pr && kind === 'wp' && V > 46 && V < 106) {   // slide the pressed aim along the tab strip: each new tab opens without releasing
