@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.55 – Tutorial round 3, stage 2d: M – strap in the box
+
+Neil (pt409u "Add: M: Strap in the box"; brief round3.md M). No restart; no new save keys (STORY.said.tut.bx gains the values 'irma' and 'cubu'; 'cub' is now saved too).
+
+- After Irma's talk, **Dad's box sits on her table** at Dry Fork (she now says so). Take it (grab / point, desktop E), carry it to the **Cub's back seat** (a ghost shows where; trigger / 0.9 s there, desktop E by the Cub; climbing in with it does the same) - or the truck, as before.
+- On the seat the rear **seat belt** is shown undone: **"Strap in the box"** - grab the buckle and pull it across (the existing strap mechanic; desktop `/`). The belt lies over the box's top. Then: fly it home, take it out of the Cub, carry it to the cabin bench, red tab, torch (left chest), knife (right chest).
+- A save from before with the box already flown home keeps it in the Cub.
+- q40 (A–O) plays M through the table, the seat, the strap and the bench (89 checks).
+
 ## v1.31.54 – Tutorial round 3, stage 2c: Pete talks you round the circuit (chapter I)
 
 Neil (brief tut-brief/round3.md, I). No restart, no new save keys (the circuit progress is in memory only).
