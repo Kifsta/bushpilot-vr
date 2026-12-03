@@ -2,7 +2,7 @@
 
 v0.45 is just the Super Cub, the valley and the paper map. There is no wind, weather, survival, combat, loot or story. The full game (v0.44) is tag `v0.44-full` and branch `full-game`.
 
-A new game starts **on foot beside the Cub** at the cabin strip. Climb in (Y / F), start her off the checklist card and fly.
+A new game starts **on foot beside the Cub** at the cabin strip. Climb in (Y / F), start her off the checklist (the clipboard's last page, CHECK) and fly.
 
 v0.50 turns it into a **bush delivery** game: take a job off a strip's job board, carry the cargo to the Cub, strap it down, fly it out and set it down on the destination's yellow pad to get paid. See **Delivery jobs** below.
 
@@ -41,7 +41,7 @@ Nine holds now come from Neil's Pose Lab codes, each mirrored for the other hand
 - **Rifle forend:** the support hand sits 33 cm down the bore (about 6 cm further toward the muzzle than v0.87), still on the wood.
 - **Binoculars (v1.18.0: bought at the Dry Fork hardware, $45; v1.22.0: off the rack with a price tag, paid at the bell):** same place as before (eyepieces on the thumb side), new fingers. Raise them to your eyes for the view as before.
 - **Map (v1.16.2):** one hand holds a lower corner; the free part of the sheet sags and flops a little (it flattens when you put it back). With both hands the sheet sits between them and is stretched flatter.
-- **Checklist card:** rides your hand where it sits (it no longer turns to face you). v1.16.3: it flexes slightly; your fingers' corner stays put.
+- **Checklist (v1.31.31):** the laminated card that hung under the right of the panel, next to the hand mic, is gone. The same checklist is the clipboard's last page, **CHECK** (page 8 in a story game, page 5 otherwise); the clipboard's hold is unchanged.
 - **Logbooks, the photo, Gordon's letter (v1.16.3):** they flex gently in your hand. Bring one within 13 cm of where it lives and a yellow ghost shows; let go and it snaps home.
 - **Hand mic:** in your fist, the cord on it. It doesn't transmit anything yet.
 - **Park brake:** Neil's fist on the T-handle, with the thumb on the bar (v0.88.3). It stays on it through the whole pull.
@@ -64,12 +64,12 @@ Nine holds now come from Neil's Pose Lab codes, each mirrored for the other hand
 | Primer | v0.44: it is locked in. Grab the chrome T-handle and twist it a quarter turn to unlock it, then pull it all the way out and push it back in (one shot per stroke). Push it home and twist it back to lock it. v0.46.1: the twist has to be deliberate (past about 30° and held for a moment), and while you're pumping it ignores how your wrist rolls. It only locks again once it's fully home and you twist it back the way it came | P (one stroke) |
 | Mags OFF > R > L > BOTH > START | Grab the key and twist clockwise / back (click + buzz per position). v0.44: keep twisting past BOTH, against the spring, to START, and the engine cranks while you hold it. Let go and it springs back to BOTH | I (Space to crank) |
 | Starter | Squeeze and hold the grip on the red START button (the glove points its index finger at it), or turn the key to START | Hold Space |
-| Checklist card | Squeeze it (under the right of the panel); let go to put it back | J |
+| Checklist (v1.31.31) | The clipboard's last page, CHECK: take the clipboard off your left thigh, trigger to page on (it wraps round) | J holds the clipboard up on CHECK, J again puts it away |
 
 Start: fuel ON, master ON, mixture RICH, carb heat COLD, prime 2–3 strokes (cold) or 0–1 (warm), throttle cracked (~10%), mags BOTH, hold the starter until it runs (~700 rpm).
 Flooded? Throttle full and crank, then pull the throttle back when it fires.
 
-**Papers stay put (v1.11.9):** let go of the checklist card, the kneeboard or the map anywhere in or near the cockpit and it stays there (it rides with the Cub). A small yellow ring marks its home spot; hold it within 13 cm and a yellow ghost of the paper shows its exact stowed pose; let go and it snaps there (v1.16.1). Let go well outside the cockpit: the old behaviour (card and kneeboard home, the map clipped in / dropped). **Heavy cargo (v1.11.9):** heavy pieces come up off the ground slowly and lag your hand more; the controller thumps on pickup (Item weight OFF in GRAPHICS: the old feel).
+**Papers stay put (v1.11.9):** let go of the kneeboard or the map anywhere in or near the cockpit and it stays there (it rides with the Cub). A small yellow ring marks its home spot; hold it within 13 cm and a yellow ghost of the paper shows its exact stowed pose; let go and it snaps there (v1.16.1). Let go well outside the cockpit: the old behaviour (the kneeboard home, the map clipped in / dropped). **Heavy cargo (v1.11.9):** heavy pieces come up off the ground slowly and lag your hand more; the controller thumps on pickup (Item weight OFF in GRAPHICS: the old feel).
 
 **Carb ice (v1.11.8):** in cool, damp air (about −4 to 18 °C on the OAT, in rain, mist or cloud) ice can build in the carburettor, fastest at low power. The rpm drops, the engine runs rough and pops, and the wrist says ENGINE RUNNING ROUGH ... CARB ICE? Pull carb heat to HOT (knob out / H): the ice clears in about 22 s. Push it back in (COLD) for full power. The landing light and the panel lights need the master ON and a live battery (v1.11.8).
 Shutdown: throttle idle, mixture CUTOFF (it stops), mags OFF, master OFF, fuel OFF.
@@ -162,7 +162,7 @@ v0.44 latches: every window and the door are latched while shut. Squeeze the han
 | Field guide chapter tabs (v1.31.2) | With the book open, v1.31.16: your free hand points by itself (index out, others curled) while the book is open; aim at a coloured tab on the page edge (1-6 left edge, 7-12 right edge; the lit tab is where you are) or a chapter line on the contents page, v1.31.18: the orange dot sits on your fingertip (drawn on top of the hand); either pull the trigger (tracked hands: pinch) to turn straight to that chapter, or just tap the tab / contents line with your fingertip (push it in; 0.3 s lock so it presses once); a chapter line on the contents page does the same | (VR only) |
 | Polaroid camera (v1.11.13) | $35 on the stump by the supply crate: grip it to buy. Hold it, trigger = take a picture (flash at night); take the print from the front slot with your other hand; it develops in about 7 s. Let go of a print near the cabin's corkboard to pin it; squeeze a pinned print to take it down. 24 pictures kept, saved | P near it buys it; P takes a picture (print into your pack); P at the corkboard pins your newest print |
 | Home cabin (v1.11.13) | Walk in through the open door on the east side (facing the road). The stove lights the room at night; the survival cot is inside by the bunk | same |
-| Papers going home (v1.16.1) | Hold the checklist card, the clipboard or the map within 13 cm of its home spot: a yellow transparent ghost shows the exact stowed pose (only while letting go would snap it there). Let go and it snaps onto the ghost | same |
+| Papers going home (v1.16.1) | Hold the clipboard or the map within 13 cm of its home spot: a yellow transparent ghost shows the exact stowed pose (only while letting go would snap it there). Let go and it snaps onto the ghost | same |
 | What to do next (v1.16.0) | Clipboard page 7, GOAL: the current step, bearing / distance / height to it, a hint if you're stuck, the steps done. Also "NEXT:" on Walt's chalkboard and a blue GOAL pin on the paper map. A short wrist message shows when the step changes | Hold the clipboard up (N), . to page 7 |
 | Story hints (v1.16.0) | Settings > COMFORT > Story hints: ON / OFF (default ON): the wrist message on a new step and the stuck nudge. The GOAL page stays | same |
 | Sound: RECORDED / CLASSIC (v1.11.12) | Settings > AUDIO > Sound: RECORDED plays the recorded CC0 sound pack (engine, wind, rain, river, birds, footsteps, switches, cargo, rifle ...); CLASSIC plays the original synthesized sounds. Switches live, saved. Credits: sfx/CREDITS.md. `?nosfx` turns the pack off | – |
@@ -226,7 +226,7 @@ v0.44 latches: every window and the door are latched while shut. Squeeze the han
 Town walls and the fences at the depot, checkpoint and lab are solid. You walk round them, not through them.
 
 ## Delivery jobs (v0.50)
-Four strips have a **job board** (a wooden notice board on two posts; v1.21.0: a cork board with each job pinned up on a paper notice, its coloured tape down the left, a dashed tear-off stub to poke) and a **yellow pad** with a black X beside it: HOME STRIP (about 20 m to the right of where the Cub parks, by the cabin), RIDGE STRIP, LODGE (north side) and DRY FORK (east side, south of the hangar).
+Four strips have a **job board** (a wooden notice board on two posts; v1.21.0: a cork board with each job pinned up on a paper notice, its coloured tape down the left, a dashed tear-off stub to poke) and a **yellow pad** with a black X beside it: HOME STRIP (v1.31.31: beside the hangar, on the strip's west shoulder, the board facing the strip and the cargo pad 8 m up the shoulder; it was about 20 m to the right of where the Cub parks, by the cabin), RIDGE STRIP, LODGE (north side) and DRY FORK (east side, south of the hangar).
 
 v1.14.0: each offer shows the destination's direction from the board's strip (cardinal plus true bearing, e.g. NE 050°) and its elevation in feet (the altimeter's datum, home = 0 ft), where known. A bush site you haven't found yet shows the bearing to its search area and no elevation. Airdrops show the bearing and the elevation of their X.
 
@@ -535,7 +535,7 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 - VR: squeeze grip on it to lift it up to your eyes; let go and it goes back on your thigh. v0.77.3: you hold it pinched by its lower-left corner (left hand) or lower-right corner (right hand), thumb on the front margin, so the page is clear of your hand. Desktop (in the plane): N holds it up, and N again puts it back.
   - v0.77.8: the clipboard turns exactly with the hand that holds it (pinched at the corner), so twist your wrist to angle it toward you. It doesn't turn by itself any more.
   - **v0.84 (Neil's photo):** you hold it at its lower edge near the outer corner (left hand lower-left, right hand lower-right), the edge in your hand like a handle: thumb on the front face, fingers round the back, forearm coming up from below. Held level in front of you, the page faces your eyes (tipped back toward you); raise your hand about 45° and the board stands upright facing you, clip at the top.
-- **Pages (v0.64):** a tab bar along the top shows four pages: **1 JOBS** (the manifest above), **2 W&B**, **3 CUB** and **4 PERF**.
+- **Pages (v0.64):** a tab bar along the top shows four pages: **1 JOBS** (the manifest above), **2 W&B**, **3 CUB** and **4 PERF**. v1.31.31: **CHECK** (the Cub's engine start / shutdown checklist) is the last page after them (after GOAL in a story game).
   - VR: pull the trigger of the hand holding the clipboard for the next page (it wraps round). That trigger doesn't work the brakes while you hold the clipboard; the other hand's trigger still does.
   - Desktop: with the clipboard held up (N), **.** goes to the next page and **,** to the previous one.
   - **W&B:** each station's weight and arm, the total against the 1750 lb gross, the CG and its limits, payload left, and the envelope graph with your current point, plus WITHIN LIMITS / OVER GROSS / CG FWD / CG AFT.
@@ -664,5 +664,5 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 | Recenter | X / A | Home |
 
 - Yellow hover rings and a label tag (the same style as the Cub) show which control a squeeze will take, in VR, when you are in the truck or beside it.
-- A new story starts in the truck out on the ridge at dawn: the first GOAL is to drive the gravel ridge lane down to Walt's gate and park on the marked pad beside the hangar (white logs, a stop log, the sign). The lane is dashed on the paper map. Old saves (from before v1.20.1) have the truck already parked on that pad, nose in, engine off, in P. A save made in v1.20.1 keeps it where you left it.
+- A new story starts in the truck out on the ridge at dawn: the first GOAL is to drive the gravel ridge lane down to Walt's gate and park on the marked pad in the car park at the cabin (v1.31.31: on the south side of the home road just before the cabin, white logs, a stop log, the sign; it was beside the hangar). The lane is dashed on the paper map. Old saves (from before v1.20.1) have the truck already parked on that pad, nose in, engine off, in P. A save made in v1.20.1 keeps it where you left it.
 - Getting out shifts it into P. Engine and lights are saved with it.
