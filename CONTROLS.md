@@ -685,6 +685,11 @@ Soft objective line low in the view; MENU > GAME > TUTORIAL has SHOW OBJECTIVE, 
 New story: Pete's letter on the truck seat > drive and park at the cabin > go into Dad's cabin: pick up the photo, read the logbook to its last page, read the bank's letter, look at (or point at) the cork board > wait by the radio on the bookcase: Pete talks (subtitles over the radio) > walk round the Cub. A soft glow marks each next thing, with a short label at it; the objective line also goes to the clipboard's OBJECTIVES tab. MENU > GAME > TUTORIAL > REPLAY starts this flow.
 v1.31.40, after Pete's call: walk round the Cub and point at (desktop: look at) each glowing part > fuel: nozzle off the red drum into the wing cap where the ghost nozzle sits, squeeze (desktop: stand at the cap, G) > pick up the hangar catalog: the radio is fitted free > climb in: the clipboard opens on CHECK, follow the glow; the RFM tab is pointed out for take-off and landing > at Dry Fork point at Irma (desktop: look, E), answer by pointing at a reply (desktop 1-3), grab the pack on her table > her favour as before > Dad's box on the back seat: fly home, take it (point / grab / E), carry it into the cabin to the ghost on the bench, pull the red tab (point / grab / E), take the torch and the knife.
 
+**v1.31.44:**
+- At Dry Fork, **wave** at Irma to talk (VR: a hand at shoulder height, swept side to side). Pick replies with the pointer, or hold the point on a reply. Desktop: E, then 1–3.
+- Her favour and, later, her thanks with Dad's box come in her talk card.
+- After the fox: open your **clipboard on its LOG tab** for 2 s. Then take the **Field Guide book** out of your pack, open it (VR: trigger; desktop: L) and turn two pages (VR: trigger or a chapter tab; desktop: , and .). Then go back to Irma.
+
 v1.31.41: the cabin photo, the logbook and Pete's lines name Dad's Cessna 185 Skywagon (the Cub at home is yours). The hangar corkboard is titled SEARCH FOR DAD. After the walk-round and refuel, Pete's radio is on the hangar bench: carry it to the Cub (a ghost on the mount) and bolt it in, still free. Irma's talk-card lines are spoken, the card staying as the subtitle.
 
 v1.31.42: no auto-opening rear door. You can take Dad's box off the Cub, put it in the truck's cab or tray (ghosts while you carry it), drive to the cabin, and carry it in to the bench.

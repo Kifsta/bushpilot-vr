@@ -3,6 +3,21 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.44 – Wave to Irma; her quests in her talk card; LOG step on the clipboard and a Field Guide step after the fox
+
+Neil (pt400u, items 7 and 8). No restart needed. The only new state is a flag inside the existing `STORY.said.tut` (`h.pq`, "pest quest heard"). A save sitting on the old journal step, which came before the eagle, picks up at the eagle and hears Irma's favour in her card; the log step now comes after the fox.
+
+- **Wave to talk (VR):** wave at Irma to talk to her; pointing at her no longer opens it. Raise a hand to about shoulder height or above and sweep it side to side. Two turns of 6 cm or more, under 1.2 s apart, with her ahead of you within 8 m. Either hand counts, and a short buzz confirms it. Then pick a reply with the UI pointer on her talk card, the same as before: point and pull the trigger, or hold the point for 0.8 s. Desktop still uses E to talk and 1–3 to answer.
+- **Her quests come in her talk card, not a toast:**
+  - Once the pack is on, she asks her favour (Clover, the eagle over the flats). "How do I find it?" leads to a second line about the binoculars and the Field Guide.
+  - Back at Dry Fork, her thanks, the pay and Dad's box (on the Cub's back seat, open it at home) come in the card too.
+  - If you are already more than 7 m away, the favour falls back to the old toast lines.
+- **Steps reordered:** supplies → eagle → sneak → fox → rifle → **log** → **guide** → return.
+  - **Log** (after the fox): "the LOG tab on your clipboard" in the wording. The LOG tab glows, and the step is done once the clipboard has been open on LOG for 2 s.
+  - **Guide** (after the log): the guide is **the Field Guide book in your pack** (the existing `guide` pack item and book with chapter tabs), not the clipboard. Take it out of the pack and open it (VR: hold it, trigger opens; desktop: L), then turn two pages or jump to a chapter tab. It is put in the pack if it is missing.
+  - The clipboard intro is unchanged: first Cub entry, CHECK tab glow.
+- The fox still flees unhurt. The guide's chapter content is untouched. Test: `q34.cjs` (wave, pointer reply, both quest cards, log/guide steps desktop and VR, old journal save).
+
 ## v1.31.43 – Fuel hose holds, reaches both caps, hangs back on the drum
 
 Neil (pt400u, item 3). No restart needed: nothing new is saved. Old saves keep playing.
