@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.46 – Walkaround: the spotting circle on the Cub's parts
+
+Neil (pt400u, item 4). No restart needed.
+
+- **Walkaround circle:** as you point at a Cub part (desktop: look at it), the same yellow circle as animal spotting appears round it. This works for the propeller, both tyres, both wings with their ailerons, and the tail. The circle shrinks and firms up as the 0.6 s check fills. It flashes once when the part is ticked off, then goes.
+- The circle is at least about 2° across, like the spotting circle. It only shows during the walkaround on foot.
+- The check timing and the part list are unchanged. Test: `q36.cjs`.
+
 ## v1.31.45 – Smaller objective icons, an edge glow toward the objective, guidance that waits for OK
 
 Neil (pt400u, items 2 and 5). No restart needed: nothing new is saved. The OK'd lines are remembered for the session only.

@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.45';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.46';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -15319,6 +15319,13 @@ function tutLook(P, r, dmax) {   // a pointing hand's line on it, or (desktop / 
   if (tutPointAt(P.x, P.y, P.z, r)) return true; camera.getWorldDirection(TUTO._d); const t = dx * TUTO._d.x + dy * TUTO._d.y + dz * TUTO._d.z; if (t <= 0) return false;
   return hyp(dx - TUTO._d.x * t, dy - TUTO._d.y * t, dz - TUTO._d.z * t) < r * (renderer.xr.isPresenting ? 0.6 : 1.2); }
 const tutWalkW = (r, out) => plane.localToWorld(out.copy(r.p));
+// v1.31.43 the walkaround: the animal-spotting yellow circle round the Cub part you point at (desktop: look at), shrinking as the 0.6 s check fills; a quick bright flash when it is checked
+const TWR = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+TWR.renderOrder = 997; TWR.visible = false; TWR.userData.noBatch = true; TWR.frustumCulled = false; scene.add(TWR);
+function tutWalkRing(r, dw, dt) { let p = 0, fl = false; if (TUT2.wrF > 0) { TUT2.wrF -= dt; r = TUT2.wrR; p = 1; fl = true; } else if (r && dw > 0) p = clamp(dw / 0.6, 0, 1);
+  if (!r || (!fl && p <= 0)) { if (TWR.visible) TWR.visible = false; return; }
+  tutWalkW(r, TWR.position); camera.getWorldPosition(TUTO._c); TWR.quaternion.setFromRotationMatrix(camera.matrixWorld); const d = TUTO._c.distanceTo(TWR.position);
+  TWR.scale.setScalar(Math.max(r[5] * 0.8, 0.035 * d) * (fl ? 0.9 + (0.35 - TUT2.wrF) * 0.6 : 1.7 - 0.7 * p * p)); TWR.material.opacity = fl ? Math.max(0, TUT2.wrF / 0.35) : 0.25 + 0.6 * p; TWR.visible = true; }
 function tutGhostNoz(cap, on) { const G = TUT2.ghost; if (!on) { if (G.visible) G.visible = false; return; }
   hsLook(G.quaternion, TUT2._w.set(0, -1, 0)); if (cap >= 0) { capW(cap, TUT2._v); G.position.copy(TUT2._v).sub(TUT2._w.copy(NOZ.SPOUT).applyQuaternion(G.quaternion)); }
   else { hoseHook(FUELP, G.position); } TUT2.gm.opacity = 0.28 + 0.14 * Math.sin(TUT.ph * 3); G.visible = true; }
@@ -15359,9 +15366,11 @@ function tutTick4(dt, s) {
       if (f === 'clip') { TUT2.clip = 0; tutClipOpen(); }
       if (f === 'roll' || f === 'land') { tutApi('highlightClipboardTab', 'CHECK', false); if (tutApi('highlightClipboardTab', 'RFM', true)) tutCue(f === 'roll' ? 'Take-off: the clipboard\'s RFM tab has the numbers. Brakes off, ease the throttle in.' : 'Landing: the RFM tab has the speeds. Line up with the mown strip.', 9); }
       if ((f === 'climb' || f === 'stop') && was) tutApi('highlightClipboardTab', 'RFM', false); }
-    if (f === 'check' && mode === 'foot') { const wa = h.wa || (h.wa = {}); let ch = '';
-      for (const r of TUT_WALK) { if (wa[r[0]]) continue; tutWalkW(r, TUT2._v); if (tutLook(TUT2._v, r[5], 6)) { TUT2.dw[r[0]] = (TUT2.dw[r[0]] || 0) + dt; if (TUT2.dw[r[0]] > 0.6) { wa[r[0]] = 1; ch = r[1]; } } else TUT2.dw[r[0]] = 0; }
+    if (f === 'check' && mode === 'foot') { const wa = h.wa || (h.wa = {}); let ch = '', rb = null, rd = 0;
+      for (const r of TUT_WALK) { if (wa[r[0]]) continue; tutWalkW(r, TUT2._v); if (tutLook(TUT2._v, r[5], 6)) { TUT2.dw[r[0]] = (TUT2.dw[r[0]] || 0) + dt; if (TUT2.dw[r[0]] > rd) { rd = TUT2.dw[r[0]]; rb = r; } if (TUT2.dw[r[0]] > 0.6) { wa[r[0]] = 1; ch = r[1]; TUT2.wrF = 0.35; TUT2.wrR = r; } } else TUT2.dw[r[0]] = 0; }
+      tutWalkRing(rb, rd, dt);
       if (ch) { sfx('tick'); saveSoon(); const n = TUT_WALK.filter(r => wa[r[0]]).length; say(ch.toUpperCase() + ' - CHECKED (' + n + ' OF 6)'); if (n >= 6) { if (fuel > FUEL_MAX * 0.6) fuel = FUEL_MAX * 0.3; tutCue('All good. Now fuel: she has been sitting a while, the tanks are low.', 8); } } }   // (the tanks drawn down so the refuel is real)
+    if (f !== 'check' || mode !== 'foot') tutWalkRing(null, 0, dt);
     if (f === 'fuel') TUT2.ft += dt; else TUT2.ft = 0;
     if (f === 'fuel' && mode === 'foot') { const full = fuel >= FUEL_MAX * 0.95, vr = renderer.xr.isPresenting; camera.getWorldPosition(TUTO._c);
       let gc = -9; if (!full) { if (!FUELP.on) { const c = nearestCap(TUTO._c, 30); if (c >= 0) gc = c; } } else if (vr && HOSE.rest !== 'hook') gc = -1;
@@ -15369,7 +15378,7 @@ function tutTick4(dt, s) {
     else tutGhostNoz(-1, false);
     if (f === 'mods' && mode === 'foot' && !UPG.radio) tutRadioGive();
     if (f === 'clip') { TUT2.clip += dt; } }
-  else tutGhostNoz(-1, false);
+  else { tutGhostNoz(-1, false); tutWalkRing(null, 0, dt); }
   if (s === 'supplies') { const K = TUT2.talk; TUTA.tab.visible = true;
     const packOn = PK.st === 'worn' || PK.st === 'held'; TUT2.rif.visible = !packOn; if (!packOn) { TUT2.rif.position.copy(PK.mesh.position); TUT2.rif.position.y += 0.1; TUT2.rif.rotation.set(0, DFSTORE.o.a + 0.15, 0); }
     if (packOn) { if (K.on) talkClose(); h.tk = 1; tutGiveAll(); sfx('ping'); say('THE PACK IS ON: LUNCH, GLASSES, A BOX OF SHELLS - AND THE RIFLE ON YOUR BACK'); tutSet('eagle'); return true; }
