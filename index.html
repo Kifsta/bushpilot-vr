@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.46';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.47';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -8110,7 +8110,7 @@ function packKey() {   // desktop I: set the pack down open in front of you / pu
   if (PK.st === 'ground') { camera.getWorldPosition(_pkV); if (_pkV.distanceTo(PK.mesh.position) > 2.5) { say('YOUR PACK IS ' + Math.round(_pkV.distanceTo(PK.mesh.position)) + ' M AWAY'); return true; } pkWear(); return true; }
   return false; }
 function packTick(dt, vr) { swgTick(vr);   // after bodyTick: the worn pose, falling things, the reach tick, a drink / a bite
-  const M = PK.mesh, foot = mode === 'foot'; slPose(foot);
+  const M = PK.mesh, foot = mode === 'foot'; slPose(foot); beltGearPose();
   for (let i = 0; i < 2; i++) { grips[i].getWorldPosition(_pkV); if (dt > 1e-4) PK.hv[i].subVectors(_pkV, PK.hp[i]).multiplyScalar(1 / dt); PK.hp[i].copy(_pkV); }
   for (let i = 0; i < 2; i++) if (PK.hk[i] && (!foot || !vr)) { const k = PK.hk[i]; PK.hk[i] = null; PK.hm[i].visible = false; if (!pkPut(k, true)) { grips[i].getWorldPosition(_pkV); pkDrop(k, _pkV, PK.v.set(0, 0, 0), 0); } pkWeigh(); }
   if (PK.st === 'held' && (!foot || !vr || !PK.g.userData.src)) pkWear(true);   // you boarded / left VR with it in your hand: on your back
@@ -8167,6 +8167,10 @@ function slWrite() {   // the two batches: pockets + what is in them (on a chang
     const ry = d[5] || 0; if (ch) n0 = pkWrite(g0, n0, sk, p[0], p[1], p[2], ry); else n1 = pkWrite(g1, n1, sk, p[0], p[1], p[2], ry);
     if (k) { const y = p[1] + (ch ? PK_K[k][3][1] / 2 - 0.07 : j === 2 ? 0.0 : 0.0); if (ch) n0 = pkWrite(g0, n0, k, p[0], y, p[2], ry); else n1 = pkWrite(g1, n1, k, p[0], y, p[2], ry); } }
   pkDone(g0, n0); pkDone(g1, n1); }
+function beltGearPose() {   // v1.31.43 the ammo pouch and the binoculars on the belt, posed again after this frame's body (they were posed in huntTick, before bodyTick: one frame behind the belt and rig, so they slid off it on a turn, a crouch or a step)
+  if (POUCH.visible) { if (!bodyBelt(POUCH_BELT, POUCH.position, POUCH.quaternion)) { rflPouch(POUCH.position); POUCH.rotation.set(0, headYaw(), 0); } }
+  if (BINO.hol && BINO.hol.visible) binoHip(BINO.hol.position, BINO.hol.quaternion);
+  if (OWN.b && BINO.place === 'hip' && BINO.m) { const m = BINO.m; binoHip(m.position, m.quaternion); m.quaternion.multiply(_rq3.setFromEuler(_fe.set(-Math.PI / 2, 0, 0))); m.position.y += 0.005; } }
 function slPose(foot) {   // per frame: the two batches on the body (or below the eyes), the slots' world centres
   const ok = foot && (typeof BODY !== 'undefined' && BODY.tier >= 1 ? BODY.n > 0 : HANDS.force || !!renderer.xr.isPresenting);
   for (let f = 0; f < 2; f++) { const m = RIG.m[f]; m.visible = ok; if (!ok) continue;

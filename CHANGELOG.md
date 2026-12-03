@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.47 – Ammo pouch and binoculars stay on the belt
+
+Neil (pt400u, item 6). No restart needed.
+
+- **Fix: the belt pouch (rounds) and the binoculars no longer drift off the harness.** They were placed each frame before the body was posed, so they used the previous frame's belt. On a snap turn, a step or a crouch they sat up to 20–60 cm away from the belt and rig for a frame, then caught up, so they seemed to swim on their own. The pouch, the binocular holster and the binoculars in it are now placed again right after the body, in the same pass as the chest rig and belt slots.
+- Checked at snap turns of 45°, 90° and 180°, a 0.6 m step, a crouch, a crouch plus turn, standing up, and a 60° head turn: they stay within 0.4 mm of their place on the belt. Before the fix the error was 6–60 cm. Test: `q37.cjs`.
+
 ## v1.31.46 – Walkaround: the spotting circle on the Cub's parts
 
 Neil (pt400u, item 4). No restart needed.
