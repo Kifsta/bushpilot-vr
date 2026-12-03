@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.53 – Tutorial round 3, stage 2b: chapter K (the fox) by pointing, the sneak glow, the aim glow, B loads
+
+Neil (brief tut-brief/round3.md, K). No restart, no new save keys.
+
+- **Eagle and fox are spotted by pointing only** while the tutorial runs (the binoculars no longer log those two; everything else is unchanged). The circling eagle can be pointed at out to 280 m in that step (the normal point range is 45 m). Desktop: the crosshair held on it, no binoculars needed.
+- **Sneak:** a glow marker sits on the spot itself (it was a label 6 m up).
+- **Rifle:** with the rifle out, a glow spot sits on the fox's shoulder ("Aim here"); the round only scares it off (the fox is unhurt, as before).
+- **B loads:** in the tutorial's rifle step, B on the rifle hand with an empty rifle puts one round in and works the lever (the belt pouch + side gate still work). Desktop Z unchanged.
+- q40 (A–O) now plays K through (80 checks).
+
 ## v1.31.52 – Tutorial round 3, stage 2a: equipment holders, Dad's logbook, the COM radio on its mount, full-screen radio text, clipboard top at the knee
 
 Neil (pt406u 0.2, pt408u; brief tut-brief/round3.md). No restart needed, no new save keys (old saves migrate on load).
