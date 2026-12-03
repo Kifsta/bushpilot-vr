@@ -3,6 +3,21 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.43 – Fuel hose holds, reaches both caps, hangs back on the drum
+
+Neil (pt400u, item 3). No restart needed: nothing new is saved. Old saves keep playing.
+
+- **Fix: the nozzle no longer drops into the ground mid-walk.** It used to slip out of the hand the moment the hand was 9 m from the drum outlet. The far (right) wing cap is 8.6 m from the home drum in a straight line, so walking round the tail or nose to it dropped the nozzle, and it lay nose-down in the grass, never reaching the wing. Now:
+  - the hose is 12 m;
+  - past its length it goes taut and stays in your hand, with a buzz and a reminder every 2 s;
+  - it only slips out 1.5 m past the end.
+- **Reaches and fills either cap:** the cap catch is 20 cm from the spout or 25 cm from the inlet (was 15 / 20 cm).
+- **Grabbing:** you can take it by the pistol grip or by the inlet, within 26 cm (was 20 cm from the inlet only).
+- **Rests on the drum:**
+  - let go within 70 cm of the drum hook and it hangs back up (was 45 cm);
+  - a nozzle dropped anywhere else lies flat on the ground, above the grass, and reels back onto the hook after 8 s, or at once if you walk well away.
+- Desktop G refuelling is unchanged. Test: `q33.cjs` (VR grip: grab by the grip, the right cap, pump, taut past the length, drop, reel back, re-hang).
+
 ## v1.31.42 – Packages in the truck cab and tray
 
 Neil (pt396u, tutorial follow-up). No restart needed: nothing new is saved at the top level; cargo already records its zone, and Dad's box remembers `tcab` / `ttray` inside the existing tutorial object. Old saves keep playing. The Cub's stow, straps and W&B are unchanged.

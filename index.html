@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.42';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.43';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -3102,7 +3102,7 @@ function fuelPumpTick(dt) {
 // ---- v0.73 the fuel hose: a 9 m verlet rope from the drum's pump to a nozzle you carry; it sags, lies on the ground, and the nozzle slips out of your hand at full stretch ----
 const NOZ = { H: new THREE.Vector3(0, -0.062, -0.04), INLET: new THREE.Vector3(0, -0.11, -0.071), SPOUT: new THREE.Vector3(0, -0.041, 0.2), spoutA: 0.28, rake: 0.53, r: 0.016, hl: 0.05 };   // v0.77.7 nozzle points (its frame: +z spout, +y up): grip centre, hose inlet, spout end; the grip raked back 30 deg
 NOZ.ax = new THREE.Vector3(0, Math.cos(NOZ.rake), Math.sin(NOZ.rake));   // up the grip
-const HOSE = { N: 24, L: 9, P: [], Q: [], held: null, rest: 'hook', inCap: -1, st: null, E: new THREE.Vector3(), tip: new THREE.Vector3(), dir: new THREE.Vector3(0, -1, 0), slipT: 0, gy: new Float32Array(25), gx: new Float64Array(25).fill(1e9), gz: new Float64Array(25).fill(1e9), calm: 0 };   // v0.81 gy: ground heights per node; calm: still frames on the hook
+const HOSE = { N: 24, L: 12, freeT: 0, P: [], Q: [], held: null, rest: 'hook', inCap: -1, st: null, E: new THREE.Vector3(), tip: new THREE.Vector3(), dir: new THREE.Vector3(0, -1, 0), slipT: 0, gy: new Float32Array(25), gx: new Float64Array(25).fill(1e9), gz: new Float64Array(25).fill(1e9), calm: 0 };   // v0.81 gy: ground heights per node; calm: still frames on the hook
 for (let i = 0; i <= HOSE.N; i++) { HOSE.P.push(new THREE.Vector3()); HOSE.Q.push(new THREE.Vector3()); }
 { HOSE.inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), mat(0x1c1c1c), HOSE.N); HOSE.inst.frustumCulled = false; HOSE.inst.userData.noBatch = true; HOSE.inst.visible = false; scene.add(HOSE.inst);
   const nz = new THREE.Group(), dk = mat(0x2a2a2a), al = mat(0x9a9a9a), rd = mat(0xb02a1c); nz.userData.noBatch = true;   // v0.77.7 a pistol-grip fuel nozzle: body along +z, spout bent down at the front, grip below the back, trigger lever under the body inside its guard
@@ -3133,14 +3133,15 @@ function hsLook(q, v) {   // v1.16.3 Object3D.lookAt(position + v) for a scene c
 function hoseStation() { camera.getWorldPosition(_hsA); let b = null, bd = 900; for (let i = 0; i < FUEL_ST.length; i++) { const F = FUEL_ST[i]; if (!F.p) continue; const dx = F.p.x - _hsA.x, dz = F.p.z - _hsA.z, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; b = F; } } return b; }   // v1.16.3 no iterator, squared distance
 function hoseFlow() { const g = HOSE.held; if (!g || HOSE.inCap < 0 || HOSE.inCap !== FUELP.cap) return false; const b = g.userData.src?.gamepad?.buttons[0]; return (b?.value ?? (b?.pressed ? 1 : 0)) > 0.5; }
 function hoseGrab(g, p) {
-  if (!HOSE.st || HOSE.held || p.distanceTo(HOSE.E) > 0.2) return false;
+  if (!HOSE.st || HOSE.held) return false; HOSE.noz.updateWorldMatrix(true, false); const dn = Math.min(p.distanceTo(HOSE.E), p.distanceTo(HOSE.noz.localToWorld(_hsL.copy(NOZ.H))));   // v1.31.43 the pistol grip or the inlet, 26 cm (was 20 cm from the inlet only: a VR hand on the grip often missed)
+  if (dn > 0.26) return false;
   HOSE.held = g; if (HOSE.rest === 'cap' && FUELP.on) FUELP.g = g; const was = HOSE.rest; HOSE.rest = 'hand'; tick(g); sfx('pick');
   if (was === 'hook') say('FUEL NOZZLE (' + HOSE.L + ' M HOSE) - INTO A WING CAP, SQUEEZE THE TRIGGER TO PUMP'); return true;
 }
 function hoseRelease() {
   const g = HOSE.held; HOSE.held = null; FUELP.g = null; if (g) { HX.pulse(g, 0.15, 12, 'release'); g.updateWorldMatrix(true, false); if (HOSE.inCap < 0) g.getWorldPosition(HOSE.E); }
   if (HOSE.inCap >= 0 && FUELP.on) { HOSE.rest = 'cap'; return; }   // left in the cap: no flow, take it again to carry on
-  HOSE.inCap = -1; HOSE.rest = HOSE.st && HOSE.E.distanceTo(hoseHook(HOSE.st, _hsA)) < 0.45 ? 'hook' : 'free';
+  HOSE.inCap = -1; HOSE.rest = HOSE.st && HOSE.E.distanceTo(hoseHook(HOSE.st, _hsA)) < 0.7 ? 'hook' : 'free'; HOSE.freeT = 0;
 }
 function hoseIn(c) {   // the nozzle reaches a cap
   if (!pumpNear() || FUELP.st !== HOSE.st) { say(ENG.running ? 'SHUT THE ENGINE DOWN TO REFUEL' : 'PARK THE CUB BY THIS DRUM TO REFUEL'); return; }
@@ -3158,15 +3159,18 @@ function hoseTick(dt) {
   const N = HOSE.N, P = HOSE.P, Q = HOSE.Q, seg = HOSE.L / N; hoseOut(F, _hsA); let pin = true;
   if (HOSE.held) { const g = HOSE.held; g.updateWorldMatrix(true, false); _hsM.multiplyMatrices(g.matrixWorld, HOFF).multiply(nozInHand(g.userData.src?.handedness === 'left' ? -1 : 1, _hsN)); _hsM.decompose(HOSE.noz.position, HOSE.noz.quaternion, _hsS);   // v0.77.7 fixed in the hand: grip in the palm
     HOSE.E.copy(NOZ.INLET).applyMatrix4(_hsM); HOSE.tip.copy(NOZ.SPOUT).applyMatrix4(_hsM); HOSE.dir.set(0, -Math.sin(NOZ.spoutA), Math.cos(NOZ.spoutA)).transformDirection(_hsM);
-    if (HOSE.E.distanceTo(_hsA) > HOSE.L) { say('THE HOSE WON\'T STRETCH FURTHER - TAXI THE CUB CLOSER TO THE DRUM'); HX.pulse(g, 0.6, 40, 'fuel'); HOSE.inCap = -1; if (FUELP.on) fuelStop(); hoseRelease(); HOSE.rest = 'free'; }
-    else { let c = nearestCap(HOSE.tip, 0.15); if (c < 0) c = nearestCap(HOSE.E, 0.2);
+    const far = HOSE.E.distanceTo(_hsA);   // v1.31.43 taut past its length: it stays in the hand (a buzz + a word); only well past it does it slip out (was: dropped at once, the nozzle fell to the ground mid-walk)
+    if (far > HOSE.L) { HOSE.slipT -= dt; if (HOSE.slipT <= 0) { HOSE.slipT = 2; say('THE HOSE WON\'T STRETCH FURTHER - TAXI THE CUB CLOSER TO THE DRUM'); HX.pulse(g, 0.6, 40, 'fuel'); } }
+    if (far > HOSE.L + 1.5) { HOSE.inCap = -1; if (FUELP.on) fuelStop(); hoseRelease(); HOSE.rest = 'free'; }
+    else { let c = nearestCap(HOSE.tip, 0.2); if (c < 0) c = nearestCap(HOSE.E, 0.25);
       if (c >= 0) { if (HOSE.inCap !== c) { HOSE.inCap = c; hoseIn(c); } }   // in the cap (v0.77.7 the nozzle stays in your hand)
       else if (HOSE.inCap >= 0 && capW(HOSE.inCap, _hsB).distanceTo(HOSE.tip) > 0.3) { HOSE.inCap = -1; if (FUELP.on) fuelStop(); sfx('click'); } } }   // pulled it out
   if (!HOSE.held) {
     if (FUELP.on && !FUELP.vr && FUELP.cap >= 0) { capW(FUELP.cap, HOSE.tip); HOSE.dir.set(0, -1, 0); HOSE.E.copy(HOSE.tip).y += 0.2; }   // desktop G: the nozzle sits in the cap
     else if (HOSE.rest === 'cap' && FUELP.on && HOSE.inCap >= 0) { capW(HOSE.inCap, HOSE.tip); HOSE.dir.set(0, -1, 0); HOSE.E.copy(HOSE.tip).y += 0.2; }
     else if (HOSE.rest === 'hook') { hoseHook(F, HOSE.E); HOSE.dir.set(0, -1, 0); HOSE.tip.copy(HOSE.E).y -= 0.15; }
-    else { HOSE.rest = 'free'; HOSE.inCap = -1; pin = false; } }
+    else { HOSE.rest = 'free'; HOSE.inCap = -1; pin = false; HOSE.freeT += dt; camera.getWorldPosition(_hsB);   // v1.31.43 a dropped nozzle reels back onto its drum hook after 8 s (or at once when you walk off)
+      if (HOSE.freeT > 8 || _hsB.distanceTo(F.p) > HOSE.L + 6) { HOSE.rest = 'hook'; HOSE.freeT = 0; HOSE.calm = 0; hoseHook(F, HOSE.E); HOSE.dir.set(0, -1, 0); HOSE.tip.copy(HOSE.E).y -= 0.15; pin = true; } } }
   const calm = !HOSE.held && HOSE.rest === 'hook' && !FUELP.on && pin;   // v0.81 hanging still on its hook: after 30 still frames the rope sleeps (no sim, the last matrices stay)
   if (calm && HOSE.calm >= 30) { if (HOSE.lever) HOSE.lever.rotation.x = 0; return; }
   const h = Math.min(dt, 1 / 30) / 2, g2 = 9.81 * h * h; plane.updateMatrixWorld(); hoseCubGear(); _hsWi.copy(plane.matrixWorld).invert(); _hsB.copy(HOSE.E).applyMatrix4(_hsWi); const wingNear = Math.abs(_hsB.x) < TIP_X + HOSE.L && Math.abs(_hsB.z) < HOSE.L + 2;
@@ -3181,11 +3185,11 @@ function hoseTick(dt) {
       if (wingNear) for (let i = 1; i <= N; i++) if (!(i === N && pin)) { if (it & 1) hoseCub(P[i], Q[i]); else hoseWing(P[i], Q[i]); }   // v0.77.7 drapes over the wing, never through it. v1.13.0 and over / round the rest of the Cub (the full set on every other pass, the last one included; the wing alone between)
     } }
   { let mv = 0; for (let i = 1; i <= N; i++) { const p = P[i], q = Q[i], ex = p.x - q.x, ey = p.y - q.y, ez = p.z - q.z, m = ex * ex + ey * ey + ez * ez; if (m > mv) mv = m; } HOSE.calm = calm && mv < 1e-8 ? HOSE.calm + 1 : 0; }
-  if (!pin) { HOSE.E.copy(P[N]); HOSE.dir.subVectors(P[N], P[N - 1]).normalize(); HOSE.tip.copy(HOSE.E).addScaledVector(HOSE.dir, 0.15); }
+  if (!pin) { HOSE.E.copy(P[N]); HOSE.dir.subVectors(P[N], P[N - 1]); if (HOSE.E.y < HOSE.gy[N] + 0.05) HOSE.dir.y = 0; HOSE.dir.normalize(); if (HOSE.dir.lengthSq() < 0.5) HOSE.dir.set(1, 0, 0); HOSE.tip.copy(HOSE.E).addScaledVector(HOSE.dir, 0.15); }   // v1.31.43 on the ground it lies flat (was: nose down into the ground)
   for (let i = 0; i < N; i++) { const a = P[i], b = P[i + 1], bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, l = Math.sqrt(bx * bx + by * by + bz * bz), d = l > 1e-4 ? l : 1e-4; { const ux = bx / d, uy = by / d, uz = bz / d, r = uy + 1; if (r < Number.EPSILON) _hsQ.set(0, 0, 1, 0); else { const qn = Math.sqrt(uz * uz + ux * ux + r * r); _hsQ.set(uz / qn, 0, -ux / qn, r / qn); } } _hsS.set(1, d, 1); _hsC.addVectors(a, b).multiplyScalar(0.5); _hsM.compose(_hsC, _hsQ, _hsS); HOSE.inst.setMatrixAt(i, _hsM); }
   HOSE.inst.instanceMatrix.needsUpdate = true;
   if (!HOSE.held) { HOSE.noz.position.copy(HOSE.E); if (HOSE.noz.parent === scene) { _hsB.copy(HOSE.E).add(HOSE.dir); hsLook(HOSE.noz.quaternion, _hsC.subVectors(_hsB, HOSE.E)); } else HOSE.noz.lookAt(_hsB.copy(HOSE.E).add(HOSE.dir)); HOSE.noz.updateMatrix(); { const v = HOSE.rest === 'cap' || FUELP.on ? NOZ.SPOUT : NOZ.INLET, q = HOSE.noz.quaternion, qx = q._x, qy = q._y, qz = q._z, qw = q._w, tx = 2 * (qy * v.z - qz * v.y), ty = 2 * (qz * v.x - qx * v.z), tz = 2 * (qx * v.y - qy * v.x), P0 = HOSE.noz.position;   // v1.16.3 inline rotate (no boxed getters)
-      P0.x -= v.x + qw * tx + qy * tz - qz * ty; P0.y -= v.y + qw * ty + qz * tx - qx * tz; P0.z -= v.z + qw * tz + qx * ty - qy * tx; } if (HOSE.rest === 'cap' || FUELP.on) HOSE.noz.position.add(HOSE.tip).sub(HOSE.E); }   // v0.77.7 resting: the inlet on the hose end (hook / ground) or the spout in the cap
+      P0.x -= v.x + qw * tx + qy * tz - qz * ty; P0.y -= v.y + qw * ty + qz * tx - qx * tz; P0.z -= v.z + qw * tz + qx * ty - qy * tx; } if (HOSE.rest === 'cap' || FUELP.on) HOSE.noz.position.add(HOSE.tip).sub(HOSE.E); else if (HOSE.rest === 'free' && HOSE.noz.position.y < HOSE.gy[HOSE.N] + 0.04) HOSE.noz.position.y = HOSE.gy[HOSE.N] + 0.04; }   // v0.77.7 resting: the inlet on the hose end (hook / ground) or the spout in the cap
   if (HOSE.lever) HOSE.lever.rotation.x = hoseFlow() || (HOSE.held && (HOSE.held.userData.src?.gamepad?.buttons[0]?.value || 0) > 0.5) ? -0.35 : 0;   // the lever squeezes up toward the body
 }
 const _hsWi = new THREE.Matrix4(), _hsL = new THREE.Vector3(), _hsN = new THREE.Matrix4(), _hsR = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, Math.sin(NOZ.rake), -Math.cos(NOZ.rake)), new THREE.Vector3(0, -Math.cos(NOZ.rake), -Math.sin(NOZ.rake)));   // nozzle axes in hand space: down the grip = the hand's +z (index at the top), the body 25 deg below the controller's forward
