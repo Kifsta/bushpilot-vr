@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.41';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.42';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -7444,11 +7444,23 @@ const CZ = {   // load zones in body axes (plane-local); arm(z) = TCDS station o
   bag: { name: 'BAGGAGE', x: 0.25, z0: D2B(0, 1.07, -0.13).z, z1: D2B(0, 1.43, -0.13).z, y: z => plY(BAG_PL, z), top: 0.78, ceil: 0.9 },
 };
 CZ.bag.zc = (CZ.bag.z0 + CZ.bag.z1) / 2; CZ.bag.arm = z => WNB.BAG_ARM + (z - CZ.bag.zc) / WNB.IN;
-const cgIn = () => DLV.items.filter(it => it.st === 'cargo');
+// v1.31.42 truck load zones (TRKG local, same shape as CZ so place / auto / support are shared). Cab = passenger seat + footwell (driver and Pete's letter stay clear). Tray = the bed, around the crate and jerry can.
+const TZ = {
+  tcab: { name: 'TRUCK CAB', x0: 0.08, x1: 0.82, x: 0.37, z0: -0.88, z1: 0.22, y: z => z >= -0.22 ? 0.95 : 0.71, top: 0.55, ceil: 0.95, veh: 'trk' },
+  ttray: { name: 'TRUCK TRAY', x: 0.78, z0: 0.50, z1: 2.52, y: () => 0.93, top: 0.72, ceil: 0.88, veh: 'trk',
+    block: [[0.25, 1.0, 0.28, 0.28, 1.11], [-0.5, 1.9, 0.22, 0.22, 1.23]] }
+};
+const cgIsTrk = zn => !!(TZ && TZ[zn]);
+const cgZ = zn => CZ[zn] || (TZ && TZ[zn]);
+const cgHost = zn => cgIsTrk(zn) ? TRKG : plane;
+const cgXR = Z => Z.x0 != null ? [Z.x0, Z.x1] : [-Z.x, Z.x];
+const cgIn = () => DLV.items.filter(it => it.st === 'cargo' && CZ[it.cz]);   // Cub only (straps / W&B / unload-by-the-Cub)
+const cgTrkIn = () => DLV.items.filter(it => it.st === 'cargo' && cgIsTrk(it.cz));
 const cgSecured = it => it.k === 'patient' ? true : it.cz === 'rear' ? DLV.belt : it.cz === 'bag' ? DLV.net : it.cz === 'pod';   // v0.57 the closed pod holds its load
-function cgHalf(it, Z) { const s = it.sz; return [Math.min(s[0] / 2, Z.x), Math.min(s[2] / 2, (Z.z1 - Z.z0) / 2)]; }
+function cgHalf(it, Z) { const s = it.sz, [x0, x1] = cgXR(Z); return [Math.min(s[0] / 2, (x1 - x0) / 2), Math.min(s[2] / 2, (Z.z1 - Z.z0) / 2)]; }
 function cgSupport(zn, it, x, z, below = Infinity) {   // floor / seat under (x, z), or the top of the cargo under it (only cargo lower than `below`)
-  const Z = CZ[zn], s = it.sz; let y = Z.y(z);
+  const Z = cgZ(zn), s = it.sz; let y = Z.y(z);
+  if (Z.block) for (const b of Z.block) if (Math.abs(b[0] - x) < s[0] / 2 + b[2] - 0.01 && Math.abs(b[1] - z) < s[2] / 2 + b[3] - 0.01 && b[4] < below) y = Math.max(y, b[4]);
   for (const o of DLV.items) if (o !== it && o.st === 'cargo' && o.cz === zn) { const os = o.sz, op = o.mesh.position;
     if (Math.abs(op.x - x) < (s[0] + os[0]) / 2 - 0.01 && Math.abs(op.z - z) < (s[2] + os[2]) / 2 - 0.01 && op.y < below) y = Math.max(y, op.y + o.h / 2); }
   return y;
@@ -7460,19 +7472,20 @@ function cgUnder(zn, it, x, z) {   // v0.77.9 the cargo piece whose top would ca
   return best;
 }
 function cgPlace(it, zn, x, z) {
-  const Z = CZ[zn], s = it.sz, [hx, hz] = cgHalf(it, Z);
-  x = clamp(x, -Z.x + hx, Z.x - hx); z = clamp(z, Z.z0 + hz, Z.z1 - hz);
+  const Z = cgZ(zn); if (!Z) return false;
+  const s = it.sz, [hx, hz] = cgHalf(it, Z), [x0, x1] = cgXR(Z);
+  x = clamp(x, x0 + hx, x1 - hx); z = clamp(z, Z.z0 + hz, Z.z1 - hz);
   { const o = cgUnder(zn, it, x, z); if (o) { const op = o.mesh.position, fx = (s[0] + o.sz[0]) / 2 - Math.abs(op.x - x), fz = (s[2] + o.sz[2]) / 2 - Math.abs(op.z - z);   // v0.77.9 top-surface snap: on the piece under it
       if (fx * fz < 0.3 * Math.min(s[0] * s[2], o.sz[0] * o.sz[2])) { const ax = x + Math.sign(x - op.x || 1) * (fx + 0.004), az = z + Math.sign(z - op.z || 1) * (fz + 0.004), tx = fx <= fz ? ax : x, tz = fx <= fz ? z : az;   // only an edge on it: slide off beside it if that's in the zone
-        if (Math.abs(tx) <= Z.x - hx + 1e-6 && tz >= Z.z0 + hz - 1e-6 && tz <= Z.z1 - hz + 1e-6 && cgSupport(zn, it, tx, tz) < op.y + o.h / 2 - 0.01) { x = tx; z = tz; } }
-      else { if (Math.abs(op.x - x) < 0.08) x = clamp(op.x, -Z.x + hx, Z.x - hx); if (Math.abs(op.z - z) < 0.08) z = clamp(op.z, Z.z0 + hz, Z.z1 - hz); } } }   // mostly on it: squared up on top
+        if (tx >= x0 + hx - 1e-6 && tx <= x1 - hx + 1e-6 && tz >= Z.z0 + hz - 1e-6 && tz <= Z.z1 - hz + 1e-6 && cgSupport(zn, it, tx, tz) < op.y + o.h / 2 - 0.01) { x = tx; z = tz; } }
+      else { if (Math.abs(op.x - x) < 0.08) x = clamp(op.x, x0 + hx, x1 - hx); if (Math.abs(op.z - z) < 0.08) z = clamp(op.z, Z.z0 + hz, Z.z1 - hz); } } }   // mostly on it: squared up on top
   const y = cgSupport(zn, it, x, z);
   if (y + s[1] > Z.y(z) + Z.top + 0.02) return false;
-  plane.add(it.mesh); it.cz = zn; it.mesh.position.set(x, y + s[1] / 2, z); it.mesh.rotation.set(0, 0, 0); return true;
+  cgHost(zn).add(it.mesh); it.cz = zn; it.mesh.position.set(x, y + s[1] / 2, z); it.mesh.rotation.set(0, 0, 0); return true;
 }
 function cgAuto(it, zn) {   // lowest free spot in the zone (desktop, or the hand spot is full)
-  const Z = CZ[zn], [hx, hz] = cgHalf(it, Z); let best = null, by = 1e9;
-  for (let z = Z.z0 + hz; z <= Z.z1 - hz + 1e-6; z += 0.05) for (let x = -Z.x + hx; x <= Z.x - hx + 1e-6; x += 0.05) {
+  const Z = cgZ(zn), [hx, hz] = cgHalf(it, Z), [x0, x1] = cgXR(Z); let best = null, by = 1e9;
+  for (let z = Z.z0 + hz; z <= Z.z1 - hz + 1e-6; z += 0.05) for (let x = x0 + hx; x <= x1 - hx + 1e-6; x += 0.05) {
     if (it.sz[1] + cgSupport(zn, it, x, z) > Z.y(z) + Z.top + 0.02) continue;
     const y = cgSupport(zn, it, x, z) - Z.y(z); if (y < by - 1e-4) { by = y; best = [x, z]; } }
   return best;
@@ -7483,20 +7496,53 @@ function loadCargo(it, zn, x, z, quiet) {
   const prev = it.mesh.parent, pst = it.st, pcz = it.cz; it.st = 'loading'; it.cz = null;
   let ok = x !== undefined && cgPlace(it, zn, x, z);
   if (!ok) { const b = cgAuto(it, zn); ok = !!b && cgPlace(it, zn, b[0], b[1]); }
-  if (!ok) { it.st = pst; it.cz = pcz; if (prev && it.mesh.parent !== prev) prev.add(it.mesh); if (!quiet) say('NO ROOM - ' + CZ[zn].name + ' IS FULL'); return false; }
+  if (!ok) { it.st = pst; it.cz = pcz; if (prev && it.mesh.parent !== prev) prev.add(it.mesh); if (!quiet) say('NO ROOM - ' + cgZ(zn).name + ' IS FULL'); return false; }
   dlvUnhold(it); it.st = 'cargo'; it.cv.set(0, 0, 0);
-  wbUpdate(); cgStraps(); saveSoon();
-  if (!quiet) { cargoSfx(it, 'set', it.mesh.getWorldPosition(new THREE.Vector3())); const B = WBS.plan;
+  if (!cgIsTrk(zn)) { wbUpdate(); cgStraps(); } saveSoon();
+  if (!quiet) { if (cgIsTrk(zn)) loadCargoSay(it); else { cargoSfx(it, 'set', it.mesh.getWorldPosition(new THREE.Vector3())); const B = WBS.plan;
     say('LOADED ' + CARGO_K[it.k].n + ' ' + it.lb + ' LB - ' + CZ[zn].name + (zn === 'foot' ? '' : cgSecured(it) ? ' (STRAPPED)' : ' (LOOSE - STRAP IT)') +
-      ' | ' + B.lb.toFixed(0) + ' LB CG +' + B.arm.toFixed(1) + (B.over ? ' OVER GROSS' : B.inEnv ? '' : ' OUT OF LIMITS') + (WBS.bagLb > WNB.BAG_MAX_LB ? ' | BAGGAGE OVER 50 LB' : '')); }
+      ' | ' + B.lb.toFixed(0) + ' LB CG +' + B.arm.toFixed(1) + (B.over ? ' OVER GROSS' : B.inEnv ? '' : ' OUT OF LIMITS') + (WBS.bagLb > WNB.BAG_MAX_LB ? ' | BAGGAGE OVER 50 LB' : '')); } }
   return true;
 }
+function cgLoadTrk(it, quiet, pref) {
+  if (it.k === 'patient' || it.k === 'pax') { if (!quiet) say('PASSENGERS RIDE IN THE CUB'); return false; }
+  const order = pref === 'tcab' ? ['tcab', 'ttray'] : ['ttray', 'tcab'];
+  for (const z of order) if (loadCargo(it, z, undefined, undefined, true)) { if (!quiet) loadCargoSay(it); return true; }
+  if (!quiet) say('NO ROOM IN THE TRUCK'); return false;
+}
+function trkZonePref() {
+  if (typeof TRKG === 'undefined' || !TRKG) return 'ttray';
+  TRKG.updateMatrixWorld(true); camera.getWorldPosition(_w); camera.getWorldDirection(_d);
+  const cab = TRKG.localToWorld(new THREE.Vector3(0.4, 0.95, 0)), tray = TRKG.localToWorld(new THREE.Vector3(0, 0.93, 1.55));
+  const dc = hyp(_w.x - cab.x, _w.z - cab.z), dt = hyp(_w.x - tray.x, _w.z - tray.z);
+  const lookC = _d.x * (cab.x - _w.x) + _d.z * (cab.z - _w.z), lookT = _d.x * (tray.x - _w.x) + _d.z * (tray.z - _w.z);
+  return (dc - lookC * 0.5) < (dt - lookT * 0.5) ? 'tcab' : 'ttray';
+}
+function trkCargoDist() {
+  if (typeof TRKG === 'undefined' || !TRKG) return 1e9;
+  camera.getWorldPosition(_w); TRKG.updateMatrixWorld(true);
+  const cab = TRKG.localToWorld(new THREE.Vector3(0.4, 0.9, -0.2)), tray = TRKG.localToWorld(new THREE.Vector3(0, 0.93, 1.5));
+  return Math.min(hyp(_w.x - cab.x, _w.z - cab.z), hyp(_w.x - tray.x, _w.z - tray.z));
+}
+function cgNearHost() {
+  const nt = trkCargoDist(), pOk = nearPlane(3.5), tOk = nt < 3.4;
+  if (tOk && pOk) return nt < 2.2 ? 'trk' : 'cub';
+  if (tOk) return 'trk'; if (pOk) return 'cub'; return null;
+}
+function cgZoneAtTrk(p) {
+  for (const zn of ['ttray', 'tcab']) { const Z = TZ[zn], [x0, x1] = cgXR(Z), y0 = Z.y(clamp(p.z, Z.z0, Z.z1));
+    if (p.x > x0 - 0.12 && p.x < x1 + 0.12 && p.z > Z.z0 - 0.08 && p.z < Z.z1 + 0.08 && p.y > y0 - 0.2 && p.y < y0 + Z.top + 0.45) return zn; }
+  return null;
+}
 function cgLoadAny(it, quiet) {   // desktop / from the seat: heavy pieces on the rear seat, light ones in the baggage bay (50 lb max), else wherever it fits
+  if (cgNearHost() === 'trk' && cgLoadTrk(it, quiet, trkZonePref())) return true;
   const zn = it.lb >= 15 || WBS.bagLb + it.lb > WNB.BAG_MAX_LB ? 'rear' : 'bag';
   for (const z of UPG.pod && upgNearPod() ? ['pod', zn, zn === 'rear' ? 'bag' : 'rear', 'foot'] : [zn, zn === 'rear' ? 'bag' : 'rear', 'foot'].concat(UPG.pod ? ['pod'] : [])) if (loadCargo(it, z, undefined, undefined, true)) { if (!quiet) loadCargoSay(it); return true; }
   if (!quiet) say('NO ROOM IN THE CUB'); return false;
 }
-function loadCargoSay(it) { const B = WBS.plan; cargoSfx(it, 'set', it.mesh.getWorldPosition(new THREE.Vector3()));
+function loadCargoSay(it) { cargoSfx(it, 'set', it.mesh.getWorldPosition(new THREE.Vector3()));
+  if (cgIsTrk(it.cz)) { say('LOADED ' + CARGO_K[it.k].n + ' ' + it.lb + ' LB - ' + cgZ(it.cz).name); return; }
+  const B = WBS.plan;
   say('LOADED ' + CARGO_K[it.k].n + ' ' + it.lb + ' LB - ' + CZ[it.cz].name + (it.cz === 'foot' ? '' : cgSecured(it) ? ' (STRAPPED)' : ' (LOOSE - / STRAPS)') + ' | ' + B.lb.toFixed(0) + ' LB CG +' + B.arm.toFixed(1) + (B.over ? ' OVER GROSS' : B.inEnv ? '' : ' OUT OF LIMITS')); }
 function cgZoneAt(p) {   // p in body axes -> the zone a released piece lands in
   for (const zn of UPG.pod ? ['bag', 'rear', 'foot', 'pod'] : ['bag', 'rear', 'foot']) { const Z = CZ[zn], y0 = Z.y(clamp(p.z, Z.z0, Z.z1));
@@ -7584,7 +7630,7 @@ function cargoUpdate(dt) {
   if (_cf.length() > 30 || ac.crashed) return;                   // reset / teleport (a 30 m/s jump in one frame): not a real acceleration
   _cf.divideScalar(Math.max(dt, 1e-3)); _cf.y += 9.81; _cf.applyQuaternion(_cgq.fromArray(ac.q).invert()); DLV.f.copy(_cf);
   DLV.moved = false;
-  for (const it of DLV.items) if (it.st === 'cargo' && !cgSecured(it)) cgMove(it, _cf, dt);
+  for (const it of DLV.items) if (it.st === 'cargo' && !cgIsTrk(it.cz) && !cgSecured(it)) cgMove(it, _cf, dt);
   if (DLV.moved) cgStraps();
 }
 // ---- carrying: VR grip (either hand) / desktop E ----
@@ -7592,8 +7638,8 @@ const _dg = new THREE.Vector3(), _dl = new THREE.Vector3(), _dp = new THREE.Vect
 function dlvDist(it, w) { it.mesh.worldToLocal(_dl.copy(w)); const s = it.sz; return hyp(Math.max(0, Math.abs(_dl.x) - s[0] / 2), Math.max(0, Math.abs(_dl.y) - s[1] / 2), Math.max(0, Math.abs(_dl.z) - s[2] / 2)); }
 function dlvTake(it, quiet) {   // out of the Cub / off the ground into a hand: false if it's strapped in
   if ((it.k === 'patient' || it.k === 'pax') && it.st === 'cargo') { if (!quiet) say(it.k === 'pax' ? 'YOUR PASSENGER STAYS SEATED UNTIL YOU LAND' : 'THE PATIENT STAYS PUT - THE CLINIC NURSE HELPS THEM OUT'); return false; }   // v0.58; v1.27.0 load from the pad, then they stay seated
-  if (it.st === 'cargo' && it.cz !== 'pod' && cgSecured(it)) { if (!quiet) say('UNDO THE ' + (it.cz === 'rear' ? 'SEAT BELT' : 'CARGO NET') + ' FIRST'); return false; }
-  const was = it.st; it.st = 'held'; it.cz = null; it.cv.set(0, 0, 0); if (was === 'cargo') { cgStraps(); wbUpdate(); }
+  if (it.st === 'cargo' && it.cz !== 'pod' && !cgIsTrk(it.cz) && cgSecured(it)) { if (!quiet) say('UNDO THE ' + (it.cz === 'rear' ? 'SEAT BELT' : 'CARGO NET') + ' FIRST'); return false; }
+  const was = it.st, pcz = it.cz; it.st = 'held'; it.cz = null; it.cv.set(0, 0, 0); if (was === 'cargo') { if (!cgIsTrk(pcz)) { cgStraps(); wbUpdate(); } }
   if (was === 'ground') for (const o of DLV.items) if (o.st === 'ground' && o !== it && dlvOver(o, it) && o.mesh.position.y > it.mesh.position.y) { o.st = 'fall'; o.vy = 0; }   // v0.88.1 a pile on the ground: what sat on it drops
   return true;
 }
@@ -7637,10 +7683,13 @@ function dlvGrab(g, a) {   // VR on foot: strap anchor first, then the nearest p
   if (!dlvTake(bi)) { HX.pulse(g, 0.2, 15, 'strap'); return true; }
   g.attach(bi.mesh); bi.g = g; DLV.held.set(g, bi); cargoSfx(bi, 'lift'); HX.pulse(g, 0.3 + Math.min(0.4, bi.lb / 150), 30, 'cargo'); say(CARGO_K[bi.k].n + ' ' + bi.lb + ' LB - ' + dlvJob(bi.job)?.title); return true;
 }
-function dlvDrop(it, w, quiet) {   // let go at world point w: into the Cub if it's over a load zone, else it falls to the ground
+function dlvDrop(it, w, quiet) {   // let go at world point w: into the Cub or the truck if it's over a load zone, else it falls to the ground
   plane.updateMatrixWorld(); const pb = plane.worldToLocal(_dp.copy(w)), zn = cgZoneAt(pb);
+  let zt = null, pt = null; if (typeof TRKG !== 'undefined' && TRKG) { TRKG.updateMatrixWorld(true); pt = TRKG.worldToLocal(_dg.copy(w)); zt = cgZoneAtTrk(pt); }
+  if (zt && loadCargo(it, zt, pt.x, pt.z, quiet)) return 'cargo';
   if (zn && loadCargo(it, zn, pb.x, pb.z, quiet)) return 'cargo';
   if (mode === 'plane' || zn) { if (cgLoadAny(it, quiet)) return 'cargo'; }   // v0.77.9 in the cabin but that spot is full: the next zone with room, never through the floor
+  if (zt || (typeof TRK !== 'undefined' && TRK.in) || (typeof trkCargoDist === 'function' && trkCargoDist() < 3.4)) { if (cgLoadTrk(it, quiet, zt || trkZonePref())) return 'cargo'; }
   dlvUnhold(it); const e = new THREE.Euler().setFromQuaternion(it.mesh.getWorldQuaternion(_cgq), 'YXZ');
   scene.attach(it.mesh); it.mesh.position.copy(w); it.mesh.rotation.set(0, e.y, 0); it.st = 'fall'; it.vy = 0; return 'fall';
 }
@@ -7682,17 +7731,19 @@ function dlvDeskE() {   // desktop E on foot: pick up / put down / load / unload
   if (mode !== 'foot') return;
   camera.getWorldPosition(_w); camera.getWorldDirection(_d); _d.y = 0; _d.normalize();
   if (DLV.desk) { const it = DLV.desk;
-    if (nearPlane()) { DLV.desk = null; it.st = 'held'; if (cgLoadAny(it)) return; DLV.desk = it; return; }
+    const host = cgNearHost();
+    if (host === 'trk' || host === 'cub' || nearPlane()) { DLV.desk = null; it.st = 'held'; if (cgLoadAny(it)) return; DLV.desk = it; return; }
     _dg.copy(_w).addScaledVector(_d, 0.8); _dg.y = dlvGroundY(_dg.x, _dg.z) + it.h / 2 + 0.3; DLV.desk = null; dlvDrop(it, _dg, true); sfx('pick'); return; }
   let bi = null, bs = 1e9;
   for (const it of DLV.items) { if (it.st !== 'ground') continue; const p = it.mesh.position, dx = p.x - _w.x, dz = p.z - _w.z, d = hyp(dx, dz); if (d > 2.5) continue;
     const s = d - (dx * _d.x + dz * _d.z) / Math.max(d, 1e-3) * 0.8; if (s < bs) { bs = s; bi = it; } }
   if (!bi && nearPlane()) { const L = cgIn().filter(it => !cgSecured(it) || (it.cz === 'pod' && upgNearPod())); bi = L[L.length - 1] || null;
     if (!bi && cgIn().length) { say('UNDO THE STRAPS FIRST (/)'); return; } }
+  if (!bi && trkCargoDist() < 3.4) { const L = cgTrkIn(); let best = null, bd = 1e9; for (const it of L) { it.mesh.getWorldPosition(_dg); const d = hyp(_w.x - _dg.x, _w.z - _dg.z); if (d < bd) { bd = d; best = it; } } bi = best; }
   if (!bi) { say(DLV.items.length ? 'NO CARGO WITHIN REACH' : 'NO CARGO - TAKE A JOB AT THE BOARD'); return; }
   if (!dlvTake(bi)) return;
   camera.add(bi.mesh); bi.mesh.position.set(0, -0.32, -0.62); bi.mesh.rotation.set(0.15, 0, 0); DLV.desk = bi; cargoSfx(bi, 'lift');
-  say((CARGO_K[bi.k].two ? 'ON THE HAND TRUCK: ' : 'CARRYING ') + CARGO_K[bi.k].n + ' ' + bi.lb + ' LB (' + dlvJob(bi.job)?.title + ' TO ' + dlvS(dlvJob(bi.job)?.to)?.name + ') - E BY THE CUB LOADS IT, E ELSEWHERE SETS IT DOWN' + (bi.lb > 35 ? ' - HEAVY: SLOW GOING' : ''));
+  say((CARGO_K[bi.k].two ? 'ON THE HAND TRUCK: ' : 'CARRYING ') + CARGO_K[bi.k].n + ' ' + bi.lb + ' LB (' + dlvJob(bi.job)?.title + ' TO ' + dlvS(dlvJob(bi.job)?.to)?.name + ') - E BY THE CUB OR THE TRUCK LOADS IT, E ELSEWHERE SETS IT DOWN' + (bi.lb > 35 ? ' - HEAVY: SLOW GOING' : ''));
 }
 function dlvBoard() { const it = DLV.desk; if (!it) return; DLV.desk = null; it.st = 'held'; if (!cgLoadAny(it)) { camera.getWorldPosition(_w); dlvDrop(it, _w.setY(_w.y - 1), true); } }   // climbing in with a load: it goes in the back
 function dlvDeskKey(e) {   // desktop keys on foot: E carry, / straps, 1-3 at a board
@@ -7737,7 +7788,7 @@ function dlvPet(it, j, dt) {   // the dog looks about and jumps when it barks; t
 // ---- every frame (after the physics step): game clock, falling pieces, loose cargo, the nearest board ----
 function dlvTick(dt) {
   const t0 = performance.now();
-  DLV.gt += dt / 60; dlvFallTick(dt); cargoUpdate(dt); dlvSpecTick(dt); msTick(dt); dlvTwoTick();   // v1.27.0
+  DLV.gt += dt / 60; dlvFallTick(dt); cargoUpdate(dt); dlvSpecTick(dt); msTick(dt); dlvTwoTick(); tzGhostTick();   // v1.27.0; v1.31.42 truck-zone ghosts while carrying
   playerPos(); let nb = null, nd = 1e9; for (const S of DLV_STRIPS) { const d = hyp(PP.x - S.board[0], PP.z - S.board[1]); if (d < nd) { nd = d; nb = S; } }
   DLV.nearS = nd < 60 ? nb : null; DLV.nearD = nd;
   if ((DLV.jbT -= dt) <= 0) { DLV.jbT = 0.5; bushTick(); mapJobs(); if (mode === 'plane' || KB.desk || KB.g) kbDraw();   // v1.18.0 + held on foot (its header has the watch's old lines)   // v0.51.1 job marks on the paper map, the kneeboard
@@ -7774,7 +7825,7 @@ function dlvLoad(d) {
     if (Array.isArray(d.straps)) { DLV.belt = !!d.straps[0]; DLV.net = !!d.straps[1]; }
     for (const o of d.items || []) { const j = dlvJob(o.j); if (!j || (j.st !== 'active' && j.st !== 'story') || !CARGO_K[o.k]) continue;
       const it = dlvMake(j, o.k, o.lb, o.n || 0); it.dmg = clamp(+o.dmg || 0, 0, 1);
-      if (o.s === 'c' && CZ[o.zn] && o.p?.length === 3) { it.st = 'loading'; if (cgPlace(it, o.zn, o.p[0], o.p[2]) || cgLoadAny(it, true)) it.st = 'cargo'; else dlvSetGround(it, ac.pos[0] + 2, ac.pos[2], 0); }
+      if (o.s === 'c' && cgZ(o.zn) && o.p?.length === 3) { it.st = 'loading'; if (cgPlace(it, o.zn, o.p[0], o.p[2]) || (!cgIsTrk(o.zn) && cgLoadAny(it, true)) || (cgIsTrk(o.zn) && cgLoadTrk(it, true, o.zn))) it.st = 'cargo'; else dlvSetGround(it, ac.pos[0] + 2, ac.pos[2], 0); }
       else if (o.p?.length >= 2) { dlvSetGround(it, o.p[0], o.p[1], o.ry || 0); it.mesh.position.y = dlvRestY(it, o.p[0], o.p[1], 1e5, 0.12); } }   // v0.88.1 a saved pile (or a carried stack) rebuilds as a pile
     for (const j of dlvActive()) if (!j.emg && !DLV.items.some(it => it.job === j.id) && !(j.hunt && !j.hunt.got) && !(j.drop && j.drop.res.length)) { j.st = 'offer'; j.due = 0; if (j.hunt) { j.hunt.got = 0; j.fresh = 1; } }   // (a hunt still on stays on)   // a job whose cargo is gone goes back on the board
   } else dlvInit(true);
@@ -8135,7 +8186,7 @@ pkContents(); pkGround();
 function wbUpdate() {   // v0.50: every piece of cargo aboard is a load at its station (rear seat +37, floor, baggage +57); one held in the seat rides at +11
   const fuelGal = fuel / FUEL_MAX * WNB.FUEL_GAL; let rear = 0, bag = 0, foot = 0, pod = 0, loose = 0, held = 0; WB_L.length = 0;
   for (const it of DLV.items) {
-    if (it.st === 'cargo') { WB_L.push({ lb: it.lb, arm: CZ[it.cz].arm(it.mesh.position.z), y: Math.max(0.1, Math.abs(it.mesh.position.x)) });
+    if (it.st === 'cargo' && CZ[it.cz]) { WB_L.push({ lb: it.lb, arm: CZ[it.cz].arm(it.mesh.position.z), y: Math.max(0.1, Math.abs(it.mesh.position.x)) });
       if (it.cz === 'rear') rear += it.lb; else if (it.cz === 'bag') bag += it.lb; else if (it.cz === 'pod') pod += it.lb; else foot += it.lb; if (!cgSecured(it)) loose += it.lb; }
     else if (it.st === 'held' && mode === 'plane') held += it.lb; }
   if (held) WB_L.push({ lb: held, arm: WNB.PILOT_ARM, y: 0.1 });
@@ -13736,6 +13787,23 @@ function trkPrism(Q, x0, x1) {   // v1.20.1 a convex (z, y) profile extruded alo
   const LG = [], lp = (x, y, z, ry, w, h, arr) => { const g = new THREE.PlaneGeometry(w, h); g.rotateY(ry); g.translate(x, y, z); arr.push(g); }, TL = [];
   for (const sx of [-1, 1]) { lp(sx * 0.62, 1.0, -2.705, Math.PI, 0.24, 0.15, LG); lp(sx * 0.84, 1.2, 2.655, 0, 0.065, 0.17, TL); }
   TRK.lens = new THREE.Mesh(mergeGeometries(LG), TRK_LENS); TRK.tail = new THREE.Mesh(mergeGeometries(TL), TRK_TAIL); TRKG.add(TRK.lens, TRK.tail); }
+// v1.31.42 ghost silhouettes for the truck cab and tray: only while a package is being carried
+const TZG = { mat: new THREE.MeshBasicMaterial({ color: 0xb8f0ff, transparent: true, opacity: 0.55, depthWrite: false, depthTest: true, fog: false, blending: THREE.AdditiveBlending }) };
+(function () {
+  const mk = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), TZG.mat); m.position.set(x, y + h / 2, z); m.visible = false; m.renderOrder = 997; m.frustumCulled = false; m.userData.noBatch = true; TRKG.add(m); return m; };
+  TZG.cab = mk(0.50, 0.16, 0.50, 0.42, 0.95, 0.00);
+  TZG.tray = mk(0.52, 0.16, 0.60, 0.30, 0.93, 2.15);
+  const fl = (w, d, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), TZG.mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.03, z); m.visible = false; m.renderOrder = 996; m.frustumCulled = false; m.userData.noBatch = true; TRKG.add(m); return m; };
+  TZG.cabF = fl(0.70, 0.95, 0.42, 0.95, -0.15);
+  TZG.trayF = fl(1.40, 1.90, 0, 0.93, 1.50);
+})();
+function tzCarrying() { return !!(DLV.desk || DLV.held.size || (typeof TUT2 !== 'undefined' && TUT2 && TUT2.bx === 'carry')); }
+function tzGhostTick() {
+  if (!TZG.cab) return;
+  const on = tzCarrying();
+  TZG.mat.opacity = on ? 0.48 + 0.22 * Math.sin(performance.now() / 1000 * 3) : 0;
+  TZG.cab.visible = TZG.tray.visible = TZG.cabF.visible = TZG.trayF.visible = on;
+}
 // moving parts
 const trkPart = (P, par, cast) => { const gs = P.map(partGeo), m = new THREE.Mesh(mergeGeometries(gs), ITEM_VM); for (const g of gs) g.dispose(); if (cast) m.castShadow = true; par.add(m); return m; };
 TRK.wheels = []; TRK.steerG = [];
@@ -13895,7 +13963,10 @@ function trkDoor(k) { TRK.drT[k] = TRK.drT[k] > 0.5 ? 0 : 1; if (TRK.drT[k]) { i
 function trkNear(r) { camera.getWorldPosition(_tkA); trkW(0, -0.35, _tkP); const d = hyp(_tkA.x - _tkP.x, _tkA.z - _tkP.z); if (d > r) return false;
   const dp = hyp(_tkA.x - ac.pos[0], _tkA.z - ac.pos[2]); return d < dp || dp > 3; }
 function trkEnter(quiet) { if (mode !== 'foot') return; TRK_RIG.add(xrOffset); TRK.in = true; lookYaw = lookPitch = 0; needRecenter = renderer.xr.isPresenting ? 2 : 0; TRK.dr[0] = Math.max(TRK.dr[0], 0.6); TRK.drT[0] = 0;
-  for (let i = 0; i < 2; i++) TRK.hold[i] = null; if (!quiet) { if (!trkSfx('door_open', 0.5)) sfx('door'); say(renderer.xr.isPresenting ? 'WALT\'S PICKUP - TWIST THE KEY, LEVER DOWN TO D, RIGHT TRIGGER GAS, LEFT BRAKE, Y GETS OUT' : 'WALT\'S PICKUP - K KEY, X / Z LEVER (P R N D), W / S GAS + BRAKE, A / D STEER, L LIGHTS, F GETS OUT'); } }
+  for (let i = 0; i < 2; i++) TRK.hold[i] = null;
+  if (DLV.desk) { const it = DLV.desk; DLV.desk = null; it.st = 'held'; if (!cgLoadTrk(it, true, 'tcab')) { camera.getWorldPosition(_w); dlvDrop(it, _w.setY(_w.y - 1), true); } }
+  if (typeof TUT2 !== 'undefined' && TUT2.bx === 'carry') tutBoxStowTrk('tcab') || tutBoxStowTrk('ttray');
+  if (!quiet) { if (!trkSfx('door_open', 0.5)) sfx('door'); say(renderer.xr.isPresenting ? 'WALT\'S PICKUP - TWIST THE KEY, LEVER DOWN TO D, RIGHT TRIGGER GAS, LEFT BRAKE, Y GETS OUT' : 'WALT\'S PICKUP - K KEY, X / Z LEVER (P R N D), W / S GAS + BRAKE, A / D STEER, L LIGHTS, F GETS OUT'); } }
 function trkExit(force) {
   if (!force && Math.abs(TRK.v) > 1.2) { say('STOP THE TRUCK FIRST (S / LEFT TRIGGER)'); return false; }
   if (TRK.gear === 1 || TRK.gear === 3) { TRK.gear = 0; TRK.levA = TK.GA[0]; if (!force) say('SHIFTED INTO PARK'); }
@@ -14828,7 +14899,7 @@ function tutLine2(s) {
   if (s === 'package') return tutPkgLine(); if (s === 'tour') return tutTourLine();
   if (s === 'radio') return mode !== 'plane' ? 'Back to the Cub: the new radio is blinking.' : 'The radio lamp is blinking: switch the master on and answer the call.';
   if (s === 'home') return 'Fly home. Dad\'s box is on the back seat.';
-  if (s === 'dadbox') return TUT2.bx === 'carry' ? 'Carry Dad\'s box into the cabin and set it on the bench.' : 'Take Dad\'s box off the Cub\'s back seat' + (renderer.xr.isPresenting ? ': point at it, or grab it.' : ': E.');
+  if (s === 'dadbox') return TUT2.bx === 'carry' ? 'Carry Dad\'s box into the cabin, or put it in the truck and drive over.' : (TUT2.bx === 'tcab' || TUT2.bx === 'ttray') ? 'Dad\'s box is in the truck. Take it up to the cabin.' : 'Take Dad\'s box off the Cub\'s back seat' + (renderer.xr.isPresenting ? ': point at it, or grab it.' : ': E.');
   if (s === 'boxopen') { const h = STORY.said.tut.h; return !h.bo ? 'Open Dad\'s box: pull the red tab' + (renderer.xr.isPresenting ? ' (point at it, or grab it).' : ' (E).') : 'Take his torch and his knife' + (renderer.xr.isPresenting ? '.' : ' (E).'); }
   if (s === 'close') return 'Read the letter on Walt\'s desk.';
   return ''; }
@@ -15052,7 +15123,7 @@ function tutTargets(s) {
     else if (f === 'nav' || f === 'land' || f === 'turn') tutAdd(TUT_DF[0], groundY(TUT_DF[0], TUT_DF[1]) + 25, TUT_DF[1], 30, 'Dry Fork', 6000); }
   else if (s === 'supplies' && !h.tk) { if (TUTA.irma && !TUTA.irma.f.hide && !TUT2.talk.on) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Irma: point at her to talk' : 'Irma: look at her, E to talk', 80); } }
   else if (s === 'supplies') { tutAddV(PK.mesh.position, 0.25, 0.45, 'Your pack (rifle strapped on)', 40); }
-  else if (s === 'dadbox') { if (TUT2.bx === 'cub') { TUT2.box.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.15, 0.4, 'Dad\'s box', 300); } else if (TUT2.bx === 'carry') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300); tutAdd(TUT_BENCH[0], TUT_BENCH[1] + 0.12, TUT_BENCH[2], 0.35, 'Set it down here', 30); } }
+  else if (s === 'dadbox') { if (TUT2.bx === 'cub' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') { TUT2.box.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.15, 0.4, 'Dad\'s box', 300); } else if (TUT2.bx === 'carry') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300); tutAdd(TUT_BENCH[0], TUT_BENCH[1] + 0.12, TUT_BENCH[2], 0.35, 'Set it down here', 30); } }
   else if (s === 'boxopen') { if (!h.bo) { TUT2.tab.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.1, 'Pull the tab to open', 20); } else if (TUT2.open > 0.8) { if (!h.bt) { TUT2.bt.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Dad\'s torch', 20); } if (!h.bkn) { TUT2.bkn.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Dad\'s knife', 20); } } }
   else if (s === 'return' || s === 'journal') { if (TUTA.irma && !TUTA.irma.f.hide) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, 'Irma', 80); } if (s === 'supplies' && TUTA.tab.visible) tutAdd(TUT_TB.wx, TUT_TB.wy + 0.1, TUT_TB.wz, 0.8, 'Pack, knife, lunch', 40); }
   else if (s === 'sneak') { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 6, S.z, 0, 'Where the eagle circles', 400); }
@@ -15190,11 +15261,23 @@ function tutRadioGive() {   // v1.31.41 Pete paid: the radio waits on the bench;
 function tutRadioSkip() { if (UPG.radio) return; UPG.own.radio = 1; UPG.radio = 1; if (UPG.fit && UPG.fit.key === 'radio') UPG.fit = null; upgPartGone('radio'); upgApply(); saveSoon(); }
 function tutClipOpen() { if (!tutApi('openClipboardTab', 'CHECK', true)) { const i = KB_PAGES.indexOf('CHECK'); if (i >= 0) { KB.page = i; KB.key = ''; if (!renderer.xr.isPresenting) KB.desk = true; kbDraw(); } } tutApi('highlightClipboardTab', 'CHECK', true); }
 // ---- Dad's box: where it is ----
-function tutBoxState() { const s = tutS(); if (s === 'boxopen') return 'bench'; if (s === 'radio' || s === 'home' || s === 'dadbox') return TUT2.bx === 'carry' || TUT2.bx === 'bench' ? TUT2.bx : 'cub'; return ''; }
+function tutBoxState() { const s = tutS(); if (s === 'boxopen') return 'bench';
+  if (s === 'radio' || s === 'home' || s === 'dadbox') { const bx = TUT2.bx || (STORY.said.tut && STORY.said.tut.bx) || '';
+    if (bx === 'carry' || bx === 'bench' || bx === 'tcab' || bx === 'ttray') return bx; return 'cub'; } return ''; }
+function tutBoxRemember(st) { TUT2.bx = st; if (STORY.said.tut) STORY.said.tut.bx = (st === 'cub' || !st) ? undefined : st; }
+function tutBoxStowTrk(zn) {
+  const Z = TZ[zn], B = TUT2.box; if (!Z || !B) return false;
+  const x = zn === 'tcab' ? 0.42 : 0.30, z = zn === 'tcab' ? 0.00 : 2.15, y = Z.y(z);
+  TRKG.add(B); B.position.set(x, y, z); B.rotation.set(0, 0, 0); B.visible = true; TUT2.bp = [x, y, z];
+  tutBoxRemember(zn); sfx('pick'); say(zn === 'tcab' ? "DAD'S BOX - IN THE TRUCK'S CAB" : "DAD'S BOX - IN THE TRUCK'S TRAY");
+  saveSoon(); tutCue('Drive to the cabin, then take it in to the bench.', 8); return true;
+}
 function tutBoxPlace() { const B = TUT2.box, st = tutBoxState();
-  if (!st) { if (B.visible) { B.visible = false; } TUT2.bx = ''; return; } TUT2.bx = st; B.visible = true;
+  if (!st) { if (B.visible) { B.visible = false; } tutBoxRemember(''); return; } TUT2.bx = st; B.visible = true;
   if (st === 'cub') { if (B.parent !== plane) plane.add(B); B.position.copy(TUT_SEATB); B.rotation.set(0, Math.PI / 2, 0); }
   else if (st === 'bench') { if (B.parent !== scene) scene.add(B); B.position.set(TUT_BENCH[0], TUT_BENCH[1], TUT_BENCH[2]); B.rotation.set(0, 0, 0); }
+  else if (st === 'tcab' || st === 'ttray') { const Z = TZ[st], x = (TUT2.bp && TUT2.bx === st) ? TUT2.bp[0] : (st === 'tcab' ? 0.42 : 0.30), z = (TUT2.bp && TUT2.bx === st) ? TUT2.bp[2] : (st === 'tcab' ? 0.00 : 2.15), y = Z.y(z);
+    if (B.parent !== TRKG) TRKG.add(B); B.position.set(x, y, z); B.rotation.set(0, 0, 0); }
   else { if (B.parent !== scene) scene.add(B); camera.getWorldPosition(TUTO._c); camera.getWorldDirection(TUTO._d); TUTO._d.y = 0; TUTO._d.normalize(); B.position.set(TUTO._c.x + TUTO._d.x * 0.42, TUTO._c.y - 0.62, TUTO._c.z + TUTO._d.z * 0.42); B.rotation.set(0, Math.atan2(TUTO._d.x, TUTO._d.z) + Math.PI / 2, 0); }
   const h = STORY.said.tut.h, op = st === 'bench' && h.bo ? 1 : 0; TUT2.open += (op - TUT2.open) * Math.min(1, 0.05 * 6); TUT2.lid.rotation.z = -TUT2.open * 1.95; TUT2.bt.visible = !h.bt; TUT2.bkn.visible = !h.bkn; }
 function tutBoxGive(k) { const h = STORY.said.tut.h; if (k === 'torch') { h.bt = 1; if (!tutHasTorch()) { if (PK.it.length < PK_ROOM) PK.it.push('torch'); else PK.hk[PK.hk[0] ? 1 : 0] = 'torch'; pkContents(); pkWeigh(); } sfx('pick'); say('DAD\'S TORCH - IN YOUR PACK (TRIGGER TO TURN IT ON' + (renderer.xr.isPresenting ? ')' : ', O ON DESKTOP)')); }
@@ -15228,10 +15311,12 @@ function tutTick4(dt, s) {
   if (TUT2.rif.visible) TUT2.rif.visible = false; if (TUT2.talk.on) talkClose();
   const gbOn = s === 'dadbox' && TUT2.bx === 'carry'; if (gbOn) { TUT2.gbox.position.set(TUT_BENCH[0], TUT_BENCH[1], TUT_BENCH[2]); TUT2.gm.opacity = 0.28 + 0.14 * Math.sin(TUT.ph * 3); } if (TUT2.gbox.visible !== gbOn) TUT2.gbox.visible = gbOn;
   if (s === 'dadbox') { const B = TUT2.box; camera.getWorldPosition(TUTO._c);
-    if (TUT2.bx === 'cub' && mode === 'foot') { B.getWorldPosition(TUT2._v); TUT2._v.y += 0.1; let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true;
-      if (tutGripNear(TUT2._v, 0.4) || (tutAim(TUT2._v, 0.3, 3.2) && ((TUT2.tdw += dt) > 0.8 || tg))) { TUT2.tdw = 0; TUT2.bx = 'carry'; sfx('pick'); tutCue('Carry it up to the cabin. The ghost on the bench shows where it goes.', 8); } else if (!tutAim(TUT2._v, 0.3, 3.2)) TUT2.tdw = 0; }
-    else if (TUT2.bx === 'carry') { if (mode !== 'foot') { TUT2.bx = 'cub'; return true; } const d = hyp(TUTO._c.x - TUT_BENCH[0], TUTO._c.z - TUT_BENCH[2]);
-      if (d < 1.5 && tutInCabin()) { TUT2.bx = 'bench'; sfx('pick'); tutSet('boxopen'); } }
+    if ((TUT2.bx === 'cub' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') && mode === 'foot' && !TRK.in) { B.getWorldPosition(TUT2._v); TUT2._v.y += 0.1; let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true;
+      if (tutGripNear(TUT2._v, 0.4) || (tutAim(TUT2._v, 0.3, 3.2) && ((TUT2.tdw += dt) > 0.8 || tg))) { TUT2.tdw = 0; tutBoxRemember('carry'); sfx('pick'); tutCue('Carry it up to the cabin, or put it in the truck (cab or tray) and drive over. The ghosts show where it sits.', 8); } else if (!tutAim(TUT2._v, 0.3, 3.2)) TUT2.tdw = 0; }
+    else if (TUT2.bx === 'carry') { if (mode === 'plane') { tutBoxRemember('cub'); return true; } if (TRK.in) return true; const d = hyp(TUTO._c.x - TUT_BENCH[0], TUTO._c.z - TUT_BENCH[2]);
+      if (d < 1.5 && tutInCabin()) { tutBoxRemember('bench'); sfx('pick'); tutSet('boxopen'); }
+      else { let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true;
+        if (trkCargoDist() < 2.6 && (tg || (TUT2.tdw += dt) > 0.9)) { TUT2.tdw = 0; tutBoxStowTrk(trkZonePref()); } else if (trkCargoDist() >= 2.6) TUT2.tdw = 0; } }
     return true; }
   if (s === 'boxopen') { const H = TUT2.box; H.updateMatrixWorld(true); let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true;
     if (!h.bo) { TUT2.tab.getWorldPosition(TUT2._v); if (tutGripNear(TUT2._v, 0.14) || (tutAim(TUT2._v, 0.15, 2.5) && ((TUT2.tdw += dt) > 0.7 || tg))) { TUT2.tdw = 0; h.bo = 1; saveSoon(); sfx('click'); tutCue('Dad\'s torch, and his old sheath knife. Take them.', 8); } else if (!tutAim(TUT2._v, 0.15, 2.5)) TUT2.tdw = 0; }
@@ -15244,7 +15329,8 @@ function tutKey4(e) { const s = tutS(); if (!s || renderer.xr.isPresenting) retu
   if (K.on) { const n = { Digit1: 0, Digit2: 1, Digit3: 2, KeyE: 0 }[e.code]; if (n !== undefined) { talkPick(n); return true; } return false; }
   if (e.code !== 'KeyE') return false; camera.getWorldPosition(TUTO._c);
   if (s === 'supplies' && !h.tk) { TUTA.irma.f.g.getWorldPosition(TUT2._v); TUT2._v.y += 1.2; if (TUTO._c.distanceTo(TUT2._v) < 4.5 && tutLook(TUT2._v, 0.9, 4.5)) { talkOpen(); return true; } }
-  if (s === 'dadbox' && TUT2.bx === 'cub' && mode === 'foot') { TUT2.box.getWorldPosition(TUT2._v); if (TUTO._c.distanceTo(TUT2._v) < 3.2) { TUT2.bx = 'carry'; sfx('pick'); tutCue('Carry it up to the cabin. The ghost on the bench shows where it goes.', 8); return true; } }
+  if (s === 'dadbox' && TUT2.bx === 'carry' && mode === 'foot' && !TRK.in) { if (trkCargoDist() < 2.8) { tutBoxStowTrk(trkZonePref()); return true; } }
+  if (s === 'dadbox' && (TUT2.bx === 'cub' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') && mode === 'foot' && !TRK.in) { TUT2.box.getWorldPosition(TUT2._v); if (TUTO._c.distanceTo(TUT2._v) < 3.2) { tutBoxRemember('carry'); sfx('pick'); tutCue('Carry it up to the cabin, or put it in the truck (cab or tray) and drive over.', 8); return true; } }
   if (s === 'boxopen') { TUT2.box.getWorldPosition(TUT2._v); if (TUTO._c.distanceTo(TUT2._v) < 2.4) { if (!h.bo) { h.bo = 1; saveSoon(); sfx('click'); tutCue('Dad\'s torch, and his old sheath knife. E takes them.', 8); } else if (TUT2.open > 0.8) tutBoxGive(h.bt ? 'knife' : 'torch'); return true; } }
   return false; }
 storyKey = (o => function (e) { if (tutKey4(e)) return true; return o(e); })(storyKey);

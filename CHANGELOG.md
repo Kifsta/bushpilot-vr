@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.42 – Packages in the truck cab and tray
+
+Neil (pt396u, tutorial follow-up). No restart needed: nothing new is saved at the top level; cargo already records its zone, and Dad's box remembers `tcab` / `ttray` inside the existing tutorial object. Old saves keep playing. The Cub's stow, straps and W&B are unchanged.
+
+- **No auto-opening rear door.** Instead, packages (job parcels and Dad's box) can be placed in the truck the same way as in the Cub: carry a piece to the cab (passenger seat and footwell) or the tray (the bed) and set it down. A ghost silhouette and a faint floor glow show both zones, but only while you are carrying a package.
+- **Drive it over:** cargo in those zones rides with the truck and stays put. You can take Dad's box off the Cub's back seat, put it in the cab or the tray, drive to the cabin, then carry it in to the ghost on the bench and open it. Climbing into the truck with a package in hand stows it in the cab (or the tray if the cab is full), as boarding the Cub stows a load in the back.
+- Pete's letter on the seat, and the truck's sounds and controls, are unchanged. The payment chalkboard is unchanged. The decorative crate and jerry can in the bed are left where they are; packages sit around them.
+
+Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25, handsexact `348cc2f00f0127fc393fb0bc0b5e6bc1`, console clean (favicon 404 only).
+
 ## v1.31.41 – Dad's Skywagon, the clue board's title, a hands-on radio, Irma's voice
 
 Neil (pt393u, tutorial follow-up). No restart needed: nothing new is saved; existing saves keep playing. REPLAY TUTORIAL starts the current flow.
