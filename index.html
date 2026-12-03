@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.29';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.30';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14021,6 +14021,119 @@ footDesktop = (o => function (dt) { if (TRK.in) return trkDesk(dt); return o(dt)
 handGrab = (o => function (g) { if (!TRK.in && mode === 'foot' && trkGrab(g, g === grips[0] ? 0 : 1)) return; return o(g); })(handGrab);   // v1.20.1 the outside handles: held (the door swings with your hand)
 handRelease = (o => function (g) { const i = g === grips[0] ? 0 : 1; if (TRK.hold[i]) trkRelease(i); return o(g); })(handRelease);
 
+// ===================== v1.31.30 THE TUTORIAL (build one): letters, a quiet objective line, a state machine that lives inside the story's existing save =====================
+// Neil (t390u): an interactive tutorial, Stardew-gentle, then the story. Build one: Walt's letter on the truck's seat, drive to the strip and park, read the logbook / look at the photo / study the clue board,
+// then Old Pete's letter appears on Walt's desk and sends you to Dry Fork (the Cub flight is the next build: the step 'fly' is the hand-off).
+// SAVE: nothing new. The progress is one object, STORY.said.tut = { s: step, h: { log, photo, board } }, inside the story's existing `said` field. A save with no `tut` (every old save) has no tutorial;
+// NEW STORY starts it (storyBegin); REPLAY TUTORIAL in the menu restarts it from the letter; SKIP TUTORIAL ends it (s: 'done').
+// Cost: one 1024 x 64 canvas drawn when the line changes, one quad, and a small tick that returns at once when there is no tutorial (a few distance checks otherwise).
+const TUT = { cue: null, cueT: 0, cueA: 0, txt: '', glow: null, wl: null, hl: null, hold: 0, board: 0, park: 0, msg: '', lamp: null, chimed: '', _p: new THREE.Vector3(), _q: new THREE.Quaternion(), ph: 0 };
+// steps: letter, drive, hangar, helper, fly ('fly' = build two picks up here, at Dry Fork)
+function tutOn() { return !!(STORY.on && STORY.said && STORY.said.tut && STORY.said.tut.s !== 'done'); }
+function tutS() { return tutOn() ? STORY.said.tut.s : ''; }
+// ---- the letters (their words) ----
+const TUT_WALT = ['Dear {P},',
+  'If you are reading this, the old truck got you down the ridge, and I am either up north or late for supper. Knowing me, both.',
+  'I was never a letter man. Your grandfather wrote the family\'s letters and I flew the family\'s mail, and that suited us.',
+  'Come and have a look at the hangar. The Cub is fuelled, the coffee tin is where it always was, and the stove still works if you talk nicely to it. There is a bank note too. I won\'t dress it up: it is bigger than I would like. But the valley needs a pilot, and I would rather it was one of ours.',
+  'Nobody is asking you to be me. Some mornings I couldn\'t manage it myself. Fly a little. Say hello to people. They will remember that you came.',
+  'Park by the hangar and have a look at my desk. There is a piece of the story in there, and I never could say it out loud.',
+  'Thank you for coming.',
+  '- Walt',
+  'P.S. The truck pulls to the left. It always did. Think of it as character.'];
+const TUT_PETE = ['{P} -',
+  'Pete here. The fuel drums, the grey beard, the worse jokes. Walt asked me to leave you the short version of the business, since he would have taken three hours and a map.',
+  '1. JOBS. Every strip has a board. Poke ACCEPT (three at a time, no more, I have seen what happens). Load the Cub, strap it down, fly it, land on the yellow pad. Money turns up. Best part.',
+  '2. DEADLINES are real. Late pays half. Early pays nothing extra, but the pride is free.',
+  '3. FRAGILE means fragile. Eggs do not care that you meant well. PERISHABLE means it is going off while you read this.',
+  '4. FUEL. Red drums at the strip. The Cub drinks like a sailor and tips like one. Look at the tanks BEFORE you take off, not after you have gone grey over the lake.',
+  '5. The BOARD in the hangar is Walt\'s bank note. Chalk your payments on it. Miss Voss at the credit union is very polite about it. That is the frightening part.',
+  '6. If the engine goes quiet: nose down, find a flat bit, and have a word with yourself afterwards. Not before.',
+  'Now. You have no rifle, no binoculars, no pack and lunch is a rumour. The company has paid for the lot at Irma\'s store in DRY FORK, about three miles due east. Fly the Cub over, say please, take it all.',
+  'Walt always said the Cub flies itself. It does not. But it is polite about it.',
+  '- Pete',
+  'P.S. Do NOT land on the road. The road knows what it did.'];
+function tutWrap(x, text, w) {   // paragraphs -> lines (the context's font is already set)
+  const out = []; for (const para of text) { const words = para.replace(/\{P\}/g, PILOT[0] + PILOT.slice(1).toLowerCase()).split(' '); let l = '';
+    for (const wd of words) { const t = l ? l + ' ' + wd : wd; if (x.measureText(t).width > w && l) { out.push(l); l = wd; } else l = t; } out.push(l); out.push(''); }
+  out.pop(); return out; }
+const TUT_CW = 640, TUT_CH = 860, TUT_LH = 37, TUT_PERP = 19;
+function tutLetter(text, font, ink, rule) { const cv = document.createElement('canvas').getContext('2d'); cv.font = font; const lines = tutWrap(cv, text, TUT_CW - 110), np = Math.max(1, Math.ceil(lines.length / TUT_PERP));
+  return { lines, np, draw(x, pg) { stPaper(x, TUT_CW, TUT_CH, rule ? '#efe9d6' : '#f1e8cf'); x.strokeStyle = 'rgba(90,120,170,0.18)'; x.lineWidth = 1; for (let y = 95; y < TUT_CH - 40; y += TUT_LH) { x.beginPath(); x.moveTo(36, y); x.lineTo(TUT_CW - 36, y); x.stroke(); }
+    x.font = font; x.fillStyle = ink; x.textAlign = 'left'; const L = lines.slice(pg * TUT_PERP, pg * TUT_PERP + TUT_PERP); L.forEach((t, i) => x.fillText(t, 54, 84 + i * TUT_LH));
+    x.fillStyle = '#7a6a50'; x.font = '16px Georgia, serif'; x.textAlign = 'center'; x.fillText((np > 1 ? 'page ' + (pg + 1) + ' of ' + np + '   -   ' + (renderer.xr.isPresenting ? 'trigger: next page' : ', .  turn   E  put it down') : (renderer.xr.isPresenting ? '' : 'E  put it down')), TUT_CW / 2, TUT_CH - 18); x.textAlign = 'left'; } }; }
+const TUT_LW = tutLetter(TUT_WALT, 'italic 29px Georgia, serif', '#26263c', false), TUT_LP = tutLetter(TUT_PETE, '24px "Courier New", monospace', '#1c1c1c', true);
+const TUT_GEO = () => mergeGeometries([['b', 0.2, 0.004, 0.14, 0, 0, 0, 0xf0e4c4], ['b', 0.2, 0.0015, 0.07, 0, 0.0028, 0.035, 0xe2d4b0], ['b', 0.018, 0.003, 0.018, 0, 0.0045, 0.012, 0x8a2a20]].map(partGeo));
+const TUT_DESK = [HANGAR.x - 4.14, HANGAR.y + 0.815 + 0.022, HANGAR.z + 0.62, 0.35];
+TUT.wl = stItem('wletter', [0, 0, 0, 0], TUT_GEO(), 0.31, 0.416, TUT_CW, TUT_CH, TUT_LW.np, TUT_LW.draw); TUT.wl.off = true;
+TUT.hl = stItem('hletter', TUT_DESK, TUT_GEO(), 0.31, 0.416, TUT_CW, TUT_CH, TUT_LP.np, TUT_LP.draw); TUT.hl.off = true;
+const TUT_SEAT = new THREE.Vector3(0.36, 0.975, 0.02);   // the truck's bench seat (cab-local): the passenger's side, the cushion top is 0.95
+// ---- the quiet objective line + the letter's glow + the radio lamp ----
+(function () {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.05), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+  m.position.set(0, -0.3, -0.85); m.renderOrder = 997; m.visible = false; m.frustumCulled = false; m.userData.noBatch = true; camera.add(m); TUT.cue = m; TUT.cx = x; TUT.ct = t;
+  const g = document.createElement('canvas'); g.width = g.height = 64; const gx = g.getContext('2d'), gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,236,170,0.9)'); gr.addColorStop(0.35, 'rgba(255,214,120,0.35)'); gr.addColorStop(1, 'rgba(255,200,100,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64);
+  const gm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(g), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  gm.visible = false; gm.renderOrder = 5; gm.frustumCulled = false; gm.userData.noBatch = true; scene.add(gm); TUT.glow = gm;
+  const lm = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a20, fog: false })); lm.position.set(0.3145, 0.034, PANEL_Z + 0.014); lm.visible = false; lm.userData.noBatch = true; plane.add(lm); TUT.lamp = lm;
+})();
+function tutCue(txt, hold = 9) {   // one soft line, low in the view: in over a second, held, out over two
+  if (!txt) return; if (txt !== TUT.txt) { TUT.txt = txt; const x = TUT.cx; x.clearRect(0, 0, 1024, 64); x.font = 'italic 29px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,0.55)'; x.fillStyle = 'rgba(244,236,214,1)'; x.strokeText(txt, 512, 33); x.fillText(txt, 512, 33); texDirty(TUT.ct); }
+  TUT.cueT = hold; TUT.cue.visible = true; }
+function tutLine() {   // what the objective says right now
+  const s = tutS(), h = STORY.said.tut && STORY.said.tut.h || {};
+  if (s === 'letter') return 'A letter is waiting on the seat beside you.';
+  if (s === 'drive') return 'Take the truck down to the strip and park it by the hangar.';
+  if (s === 'hangar') { const n = (h.log ? 1 : 0) + (h.photo ? 1 : 0) + (h.board ? 1 : 0); return 'In the hangar: Walt\'s logbook, the photo, the clue board  (' + n + ' of 3' + (n < 3 ? ': ' + [!h.log && 'logbook', !h.photo && 'photo', !h.board && 'board'].filter(Boolean).join(', ') : '') + ')'; }
+  if (s === 'helper') return 'Someone has left a letter on Walt\'s desk.';
+  if (s === 'fly') return 'Fly the Cub to Dry Fork. Irma\'s store has your supplies.';
+  return ''; }
+function tutSet(s, quiet) {   // enter a step
+  const T = STORY.said.tut; if (!T) return; T.s = s; if (!T.h) T.h = {}; TUT.hold = TUT.board = TUT.park = 0; STORY.key = ''; tutApply(); saveSoon();
+  if (!quiet) { tutCue(tutLine(), 10); if (s === 'letter' || s === 'helper') { sfx('ping'); TUT.chimed = s; } else sfx('tick'); } }
+function tutApply() {   // which letters are out, and where
+  const s = tutS(); TUT.wl.off = !(s === 'letter' || s === 'drive'); TUT.hl.off = !(s === 'helper' || s === 'fly');
+  if (TUT.hl.off !== true) { TUT.hl.m.position.set(TUT_DESK[0], TUT_DESK[1], TUT_DESK[2]); TUT.hl.m.rotation.set(0, TUT_DESK[3], 0); TUT.hl.rest = TUT_DESK.slice(); }
+  if (!tutOn()) { TUT.glow.visible = false; TUT.cue.visible = false; } }
+function tutSeatPlace() { TRKG.updateMatrixWorld(true); TRKG.localToWorld(TUT._p.copy(TUT_SEAT)); const it = TUT.wl; it.m.position.copy(TUT._p); it.m.quaternion.copy(TRKG.quaternion); it.rest = [TUT._p.x, TUT._p.y, TUT._p.z, TRK.yaw]; it.m.updateMatrix(); if (it.gh) it.gh.matrix.copy(it.m.matrix); }
+function tutTick(dt) {
+  const on = tutOn(); if (TUT.lamp) { const lit = (TUT.msg || (RAD.ring && STORY.on)) && mode === 'plane' ? (Math.floor(performance.now() / 450) & 1) : 0; if (TUT.lamp.visible !== !!lit) TUT.lamp.visible = !!lit; }
+  if (!on) { if (TUT.cue.visible) TUT.cue.visible = false; if (TUT.glow.visible) TUT.glow.visible = false; return; }
+  const s = STORY.said.tut.s, T = STORY.said.tut, H = STORY.held;
+  // the cue: fade in, hold, fade out
+  if (TUT.cueT > 0) { TUT.cueT -= dt; TUT.cueA = Math.min(0.78, TUT.cueA + dt * 0.8); } else TUT.cueA = Math.max(0, TUT.cueA - dt * 0.5);
+  TUT.cue.material.opacity = TUT.cueA * (renderer.xr.isPresenting || mode === 'foot' ? 1 : 0.9); if (TUT.cueA <= 0 && TUT.cue.visible && TUT.cueT <= 0) TUT.cue.visible = false;
+  // the letter that matters: kept on the seat, glowing softly until it is read
+  const L = s === 'letter' ? TUT.wl : s === 'helper' ? TUT.hl : null;
+  if (TUT.wl && !TUT.wl.off && H !== TUT.wl) tutSeatPlace();
+  if (L && H !== L && !L.off) { TUT.ph += dt; const g = TUT.glow; g.position.copy(L.m.position); g.position.y += 0.16; camera.getWorldPosition(TUT._p); g.lookAt(TUT._p); g.material.opacity = 0.3 + 0.22 * Math.sin(TUT.ph * 2.2); g.visible = true;
+    if (TUT.chimed !== s + 'N') { const d = hyp(TUT._p.x - L.m.position.x, TUT._p.z - L.m.position.z); if (d < 3.2 && (s === 'helper' || TUT.ph > 3)) { TUT.chimed = s + 'N'; sfx('ping', L.m.position); } } }
+  else if (TUT.glow.visible) TUT.glow.visible = false;
+  // triggers
+  if (s === 'letter') { if (H === TUT.wl && STORY.page === H.pages - 1) { TUT.hold += dt; if (TUT.hold > 2.5) tutSet('drive'); } }
+  else if (s === 'drive') {
+    const dx = TRK.x - TK_PAD.x, dz = TRK.z - TK_PAD.z, d = hyp(dx, dz), slow = Math.abs(TRK.v) < 0.35;
+    camera.getWorldPosition(TUT._p); const onFoot = !TRK.in && hyp(TUT._p.x - TK_PAD.x, TUT._p.z - TK_PAD.z) < 9;
+    if (d < 4.5 && slow && (TRK.in || onFoot)) { TUT.park += dt; if (TUT.park > 1.2) { say('PARKED. WALT\'S HANGAR IS RIGHT THERE'); tutSet('hangar'); } } else TUT.park = 0;
+    if (!TRK.in && d < 40 && onFoot) tutSet('hangar'); }   // (on foot at the pad = parked)
+  else if (s === 'hangar') {
+    const h = T.h; let ch = false;
+    if (H && H.id === 'log' && STORY.page === H.pages - 1 && !h.log) { TUT.hold += dt; if (TUT.hold > 1.2) { h.log = 1; ch = true; } } else if (H && H.id === 'photo' && !h.photo) { TUT.hold += dt; if (TUT.hold > 1.2) { h.photo = 1; ch = true; } } else if (!H) TUT.hold = 0;
+    if (!h.board && !H) { camera.getWorldPosition(TUT._p); camera.getWorldDirection(_sbD); const bx = CB.X + 0.02 - TUT._p.x, by = HANGAR.y + 1.95 - TUT._p.y, bz = CB.Z - TUT._p.z, bl = hyp(bx, by, bz);
+      if (bl < 4.6 && (bx * _sbD.x + by * _sbD.y + bz * _sbD.z) / bl > 0.9) { TUT.board += dt; if (TUT.board > 2.2) { h.board = 1; ch = true; } } else TUT.board = Math.max(0, TUT.board - dt * 0.5); }
+    if (ch) { sfx('tick'); STORY.key = ''; if (h.log && h.photo && h.board) { say('A LETTER HAS TURNED UP ON WALT\'S DESK'); tutSet('helper'); } else { tutCue(tutLine(), 7); saveSoon(); } } }
+  else if (s === 'helper') { if (H === TUT.hl && STORY.page === H.pages - 1) { TUT.hold += dt; if (TUT.hold > 2.5) tutSet('fly'); } } }
+function tutMenu(r) {   // menu actions: SHOW OBJECTIVE, REPLAY TUTORIAL, SKIP TUTORIAL
+  if (r === 'tut:obj') { if (tutOn()) tutCue(tutLine(), 12); else say(STORY.on ? 'NO TUTORIAL RUNNING - REPLAY IT FROM THIS PAGE' : 'THE TUTORIAL IS PART OF A STORY GAME'); return; }
+  if (!STORY.on) { say('THE TUTORIAL IS PART OF A STORY GAME (NEW STORY)'); return; }
+  if (!setpConfirm(r)) return;
+  if (r === 'tut:skip') { if (STORY.said.tut) STORY.said.tut.s = 'done'; else STORY.said.tut = { s: 'done', h: {} }; tutApply(); saveSoon(); say('TUTORIAL SKIPPED - REPLAY IT ANY TIME FROM THE MENU'); return; }
+  if (r === 'tut:replay') { STORY.said.tut = { s: 'letter', h: {} }; tutSet('letter'); say('TUTORIAL: THE LETTER IS BACK ON THE SEAT OF WALT\'S TRUCK'); } }
+storyShow = (o => function () { const r = o.apply(this, arguments); tutApply(); return r; })(storyShow);
+storyBegin = (o => function () { const r = o.apply(this, arguments); STORY.said.tut = { s: 'letter', h: {} }; tutSet('letter', true); setTimeout(() => { if (tutS() === 'letter') tutCue(tutLine(), 14); }, 2500); return r; })(storyBegin);
+storyTick = (o => function (dt) { o(dt); tutTick(dt); })(storyTick);
+
 // ===================== v1.20.0 BUILD C: Walt's hangar fitted out + the pick-up CATALOG (service + parts: it replaces the two boards out front); real shop interiors + shopkeepers =====================
 // Neil's list (t268, items 5 + 9). No physics anywhere (the Cub's block is untouched). Nothing new is saved: the catalog goes back on its stand on a load.
 // Draw cost: the hangar dressing is one merged mesh, each town's interiors one merged mesh (+ one for the lamp bulbs), culled by distance like the towns. The shopkeepers are the
@@ -15124,7 +15237,9 @@ function wpPages() {
   const gp = (name, ks, extra) => { const it = rows(ks).map((o, i) => Object.assign(o, { s: i })); if (extra) extra.forEach(e => it.push(Object.assign(e, { s: e.s + ks.length }))); return Object.assign(it, { name, num: 1 }); };   // v1.31.15 one named page: its rows, then the extras (slots relative to the rows' end)
   if (T === 'resume') { pages.push(Object.assign(P('GAME', [B('close', 'RESUME', 0, 2, { big: 1 }), B('restart', cf === 'restart' ? 'AGAIN: RESTART' : 'RESTART FLIGHT', 2, 2, { tone: cf === 'restart' ? 'red' : '' }),
     X(wrapText(SETP.rhint ? SETP.rhint() : 'Back to the home strip, cold and dark. Poke twice.', 44), 4, 2, { f: 13 }), X([story], 6, 1, { f: 13 }), X(['Saves and settings are kept in this browser.'], 7, 1, { f: 12, c: WPC.dim })]), { num: 1 }));
-    pages.push(gp('STORY + TIME', ['hints', 'tod', 'dayl'])); }
+    pages.push(gp('STORY + TIME', ['hints', 'tod', 'dayl']));
+    pages.push(Object.assign(P('TUTORIAL', [B('tut:obj', 'SHOW OBJECTIVE', 0, 2, { big: 1 }), B('tut:replay', cf === 'tut:replay' ? 'AGAIN: REPLAY' : 'REPLAY TUTORIAL', 2, 2, { h: 0, tone: cf === 'tut:replay' ? 'red' : '' }), B('tut:skip', cf === 'tut:skip' ? 'AGAIN: SKIP' : 'SKIP TUTORIAL', 2, 2, { h: 1, tone: cf === 'tut:skip' ? 'red' : '' }),
+      X(wrapText(tutOn() ? 'Now: ' + tutLine() : STORY.on ? 'No tutorial running. Replay starts it again from Walt\'s letter.' : 'The tutorial is part of a story game.', 44), 4, 3, { f: 13 }), X(['Skip and replay ask twice.'], 7, 1, { f: 12, c: WPC.dim })]), { num: 1 })); }
   else if (T === 'save') {
     const A = svInfo(SAVE_KEY);
     pages.push(P('SAVE / LOAD', [B('save:now', 'SAVE NOW', 0), B('save:load', 'LOAD LAST SAVE', 1), X(['AUTOSAVE  ' + (A ? A.txt : 'none yet')], 2, 1, { f: 14, c: WPC.cy }),
@@ -15306,6 +15421,7 @@ function setpPoke(r) {
     sfx('click'); setpDraw(); return; }
   if (typeof r === 'string' && r.startsWith('load:')) { const n = +r.slice(5), I = svInfo(svSlotKey(n)); if (!I) return; if (!setpConfirm(r)) { setpDraw(); return; }
     try { localStorage.setItem(SAVE_KEY, localStorage.getItem(svSlotKey(n))); } catch (e) { say('COULD NOT LOAD'); return; } SV.off = true; say('LOADING SLOT ' + n); SV_RELOAD(); return; }
+  if (typeof r === 'string' && r.startsWith('tut:')) { SETP.lit = r; tutMenu(r); sfx('click'); setpDraw(); return; }
   if (typeof r !== 'number') return;
   SETP.lit = r; gfxCycle(GFX_OPT[r][0]); setpDraw();
 }

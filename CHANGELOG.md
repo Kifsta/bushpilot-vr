@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.30 – The tutorial, build one: Walt's letter on the truck seat, drive to the strip and park, the hangar's logbook / photo / clue board, then Old Pete's letter
+
+Neil (pt390u): an interactive, Stardew-gentle tutorial, then the story. Build one is the framework plus the first three beats.
+
+- **Steps (an objective state machine, one object):** `letter` (Walt's letter on the pickup's passenger seat; done when you have read to its last page) -> `drive` (take the truck down to the strip; done when it is stopped within 4.5 m of the parking pad, or you are on foot at the pad) -> `hangar` (read the logbook to its last page, look at the photo, and study the clue board for a couple of seconds from within 4.6 m: any order) -> `helper` (Old Pete's letter turns up on Walt's desk; done when read to the last page) -> `fly` (the hand-off: fly the Cub to Dry Fork for the supplies; the next build).
+- **Cues, all quiet:** one soft line of text low in the view that fades in over a second, holds about 10 s and fades out (it comes back when a step starts, when a hangar item is ticked off, and from the menu: GAME > TUTORIAL > SHOW OBJECTIVE); a slow golden glow and one gentle chime on the letter that matters (a second chime when you walk within 3 m); a small red lamp on the Cub's panel by the radio handset that blinks when a message is waiting (wired for the later steps; it also blinks for an incoming radio call).
+- **The letters** are readable props like the logbook: grip one (desktop: E), the page floats at the hand, the trigger turns the page, a letter is 2 to 3 pages at a comfortable size. They reuse the logbook's hold, ghost and flex, so the Pose Lab holds are untouched (handsexact `348cc2f00f0127fc393fb0bc0b5e6bc1`). The truck letter rides the seat with the truck.
+- **Skip / replay:** menu GAME > TUTORIAL: SHOW OBJECTIVE, REPLAY TUTORIAL (poke twice; the letter goes back on the truck's seat), SKIP TUTORIAL (poke twice). NEW STORY starts it; NEW STORY is still a full wipe (it reloads from nothing). Old saves and free-play games have no tutorial.
+- **Save:** no new key. The progress is `STORY.said.tut = { s: step, h: { log, photo, board } }`, inside the story's existing `said` field. No story restart; a save with no `tut` simply has no tutorial. Cub physics unchanged (md5 `39464a9a5ad7a3d48197f5b9b5be85e8`).
+
 ## v1.31.29 – Tree LOD swaps no longer pop: every birch LOD matches (shape, colour, trunk marks), and the swaps are spread over a distance range
 
 - **Cause.** The low birch LODs (v1.31.25) were not the same tree: LOD 2-4 merged the leaf clumps into 3-5 oversized blobs (up to +140 % volume, gaps closed), LOD 4 dropped the trunk marks, the impostor crown was about 8 % brighter than the meshes, and every tree switched LOD at exactly the same distance (one ring round the player).
