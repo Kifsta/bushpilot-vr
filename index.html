@@ -10690,7 +10690,7 @@ function lawnTick(dt) {
   for (let i = 0, n = LAWN.items.length; i < n; i++) { const it = LAWN.items[i]; if (it.rap) { rapStep(it, dt); continue; }
     const W = it.W; if (!W || !it.mesh) { if (it.mx) it.mx.update(dt); continue; }
     const p = it.mesh.position, pd = Math.hypot(p.x - px, p.z - pz);
-    const vis = pd < (BINO.on ? 600 : 340); if (it.mesh.visible !== vis) it.mesh.visible = vis;   // v1.31.32 an animal further off than that is not drawn (a speck; binoculars spot to 200 m) - no skinned draw, no shadow draw
+    const vis = pd < (BINO.on ? 600 : 280 * Math.min(1, GFX.dist)); if (it.mesh.visible !== vis) it.mesh.visible = vis;   // v1.31.32 an animal further off than that is not drawn (a speck; binoculars spot to 200 m) - no skinned draw, no shadow draw
     if (pd < 210) { if (!W.post) lawnStep(it, dt + W.acc, px, pz, pgy); W.acc = 0; lawnPose(it, dt, px, pz, pd); W.lod = 0; }   // within binocular range (200 m): every frame, with the full pose
     else if (pd < 500 && !W.post) { W.acc += dt; if ((W.lod -= dt) <= 0) { W.lod = 0.4; lawnStep(it, W.acc, px, pz, pgy); W.acc = 0; p.y = groundY(p.x, p.z); it.mesh.rotation.y = W.yaw; } }   // far: a move every 0.4 s, no pose, no bones
   }
@@ -14872,9 +14872,9 @@ function gfxSet(k, v, quiet) {
   if (GQ.menu) gfxMenuSync();
 }
 const GFX_PRESET = {   // v0.48: one-poke presets (render scale takes effect next time you enter VR)
-  PERFORMANCE: { ultra: 0, scale: 0.8, fov: 1, terr: 0, trees: 0.4, dist: 0.6, clouds: 0, fog: 1, shadows: 0, grass: 0, hz: 90, dyn: 1, cvl: 1, water: 0, look: 1 },
-  BALANCED: { ultra: 0, scale: GFX_DEF.scale, fov: 1, terr: 2, trees: 1, dist: 1, clouds: 1, fog: 1, shadows: 1, grass: 0, hz: 90, dyn: 1, cvl: 0, water: 1, look: 1 },   // v1.21.0 PCVR baseline (was the Quest-era no shadows / FAST+GRAIN / per-vertex light)
-  QUALITY: { ultra: 0, scale: 1.2, fov: 0.66, terr: 2, trees: 1, dist: 1.3, clouds: 2, fog: 1, shadows: 1, grass: 1, hz: 90, dyn: 1, cvl: 0, water: 1, look: 1 },
+  PERFORMANCE: { ultra: 0, scale: 0.8, fov: 1, terr: 0, trees: 0.4, dist: 0.6, clouds: 0, fog: 1, shadows: 0, grass: 0, hz: 90, dyn: 1, cvl: 1, water: 0, look: 1, life: 1 },   // v1.31.32 + life 1: fewer ambient birds / smoke
+  BALANCED: { ultra: 0, scale: GFX_DEF.scale, fov: 1, terr: 2, trees: 1, dist: 1, clouds: 1, fog: 1, shadows: 1, grass: 0, hz: 90, dyn: 1, cvl: 0, water: 1, look: 1, life: 2 },   // v1.21.0 PCVR baseline (was the Quest-era no shadows / FAST+GRAIN / per-vertex light)
+  QUALITY: { ultra: 0, scale: 1.2, fov: 0.66, terr: 2, trees: 1, dist: 1.3, clouds: 2, fog: 1, shadows: 1, grass: 1, hz: 90, dyn: 1, cvl: 0, water: 1, look: 1, life: 2 },
   'PC ULTRA': { ultra: 1, scale: 1.5, fov: 0, terr: 2, trees: 1, forest: 1, dist: 1.3, clouds: 2, fog: 1, shadows: 3, grass: 3, msaa: 1, hz: 120, dyn: 1, cvl: 0, water: 1, look: 1 } };   // v1.09 desktop GPU only (GQ.pc): 2-zone shadows, a 1.1 km 3D forest, 150 %, 120 Hz   // v0.68.1; v0.93 all at 90 Hz (auto quality thins detail, then resolution, to hold it)
 function gfxPreset(n) { if (GFX_PRESET[n].ultra && !GQ.pc) return; for (const [k, v] of Object.entries(GFX_PRESET[n])) if (GFX[k] !== v) gfxSet(k, v, true); if (GQ.ult) { say('PC ULTRA - COMPILING'); ultPrewarm(); } say(n + (GFX_PRESET[n].ultra && GFX.msaa !== GQ.msaa0 ? ' - RELOAD FOR MSAA' : '') + (renderer.xr.isPresenting && GFX.scale > GQ.xrScale ? ' - HIGHER RENDER SCALE AT NEXT VR START' : '')); sfx('click'); if (GQ.menu) gfxMenuSync(); }
 function gfxCycle(k, d = 1) { if (k === 'hx') { HX.cycle(); if (GQ.menu) gfxMenuSync(); return; } const o = GFX_OPT.find(r => r[0] === k), i = o[2].findIndex(v => Math.abs(v - GFX[k]) < 1e-6); gfxSet(k, o[2][((i < 0 ? 0 : i) + d + o[2].length) % o[2].length]); }

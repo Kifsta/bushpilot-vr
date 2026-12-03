@@ -1003,8 +1003,8 @@ function tick(dt) {
   if (!enabled) return;
   ctx.camera.getWorldPosition(_cp);
   packAcc += dt || 0;
-  const moved = _cp.distanceToSquared(lastCp) > 8 * 8;
-  if (moved || packAcc > 0.15) {
+  const moved = _cp.distanceToSquared(lastCp) > 12 * 12;   // v1.31.32 was 8 m / 0.15 s: a pack costs ~3-8 ms (x3-4 on a Quest), 6-7 times a second. The per-frame shader fades use the true camera distance, so a 12 m / 0.35 s old list only decides what is drawn (the lists reach 40 m past the far fade)
+  if (moved || packAcc > 0.35) {
     packDt = packAcc;
     packAcc = 0;
     pack();
