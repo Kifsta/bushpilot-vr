@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.37 – Tutorial rework, part 1: Pete's letter, Dad's cabin, the radio; objectives you can read
+
+Neil (pt391u, tutorial rework, build 1 of 2). The story is now: Walt is your **dad**. You fell out years ago and left; he went north at the end of August and did not come back; the search has been called off. Old Pete writes to ask you home to sort his affairs, and the truck is yours.
+
+- **The letter on the truck seat** is from Old Pete (glow kept). Parking at the cabin now sends you *into the cabin*, not to the hangar desk (the hangar's Pete letter is retired).
+- **Dad's cabin**: a framed photo of Dad and the yellow Cub on the table (the picture now shows on the frame while it rests, not only in the hand - the hangar's Gordon/Norseman photo got the same fix and is still the story clue), **Dad's logbook** moved to the cabin table and rewritten (his last flights: the weather closing in, the bank, and a quiet line about his own kid), the empty **cork board**, and the **bank's letter** - moved off the clipboard onto the table, now written to you about your father. Look at / read all four.
+- **The radio**: a valve set on the bookcase crackles when you are done; Pete welcomes you home, says your gear is at Irma's store in Dry Fork and to walk round the Cub and fuel her first. Large subtitles stand over the radio (they scale with distance), and its red lamp blinks while he talks. Then the existing flight steps.
+- **Objective display** (Neil confirmed): a subtle glow on each next thing, a short label standing at the thing (sized for the distance, always readable), the objective line sent to the clipboard's OBJECTIVES tab (`setObjectiveText`, looked up by name - it lands with the clipboard build), and the old head-locked line only as the fallback when nothing in the world is labelled (now a world panel 1.7 m ahead that follows with a lag).
+- **Saves**: nothing new saved; progress is still `STORY.said.tut`. Existing saves keep playing; a save that was mid-tutorial at the old hangar/Pete-letter steps picks up at the cabin / the radio. MENU > GAME > TUTORIAL > REPLAY starts the new flow. No story restart needed.
+
+Checks: physics md5 `39464a9a5ad7a3d48197f5b9b5be85e8`, W&B pass, lint 25, handsexact `348cc2f00f0127fc393fb0bc0b5e6bc1`, console clean (favicon 404 only).
+
 ## v1.31.36 – A compass on the wrist watch
 
 Neil (pt391u, ask 1). The watch's resting face is now a compass: a card that turns under a fixed amber mark at the top (N in orange, then E S W, a tick every 10°, a longer one every 30°), the heading as a big three-digit number in the middle and the time small beneath it. It reads the Cub's nose heading in the plane and the way you face on foot (the same source as the awake card's HDG line, but exact to 1° instead of 5°), redraws only when the whole-degree heading or the minute changes, and the awake card now sits above the dial instead of covering it, so the compass stays in view after the 3 s look. Nothing physical changed (Cub md5 and handsexact unchanged), no new save keys, no story restart needed. `watchHdg()` returns the heading in degrees.

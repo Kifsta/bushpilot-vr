@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.36';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.37';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -12661,15 +12661,19 @@ function stItem(id, rest, geo, pw, ph, cw, chh, pages, draw) {   // rest: [x, y,
   const m = new THREE.Mesh(geo, ITEM_VM); m.position.set(rest[0], rest[1], rest[2]); m.rotation.y = rest[3]; m.castShadow = true; m.userData.noBatch = true; m.visible = false; scene.add(m);
   const P = stPage(cw, chh), pg = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: P.t, color: 0xe8e8e8 })); pg.visible = false; pg.userData.noBatch = true; scene.add(pg);
   const it = { id, m, pg, P, pages, draw, rest, drawn: -1 }; SITEMS.push(it); return it; }
+function stFace(it, draw, w, h, x0, rz) {   // v1.31.37 the picture itself on a frame at rest (the props were a plain card until held): a small canvas, drawn once
+  const c = document.createElement('canvas'); c.width = 256; c.height = 320; const X = c.getContext('2d'); X.save(); X.scale(0.5, 0.5); draw(X); X.restore(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); f.rotation.set(0, Math.PI / 2, 0); f.position.x = x0; f.userData.noBatch = true;
+  const g = new THREE.Group(); g.rotation.z = rz || 0; g.add(f); it.m.add(g); it.face = f; return f; }
 // ---- the texts ----
 const ST_LETTER = () => ['VALLEY CREDIT UNION', 'MAIN STREET, CUTLER', '', 'TO: ' + PILOT + ' MACRAE, HOME STRIP', 'RE: WALTER MACRAE - NOTE 1147', '',
-  'We were sorry to hear of your uncle\'s passing.', 'Walt flew for this valley longer than this', 'office has kept books.', '',
+  'We were sorry to hear about your father.', 'Walt flew for this valley longer than this', 'office has kept books, and we hoped, as', 'everyone did, that the search would find him.', '',
   'His note with us stands at $40,000. Under its', 'terms the balance falls due before the first', 'snow closes the strips - about two weeks.', '',
   'Pay as you can. Chalk each payment on Walt\'s', 'board in the hangar; the mail run brings it', 'to me. If the hangar is to stay in the family,', 'the season is yours to fly.', '', '- Eleanor Voss, Loans'];
-const ST_LOG = [
-  ['MACRAE AIR SERVICE', 'PILOT\'S LOG - W. MACRAE', '', 'MAY 12  HOME - RIDGE   NAILS       1.2', 'MAY 19  LODGE  FLOWERS, WEDDING   0.9', 'JUN 03  DRY FORK  FEED            1.4', 'JUN 30  SEARCH - N. ICEFIELD     2.6', '        NOTHING. GLARE ALL DAY.', 'JUL 08  CREEK BAR  JOE\'S PUMP     1.1', 'JUL 22  SEARCH - W. GLACIER      3.1', '        CLOUD ON THE BENCHES.'],
-  ['AUG 02  V.C. PAYMENT  $600 - SHORT', 'AUG 09  RANGER STN  SAR, HIKERS  2.2', 'AUG 14  SEARCH - N. ICEFIELD     2.9', '        PAST THE MAIN ICE THIS TIME.', '        FUEL SAYS TURN. TURNED.', 'AUG 20  PETE SAYS I\'M A FOOL.', '        PETE IS RIGHT.', 'AUG 27  V.C. PAYMENT  $400 - SHORT'],
-  ['Dad went out on the last mail run of the', 'season, thirty years back, in the Norseman.', 'Mail, medicine for Dry Fork, a mayday', 'nobody could fix. The search flew a week', 'and quit at the main icefield in the snow.', '', 'I never did. Every fall, after the season,', 'I take the Cub north and look a little', 'further. The bank thinks it\'s the fuel.', 'It\'s the fuel.'],
+const ST_LOG = [   // v1.31.37 Neil: his last flights - the weather closing in, the bank, and (quietly) the falling out with you
+  ['MACRAE AIR SERVICE', 'PILOT\'S LOG - W. MACRAE', '', 'AUG 02  V.C. PAYMENT  $600 - SHORT', 'AUG 05  LODGE  GROCERIES       1.1', '        CEILING LOWER EVERY WEEK.', 'AUG 09  RANGER STN  SAR, HIKERS  2.2', 'AUG 12  DRY FORK  FEED            1.4', '        FLEW IN RAIN. SHOULDN\'T HAVE.', 'AUG 14  SEARCH - N. ICEFIELD     2.9', '        PAST THE MAIN ICE THIS TIME.'],
+  ['AUG 17  RIDGE  NAILS, CEMENT     1.6', '        WIND OFF THE BENCHES. BAD.', 'AUG 20  PETE SAYS I\'M A FOOL TO', '        FLY IN THIS. PETE IS RIGHT.', '        THE BANK IS RIGHT TOO.', 'AUG 23  CREEK BAR  PUMP PARTS   1.0', '        FOG TILL 9. WAITED. LATE.', 'AUG 27  V.C. PAYMENT  $400 - SHORT', '        TWO MORE LOADS A WEEK', '        OR WE LOSE THE HANGAR.'],
+  ['Dad went out on the last mail run of the', 'season, thirty years back, in the Norseman,', 'and the search quit at the main icefield', 'in the snow. I never did. Every fall I take', 'the Cub north and look a little further.', '', 'I said things to my own kid I would take', 'back, if I knew where to send them.', 'Wrote twice. Didn\'t post either.', 'Maybe next spring.'],
   ['AUG 28  WX CLEAR NORTH.', '        ONE MORE LOOK', '        BEFORE THE SNOW.', '', '', '        Still looking.', '        North ice.']];
 // ---- drawing ----
 function stPaper(x, w, h, col = '#efe6cf') { x.fillStyle = col; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(120,90,40,0.06)'; for (let i = 0; i < 40; i++) x.fillRect((i * 97) % w, (i * 53) % h, 60, 2); }
@@ -12742,7 +12746,7 @@ function storyTick(dt) {
   if (KB.page === 4 && (KB.g || KB.desk) && !STORY.read.letter) { STORY.read.letter = 1; storyLog('Valley Credit\'s letter: Walt\'s note, $40,000, due before the first snow.'); say('THE NOTE: $40,000 BEFORE THE FIRST SNOW. FLY THE VALLEY\'S JOBS - CHALK THE PAYMENTS ON WALT\'S BOARD IN THE HANGAR'); }
 }
 const _stQ = new THREE.Quaternion();
-function storyRead(H) { act3Read(H); if (H.id === 'log' && STORY.page === H.pages - 1 && !STORY.read.log) { STORY.read.log = 1; storyLog('Walt\'s logbook, the last page: "Still looking. North ice."'); say('"STILL LOOKING. NORTH ICE." - WALT WAS SEARCHING FOR HIS FATHER, GORDON, TO THE END'); }
+function storyRead(H) { act3Read(H); if (H.id === 'log' && STORY.page === H.pages - 1 && !STORY.read.log) { STORY.read.log = 1; storyLog('Walt\'s logbook, the last page: "Still looking. North ice."'); say('"STILL LOOKING. NORTH ICE." - DAD WAS STILL SEARCHING FOR HIS OWN FATHER, GORDON'); }
   if (H.id === 'photo' && !STORY.read.photo) { STORY.read.photo = 1; storyLog('A photo: Gordon MacRae beside the Norseman, the last summer before it vanished.'); say('GORDON MACRAE, YOUR GRANDFATHER, AND THE NORSEMAN THAT NEVER CAME HOME'); } }
 function storyTake(it, g) { if (STORY.held) storyPut(); STORY.held = it; STORY.heldG = g || null; STORY.page = 0; it.drawn = -1; sfx('pick'); if (g) HX.pulse(g, 0.3, 15, 'pick'); return true; }
 function storyPut() { if (!STORY.held) return; STORY.held = null; STORY.heldG = null; sfx('tick'); }
@@ -12762,8 +12766,9 @@ function storySnow() { STORY.snow = true; STORY.act = Math.max(STORY.act, 2); co
   storyLog('Voss granted a winter extension of ' + STORY_EXT_DAYS + ' days' + (STORY.fee ? ' (+$' + STORY.fee + ' fee)' : '') + '.'); STORY.key = ''; saveSoon(); }
 // ---- the props ----
 { const X0 = HANGAR.x, Z0 = HANGAR.z, y0 = HANGAR.y + 0.815;
-  stItem('log', [X0 - 4.2, y0 + 0.02, Z0 + 0.2, 0.15], mergeGeometries([['b', 0.23, 0.035, 0.31, 0, 0, 0, 0x2a4a32], ['b', 0.215, 0.028, 0.3, 0.008, 0.001, 0, 0xe8dcc0]].map(partGeo)), 0.62, 0.39, 1024, 640, 2, stDrawLog);
-  stItem('photo', [X0 - 4.3, y0 + 0.09, Z0 - 0.12, Math.PI / 2 - 0.35], mergeGeometries([['b', 0.012, 0.18, 0.14, 0, 0, 0, 0x3a2a1a], ['b', 0.004, 0.16, 0.12, 0.007, 0, 0, 0xd8ccb0]].map(partGeo)).rotateZ(-0.12), 0.26, 0.325, 512, 640, 1, (x) => stDrawPhoto(x)); }
+  stItem('log', [34.62, 0.80, -13.92, Math.PI / 2 + 0.12], mergeGeometries([['b', 0.23, 0.035, 0.31, 0, 0, 0, 0x2a4a32], ['b', 0.215, 0.028, 0.3, 0.008, 0.001, 0, 0xe8dcc0]].map(partGeo)), 0.62, 0.39, 1024, 640, 2, stDrawLog);
+  stItem('photo', [X0 - 4.3, y0 + 0.09, Z0 - 0.12, Math.PI / 2 - 0.35], mergeGeometries([['b', 0.012, 0.18, 0.14, 0, 0, 0, 0x3a2a1a], ['b', 0.004, 0.16, 0.12, 0.007, 0, 0, 0xd8ccb0]].map(partGeo)).rotateZ(-0.12), 0.26, 0.325, 512, 640, 1, (x) => stDrawPhoto(x));
+  stFace(SITEMS[SITEMS.length - 1], stDrawPhoto, 0.12, 0.15, 0.0095, -0.12); }
 // ---- the clipboard's 5th page: the bank's letter ----
 function storyKbPages() { KB_PAGES = STORY.on ? ['JOBS', 'W&B', 'CUB', 'PERF', 'NOTE', 'LOG', 'GOAL', 'CHECK'] : ['JOBS', 'W&B', 'CUB', 'PERF', 'CHECK']; if (KB.page >= KB_PAGES.length) KB.page = 0; KB.key = ''; }
 function storyKbBody(x) { stDrawLetter(x, KB_W, KB_H, 76); x.fillStyle = '#7a3020'; x.font = 'bold 21px sans-serif'; x.fillText('OWED $' + storyOwed().toLocaleString('en-US') + ' - ' + (STORY.snow && !STORY.ext ? 'THE SNOW IS HERE' : stDays(storyLeft()) + ' LEFT') + ' - PAID $' + STORY.paid.toLocaleString('en-US'), 22, KB_H - 18, KB_W - 44); }
@@ -12792,7 +12797,7 @@ function storyLoad(d) {   // older saves (no story field) and free-play saves st
 // (the clipboard's 6th page, LOG). discoverLandmark(id, info) / registerLandmark(id, info) are the hook for landmarks and vistas: journal + music stinger +
 // a small reward (+ v1.03: a sketch on the paper map). Clues with a pin carry a world position for the map.
 const CLUES = [
-  { id: 'log', t: 'WALT\'S LAST ENTRY', s: '"Still looking. North ice." Aug 28, the day he flew out.', k: () => !!STORY.read.log, hint: 'read Walt\'s logbook on his desk' },
+  { id: 'log', t: 'WALT\'S LAST ENTRY', s: '"Still looking. North ice." Aug 28, the day he flew out.', k: () => !!STORY.read.log, hint: 'read Walt\'s logbook on the cabin table' },
   { id: 'photo', t: 'THE NORSEMAN', s: 'Gordon beside the Norseman CF-GMR. Red cowling, silver wings.', k: () => !!STORY.read.photo, hint: 'look at the photo on Walt\'s desk' },
   { id: 'g_HOME', t: 'EXTRA FUEL', s: 'Pete: full tanks and two extra cans - more than a mail run needs.', k: () => !!STORY.said.g_HOME, hint: 'Old Pete, once he trusts you' },
   { id: 'g_RIDGE', t: 'TURNED NORTH', s: 'Dawson\'s father saw the Norseman turn north over the ridge, not west.', k: () => !!STORY.said.g_RIDGE, hint: 'the Ridge crew' },
@@ -14101,15 +14106,15 @@ const TUT = { cue: null, cueT: 0, cueA: 0, txt: '', glow: null, wl: null, hl: nu
 function tutOn() { return !!(STORY.on && STORY.said && STORY.said.tut && STORY.said.tut.s !== 'done'); }
 function tutS() { return tutOn() ? STORY.said.tut.s : ''; }
 // ---- the letters (their words) ----
-const TUT_WALT = ['Dear {P},',
-  'If you are reading this, the old truck got you down the ridge, and I am either up north or late for supper. Knowing me, both.',
-  'I was never a letter man. Your grandfather wrote the family\'s letters and I flew the family\'s mail, and that suited us.',
-  'Come and have a look at the hangar. The Cub is fuelled, the coffee tin is where it always was, and the stove still works if you talk nicely to it. There is a bank note too. I won\'t dress it up: it is bigger than I would like. But the valley needs a pilot, and I would rather it was one of ours.',
-  'Nobody is asking you to be me. Some mornings I couldn\'t manage it myself. Fly a little. Say hello to people. They will remember that you came.',
-  'Park by the cabin, then walk across the strip to the hangar and have a look at my desk. There is a piece of the story in there, and I never could say it out loud.',
-  'Thank you for coming.',
-  '- Walt',
-  'P.S. The truck pulls to the left. It always did. Think of it as character.'];
+const TUT_WALT = ['{P},',   // v1.31.37 Neil: the letter on the truck seat is from Old Pete, asking you to come home (the name is kept for the save-free prop)
+  'It\'s Pete. Old Pete, from the strip, if you\'ve managed to forget me, and I wouldn\'t blame you.',
+  'I\'m sorry to be the one writing this. Your dad went north at the end of August and didn\'t come back. We searched for nine days. They\'ve called it now.',
+  'I know how things were left between you two. He knew it too. He never said much about it, which was how he said most things.',
+  'There\'s the cabin, the hangar, the Cub, and a note at the bank nobody wants to talk about. Somebody has to sort out his affairs, and it ought to be family. You\'re the family there is.',
+  'The truck is yours. It always was. Bring it down the ridge, park by the cabin and go in. His things are as he left them. I haven\'t had the heart.',
+  'I\'ll be on the radio.',
+  '- Pete',
+  'P.S. The truck still pulls to the left. Your dad called it character.'];
 const TUT_PETE = ['{P} -',
   'Pete here. The fuel drums, the grey beard, the worse jokes. Walt asked me to leave you the short version of the business, since he would have taken three hours and a map.',
   '1. JOBS. Every strip has a board. Poke ACCEPT (three at a time, no more, I have seen what happens). Load the Cub, strap it down, fly it, land on the yellow pad. Money turns up. Best part.',
@@ -14157,14 +14162,15 @@ function tutLine() {   // what the objective says right now
   if (s === 'letter') return 'A letter is waiting on the seat beside you.';
   if (s === 'drive') return 'Take the truck through the gate and park it by the cabin.';   // v1.31.31 the car park is at the cabin
   if (s === 'hangar') { const n = (h.log ? 1 : 0) + (h.photo ? 1 : 0) + (h.board ? 1 : 0); return 'In the hangar: Walt\'s logbook, the photo, the clue board  (' + n + ' of 3' + (n < 3 ? ': ' + [!h.log && 'logbook', !h.photo && 'photo', !h.board && 'board'].filter(Boolean).join(', ') : '') + ')'; }
-  if (s === 'helper') return 'Someone has left a letter on Walt\'s desk.';
+  if (s === 'cabin') { if (!tutInCabin()) return 'Go into Dad\'s cabin.'; const m = [!h.wp && 'the photo', !h.cl && 'his logbook', !h.cb && 'the cork board', !h.bk && 'the bank\'s letter'].filter(Boolean); return m.length ? 'Dad\'s cabin: ' + m.join(', ') : 'That\'s everything.'; }
+  if (s === 'pete') return CRAD.on ? 'The radio: Pete.' : 'The radio on the bookcase is crackling.';
   if (s === 'fly') return tutFlyLine();
   return tutLine2(s); }
 function tutSet(s, quiet) {   // enter a step
   const T = STORY.said.tut; if (!T) return; T.s = s; if (!T.h) T.h = {}; if (s === 'fly' && !T.f) T.f = 'walk'; TUT.hold = TUT.board = TUT.park = 0; STORY.key = ''; tutApply(); saveSoon();
   if (!quiet) { tutCue(tutLine(), 10); if (s === 'letter' || s === 'helper') { sfx('ping'); TUT.chimed = s; } else sfx('tick'); } }
 function tutApply() {   // which letters are out, and where
-  const s = tutS(); TUT.wl.off = !(s === 'letter' || s === 'drive'); TUT.hl.off = !(s === 'helper' || s === 'fly');
+  const s = tutS(); TUT.wl.off = !(s === 'letter' || s === 'drive'); TUT.hl.off = true;
   if (TUT.hl.off !== true) { TUT.hl.m.position.set(TUT_DESK[0], TUT_DESK[1], TUT_DESK[2]); TUT.hl.m.rotation.set(0, TUT_DESK[3], 0); TUT.hl.rest = TUT_DESK.slice(); }
   if (!tutOn()) { TUT.glow.visible = false; TUT.cue.visible = false; } }
 function tutSeatPlace() { TRKG.updateMatrixWorld(true); TRKG.localToWorld(TUT._p.copy(TUT_SEAT)); const it = TUT.wl; it.m.position.copy(TUT._p); it.m.quaternion.copy(TRKG.quaternion); it.rest = [TUT._p.x, TUT._p.y, TUT._p.z, TRK.yaw]; it.m.updateMatrix(); if (it.gh) it.gh.matrix.copy(it.m.matrix); }
@@ -14174,9 +14180,9 @@ function tutTick(dt) {
   const s = STORY.said.tut.s, T = STORY.said.tut, H = STORY.held;
   // the cue: fade in, hold, fade out
   if (TUT.cueT > 0) { TUT.cueT -= dt; TUT.cueA = Math.min(0.78, TUT.cueA + dt * 0.8); } else TUT.cueA = Math.max(0, TUT.cueA - dt * 0.5);
-  TUT.cue.material.opacity = TUT.cueA * (renderer.xr.isPresenting || mode === 'foot' ? 1 : 0.9); if (TUT.cueA <= 0 && TUT.cue.visible && TUT.cueT <= 0) TUT.cue.visible = false;
+  TUT.cue.material.opacity = TUT.cueA * (TUTO.anch && TUT.txt === TUTO.ot ? 0 : 1); if (TUT.cueA <= 0 && TUT.cue.visible && TUT.cueT <= 0) TUT.cue.visible = false;
   // the letter that matters: kept on the seat, glowing softly until it is read
-  const L = s === 'letter' ? TUT.wl : s === 'helper' ? TUT.hl : s === 'close' ? TUT.cl : null;
+  const L = null;
   if (TUT.wl && !TUT.wl.off && H !== TUT.wl) tutSeatPlace();
   if (L && H !== L && !L.off) { TUT.ph += dt; const g = TUT.glow; g.position.copy(L.m.position); g.position.y += 0.16; camera.getWorldPosition(TUT._p); g.lookAt(TUT._p); g.material.opacity = 0.3 + 0.22 * Math.sin(TUT.ph * 2.2); g.visible = true;
     if (TUT.chimed !== s + 'N') { const d = hyp(TUT._p.x - L.m.position.x, TUT._p.z - L.m.position.z); if (d < 3.2 && (s === 'helper' || TUT.ph > 3)) { TUT.chimed = s + 'N'; sfx('ping', L.m.position); } } }
@@ -14186,13 +14192,14 @@ function tutTick(dt) {
     if (want) { TUT.ep = (TUT.ep || 0) + dt; E.visible = true; E.material.opacity = Math.max(0, Math.sin(TUT.ep * 2.4)) * 0.4;
       if (TUT.ep > 4 && (TUT.ec || 0) < 4 && TUT.ep > 4 + (TUT.ec || 0) * 11) { TUT.ec = (TUT.ec || 0) + 1; sfx('ping', TUT.wl.m.position); } }
     else if (E.visible) { E.visible = false; TUT.ep = 0; TUT.ec = 0; } }
+  tutShow(dt); if (tutTickNew(dt, s)) return;
   // triggers
   if (s === 'letter') { if (H === TUT.wl && STORY.page === H.pages - 1) { TUT.hold += dt; if (TUT.hold > 2.5) tutSet('drive'); } }
   else if (s === 'drive') {
     const dx = TRK.x - TK_PAD.x, dz = TRK.z - TK_PAD.z, d = hyp(dx, dz), slow = Math.abs(TRK.v) < 0.35;
     camera.getWorldPosition(TUT._p); const onFoot = !TRK.in && hyp(TUT._p.x - TK_PAD.x, TUT._p.z - TK_PAD.z) < 9;
-    if (d < 4.5 && slow && (TRK.in || onFoot)) { TUT.park += dt; if (TUT.park > 1.2) { say('PARKED. WALT\'S HANGAR IS ACROSS THE STRIP, WEST OF THE CABIN'); tutSet('hangar'); } } else TUT.park = 0;
-    if (!TRK.in && d < 40 && onFoot) tutSet('hangar'); }   // (on foot at the pad = parked)
+    if (d < 4.5 && slow && (TRK.in || onFoot)) { TUT.park += dt; if (TUT.park > 1.2) { say('PARKED. DAD\'S CABIN - THE DOOR IS ON THE EAST SIDE'); tutSet('cabin'); } } else TUT.park = 0;
+    if (!TRK.in && d < 40 && onFoot) tutSet('cabin'); }   // (on foot at the pad = parked)
   else if (s === 'hangar') {
     const h = T.h; let ch = false;
     if (H && H.id === 'log' && STORY.page === H.pages - 1 && !h.log) { TUT.hold += dt; if (TUT.hold > 1.2) { h.log = 1; ch = true; } } else if (H && H.id === 'photo' && !h.photo) { TUT.hold += dt; if (TUT.hold > 1.2) { h.photo = 1; ch = true; } } else if (!H) TUT.hold = 0;
@@ -14256,7 +14263,7 @@ function tutMenu(r) {   // menu actions: SHOW OBJECTIVE, REPLAY TUTORIAL, SKIP T
   if (!setpConfirm(r)) return;
   if (r === 'tut:skip') { if (STORY.said.tut) STORY.said.tut.s = 'done'; else STORY.said.tut = { s: 'done', h: {} }; tutApply(); saveSoon(); say('TUTORIAL SKIPPED - REPLAY IT ANY TIME FROM THE MENU'); return; }
   if (r === 'tut:replay') { STORY.said.tut = { s: 'letter', h: {} }; tutSet('letter'); say('TUTORIAL: THE LETTER IS BACK ON THE SEAT OF WALT\'S TRUCK'); } }
-storyShow = (o => function () { const r = o.apply(this, arguments); tutApply(); return r; })(storyShow);
+storyShow = (o => function () { const r = o.apply(this, arguments); tutApply(); if (typeof CRAD !== 'undefined' && CRAD.g) CRAD.g.visible = !!STORY.on; return r; })(storyShow);
 storyBegin = (o => function () { const r = o.apply(this, arguments); STORY.said.tut = { s: 'letter', h: {} }; tutStrip(); tutSet('letter', true); msg = ''; msgT = 0;   // v1.31.31 the opening toasts (trkIntro's and storyBegin's) give way to the one faint line
     setTimeout(() => { if (tutS() === 'letter') tutCue(tutLine(), 14); }, 2500); return r; })(storyBegin);
 storyTick = (o => function (dt) { o(dt); tutTick(dt); })(storyTick);
@@ -14552,7 +14559,7 @@ storeBuy = (o => function (g) { const r = o(g); if (r && !SHX.paying) shkThank(S
 // her goat: an eagle circles over the flat east of the strip - binoculars on it), sneak (low and slow: the fox will not bolt), fox (point at it), rifle (load, aim, shoot), return (build three).
 // SAVE: still STORY.said.tut = { s, h, f }; h.sup holds which supplies you have collected. The tutorial animals are the existing golden eagle and red fox, moved to Dry Fork for these steps and put home after.
 // The game has no kill for a fox (only deer take damage): a shot that finds it sends it running, unhurt, and that finishes the lesson.
-const TUT_SEQ = ['letter', 'drive', 'hangar', 'helper', 'fly', 'supplies', 'journal', 'eagle', 'sneak', 'fox', 'rifle', 'return', 'package', 'radio', 'home', 'tour', 'close'];
+const TUT_SEQ = ['letter', 'drive', 'cabin', 'pete', 'fly', 'supplies', 'journal', 'eagle', 'sneak', 'fox', 'rifle', 'return', 'package', 'radio', 'home', 'tour', 'close'];
 const TUT_TB = { lx: 3.95, lz: -1.1, top: 0.8, wx: 0, wy: 0, wz: 0 };
 function dfL(lx, ly, lz) { const o = DFSTORE.o, c = Math.cos(o.a), s = Math.sin(o.a); return GV3(o.x + lx * c + lz * s, o.y + ly, o.z - lx * s + lz * c); }
 { const w = dfL(TUT_TB.lx, 0.1 + TUT_TB.top, TUT_TB.lz); TUT_TB.wx = w.x; TUT_TB.wy = w.y; TUT_TB.wz = w.z; }
@@ -14671,6 +14678,7 @@ tutSet = (o => function (s, quiet) { o(s, quiet); tutEnter(s); })(tutSet);
 tutApply = (o => function () { o(); const s = tutS(); TUTA.tab.visible = !!s && TUT_SEQ.indexOf(s) <= TUT_SEQ.indexOf('supplies'); TUTA.irma.f.hide = !s; TUTA.ens = 0; })(tutApply);
 // ---- the tick for these steps ----
 function tutIdle() {   // no tutorial: the animals go home, the prices come back, the table goes
+  if (TUTO.anch || TUTO.G[0].visible) { for (const g of TUTO.G) g.visible = false; for (const L of TUTO.L) L.m.visible = false; TUTO.anch = false; } if (CRAD.sub.visible && !CRAD.on) cradSub('');
   if (TUT.free) tutFreeSync(); if (TUTA.on) tutAnimals(false); if (TUTA.tab.visible) TUTA.tab.visible = false; if (!TUTA.irma.f.hide) TUTA.irma.f.hide = true; }
 function tutSpotAssist(rec, how, range, dt) {   // desktop: nothing points or raises binoculars, so the crosshair held on it counts
   if (renderer.xr.isPresenting || !rec || !rec.mesh || CMP.seen[rec.id]) return; if (how === 'B' && !BINO.on && !BINO.desk) { TUTA.sp = 0; return; }
@@ -14785,6 +14793,120 @@ tutApply = (o => function () { o(); const s = tutS(); TUT.cl.off = s !== 'close'
 shkLine = (o => function (K) { if (K.k === 'tutirma') { const s = tutS();
     if (s === 'package') return 'THE PARCEL\'S ON THE BOARD OUT BY THE STRIP. ACCEPT IT, LOAD THE CUB, STRAP IT DOWN, FLY IT, LAND ON THE YELLOW PAD. THEY PAY ON THE SPOT.';
     if (s === 'radio' || s === 'home' || s === 'tour' || s === 'close') return 'GO ON HOME, {P}. YOU\'VE DONE IRMA AND THE VALLEY A GOOD TURN TODAY.'; } return o(K); })(shkLine);
+// ===================== v1.31.37 TUTORIAL REWORK (Neil pt391u): Pete's letter, Dad's cabin, the radio; the new objective display =====================
+// Objective display (Neil's pick): (a) a short label in the world at the thing itself, sized to read at any distance and drawn where your eyes already are;
+// (b) ghost silhouettes for where things go (build two); (c) the soft glow on every next target. Head-locked text only when a step has no anchor: a panel
+// 1.7 m ahead that follows the head with a lag. The objective line also goes to the clipboard's OBJECTIVES tab (setObjectiveText, when that build is in).
+// Cost: up to 8 glow quads + 4 label quads (one shared texture for the glows; a 512 x 96 canvas a label, redrawn only when its words change).
+const TUTO = { T: [], G: [], L: [], n: 0, anch: false, txt: '', ot: '', otT: 0, _c: new THREE.Vector3(), _d: new THREE.Vector3(), _q: new THREE.Quaternion(), fbP: new THREE.Vector3(), fbOn: false };
+for (let i = 0; i < 8; i++) TUTO.T.push({ p: new THREE.Vector3(), r: 0.4, lab: '', far: 30 });
+(function () {
+  for (let i = 0; i < 8; i++) { const g = new THREE.Mesh(TUT.glow.geometry, TUT.glow.material.clone()); g.visible = false; g.renderOrder = 5; g.frustumCulled = false; g.userData.noBatch = true; scene.add(g); TUTO.G.push(g); }
+  for (let i = 0; i < 4; i++) { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 96 / 512), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    m.visible = false; m.renderOrder = 998; m.frustumCulled = false; m.userData.noBatch = true; scene.add(m); TUTO.L.push({ m, x: c.getContext('2d'), t, txt: '' }); }
+  camera.remove(TUT.cue); scene.add(TUT.cue); TUT.cue.scale.set(1.6, 1.6, 1); TUT.cue.renderOrder = 998;   // the fallback panel: world space, follows the head with a lag
+})();
+function tutLabDraw(L, txt) { if (L.txt === txt) return; L.txt = txt; const x = L.x; x.clearRect(0, 0, 512, 96); x.font = 'bold 40px sans-serif'; let w = x.measureText(txt).width, fs = 40; while (w > 470 && fs > 22) { fs -= 2; x.font = 'bold ' + fs + 'px sans-serif'; w = x.measureText(txt).width; }
+  const bw = Math.min(508, w + 40); x.fillStyle = 'rgba(20,16,10,0.72)'; x.beginPath(); x.roundRect(256 - bw / 2, 14, bw, 68, 22); x.fill(); x.strokeStyle = 'rgba(255,214,120,0.85)'; x.lineWidth = 3; x.stroke();
+  x.fillStyle = '#fff4d8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 256, 49); L.t.needsUpdate = true; }
+const tutAdd = (x, y, z, r, lab, far) => { if (TUTO.n >= 8) return; const T = TUTO.T[TUTO.n++]; T.p.set(x, y, z); T.r = r; T.lab = lab || ''; T.far = far || 30; };
+const tutAddV = (v, dy, r, lab, far) => tutAdd(v.x, v.y + dy, v.z, r, lab, far);
+const tutInCabin = () => { camera.getWorldPosition(TUTO._c); return CABIN_BB.containsPoint(TUTO._c); };
+// ---- the cabin: Dad's photo (him and the Cub), the bank's letter (from the clipboard to the table), the radio ----
+function stDrawWalt(x) { const W = 512, H = 640; stPaper(x, W, H, '#f4efe2');   // a faded colour print in a white border: the home strip, the yellow Cub, a man leaning on the strut, grinning
+  const g = x.createLinearGradient(0, 36, 0, 470); g.addColorStop(0, '#a9c4d6'); g.addColorStop(0.55, '#d8d6c4'); g.addColorStop(1, '#b8b08a'); x.fillStyle = g; x.fillRect(36, 36, W - 72, 434);
+  x.fillStyle = '#7f8a86'; x.beginPath(); x.moveTo(36, 250); for (let i = 0; i <= 16; i++) x.lineTo(36 + i * (W - 72) / 16, 210 - 80 * Math.abs(Math.sin(i * 0.8 + 0.6)) - 20 * Math.sin(i * 2.1)); x.lineTo(W - 36, 280); x.lineTo(36, 280); x.fill();
+  x.fillStyle = '#7d8a4e'; x.fillRect(36, 280, W - 72, 190); x.fillStyle = '#93a05e'; x.fillRect(36, 330, W - 72, 26);
+  x.fillStyle = '#d8a828'; x.fillRect(96, 250, 320, 16); x.beginPath(); x.moveTo(140, 270); x.lineTo(330, 276); x.lineTo(410, 266); x.lineTo(420, 238); x.lineTo(402, 286); x.lineTo(170, 302); x.lineTo(128, 294); x.fill();   // wing, fuselage, tail
+  x.fillStyle = '#4a4a44'; x.fillRect(122, 276, 10, 24); x.fillRect(116, 270, 4, 40); x.beginPath(); x.arc(170, 318, 13, 0, 7); x.arc(260, 318, 13, 0, 7); x.fill(); x.fillStyle = '#8a7a50'; x.fillRect(176, 266, 3, 50);   // prop, wheels, strut
+  x.fillStyle = '#3a3a52'; x.fillRect(300, 300, 26, 70); x.fillStyle = '#7a3a2a'; x.fillRect(296, 250, 34, 54); x.fillStyle = '#d8b090'; x.beginPath(); x.arc(313, 238, 14, 0, 7); x.fill(); x.fillStyle = '#5a4630'; x.fillRect(298, 222, 30, 8); x.fillRect(306, 214, 14, 10);   // Walt, cap
+  x.strokeStyle = '#7a3a2a'; x.lineWidth = 8; x.beginPath(); x.moveTo(300, 262); x.lineTo(268, 252); x.stroke();   // an arm on the strut
+  x.fillStyle = 'rgba(255,240,200,0.12)'; x.fillRect(36, 36, W - 72, 434); x.fillStyle = '#4a4030'; x.font = 'italic 30px Georgia, serif'; x.textAlign = 'center'; x.fillText('Walt & the Cub - home strip', W / 2, 520); x.font = 'italic 24px Georgia, serif'; x.fillText('the good summer', W / 2, 560); x.textAlign = 'left'; }
+const CAB_P = { photo: [34.65, 0.8, -14.15, Math.PI + 0.3], bank: [34.17, 0.795, -13.86, Math.PI / 2 - 0.2], radio: [33.7, 1.07, -17.08], board: [31.45, 1.5, -17.3] };
+const wphoto = stItem('wphoto', CAB_P.photo, mergeGeometries([['b', 0.014, 0.2, 0.16, 0, 0.1, 0, 0x3a2a1a], ['b', 0.004, 0.18, 0.14, 0.008, 0.1, 0, 0xe8e2d0], ['b', 0.1, 0.012, 0.03, -0.04, 0.006, 0, 0x3a2a1a]].map(partGeo)).rotateZ(-0.14), 0.26, 0.325, 512, 640, 1, x => stDrawWalt(x));
+stFace(wphoto, stDrawWalt, 0.14, 0.175, 0.0105, -0.14).position.y = 0.1;
+const wbank = stItem('bank', CAB_P.bank, mergeGeometries([['b', 0.15, 0.003, 0.2, 0, 0, 0, 0xf2ecdc], ['b', 0.15, 0.002, 0.06, 0, 0.002, -0.07, 0xe0d8c4]].map(partGeo)), 0.3, 0.41, KB_W, KB_H, 1, x => stDrawLetter(x, KB_W, KB_H, 76));
+const CRAD = { g: null, lamp: null, sub: null, sx: null, st: null, L: null, i: -1, t: 0, on: false };
+(function () {   // the cabin radio: a valve set on the bookcase, a red lamp that blinks while it talks, the subtitles over it
+  const G = new THREE.Group(), P = [['b', 0.3, 0.17, 0.15, 0, 0.085, 0, 0x5a3a22], ['b', 0.27, 0.1, 0.004, -0.0, 0.1, 0.076, 0x2a2420], ['b', 0.1, 0.06, 0.004, 0.08, 0.1, 0.0785, 0xd8c890],
+    ['c', 0.016, 0.02, 10, -0.08, 0.05, 0.08, 0x1a1a1a, Math.PI / 2, 0, 0], ['c', 0.016, 0.02, 10, -0.02, 0.05, 0.08, 0x1a1a1a, Math.PI / 2, 0, 0], ['c', 0.003, 0.32, 5, 0.12, 0.33, -0.05, 0x9a9a9a, 0, 0, -0.25]];
+  for (let k = 0; k < 6; k++) P.push(['b', 0.15, 0.004, 0.003, -0.05, 0.07 + k * 0.012, 0.079, 0x6a5a4a]);
+  const gs = P.map(partGeo), m = new THREE.Mesh(mergeGeometries(gs), ITEM_VM); for (const q of gs) q.dispose(); m.userData.noBatch = true; m.castShadow = true; G.add(m);
+  const lm = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a20, fog: false })); lm.position.set(0.12, 0.15, 0.078); lm.visible = false; G.add(lm);
+  G.position.set(CAB_P.radio[0], CAB_P.radio[1], CAB_P.radio[2]); G.visible = false; G.traverse(o => { o.userData.noBatch = true; }); scene.add(G);
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 300; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(1, 300 / 1024), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); sm.visible = false; sm.renderOrder = 998; sm.frustumCulled = false; sm.userData.noBatch = true; scene.add(sm);
+  Object.assign(CRAD, { g: G, lamp: lm, sub: sm, sx: c.getContext('2d'), st: t }); })();
+const CRAD_L = () => [['PETE', '(static) ... Cabin, this is Pete. If that\'s you in there, ' + tutName() + ', don\'t bother picking up. Just listen.'],
+  ['PETE', 'Welcome home. I\'m sorry it\'s for this. Your dad would have been glad you came, whatever he\'d have said out loud.'],
+  ['PETE', 'I\'ve put some gear together for you at Dry Fork, at Irma\'s store. Pack, rifle, the lot. Fly the Cub over and collect it.'],
+  ['PETE', 'Walk round her first and fuel her up before you go: the red drums by the hangar. She\'s been sitting a while.'],
+  ['PETE', 'I\'ll be on the radio. Pete out.']];
+const tutName = () => PILOT[0] + PILOT.slice(1).toLowerCase();
+function cradSub(txt) { const x = CRAD.sx; x.clearRect(0, 0, 1024, 300); if (!txt) { CRAD.sub.visible = false; return; } x.fillStyle = 'rgba(16,14,10,0.8)'; x.beginPath(); x.roundRect(6, 6, 1012, 288, 28); x.fill();
+  x.fillStyle = '#ffd890'; x.font = 'bold 34px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText('PETE  (RADIO)', 30, 18); x.fillStyle = '#fff8e8'; let fs = 52; x.font = fs + 'px sans-serif';
+  const wrap = () => { const out = []; let l = ''; for (const w of txt.split(' ')) { const t = l ? l + ' ' + w : w; if (x.measureText(t).width > 960 && l) { out.push(l); l = w; } else l = t; } out.push(l); return out; };
+  let L = wrap(); while (L.length > 3 && fs > 36) { fs -= 4; x.font = fs + 'px sans-serif'; L = wrap(); } L.forEach((l, i) => x.fillText(l, 30, 64 + i * (fs + 10))); CRAD.st.needsUpdate = true; CRAD.sub.visible = true; }
+function cradTick(dt) {   // the call: one line at a time, the lamp blinking, Pete's voice burble, the subtitle over the set
+  if (!CRAD.on) return; const lit = Math.floor(performance.now() / 380) & 1; CRAD.lamp.visible = !!lit;
+  camera.getWorldPosition(TUTO._c); CRAD.sub.position.set(CRAD.g.position.x, CRAD.g.position.y + 0.55, CRAD.g.position.z + 0.3); const sd = TUTO._c.distanceTo(CRAD.sub.position), sw = clamp(sd * 0.55, 0.8, 3); CRAD.sub.scale.set(sw, sw, 1); CRAD.sub.lookAt(TUTO._c);
+  if ((CRAD.t -= dt) > 0) return; CRAD.i++; if (CRAD.i >= CRAD.L.length) { CRAD.on = false; CRAD.lamp.visible = false; cradSub(''); sfx('static'); if (tutS() === 'pete') { sfx('tick'); tutSet('fly'); } return; }
+  const [w, tx] = CRAD.L[CRAD.i], d = clamp(1.4 + tx.length * 0.058, 2.5, 8); cradSub(tx); CRAD.t = d + 1.1; radVoice(w, d); if (!CRAD.i) sfx('static'); }
+function cradStart() { CRAD.L = CRAD_L(); CRAD.i = -1; CRAD.t = 0.4; CRAD.on = true; sfx('static'); }
+// ---- the targets for each step: glow + label (the first labelled targets get the 4 labels) ----
+function tutTargets(s) {
+  TUTO.n = 0; const T = STORY.said.tut, h = T.h || {}, H = STORY.held;
+  if (s === 'letter') { if (H !== TUT.wl) tutAddV(TUT.wl.m.position, 0.05, 0.45, 'Letter from Pete', 6); }
+  else if (s === 'drive') tutAdd(TK_PAD.x, groundY(TK_PAD.x, TK_PAD.z) + 0.6, TK_PAD.z, 3.2, 'Park by the cabin', 400);
+  else if (s === 'cabin') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300);
+    else if (!H) { if (!h.wp) tutAddV(wphoto.m.position, 0.12, 0.35, 'Photo'); if (!h.cl) tutAddV(SITEMS.find(i => i.id === 'log').m.position, 0.05, 0.35, 'Dad\'s logbook'); if (!h.cb) tutAdd(CAB_P.board[0], CAB_P.board[1], CAB_P.board[2] + 0.05, 0.8, 'Cork board'); if (!h.bk) tutAddV(wbank.m.position, 0.04, 0.35, 'Letter from the bank'); } }
+  else if (s === 'pete') { if (!CRAD.on) tutAdd(CAB_P.radio[0], CAB_P.radio[1] + 0.12, CAB_P.radio[2] + 0.05, 0.5, 'Radio'); }
+  else if (s === 'fly') { const f = T.f || 'walk';
+    if (f === 'walk') { tutAdd(ac.pos[0], ac.pos[1] + 0.9, ac.pos[2], 1.6, 'The Cub', 200); if (fuel < 45) tutAdd(FUELP.p.x, groundY(FUELP.p.x, FUELP.p.z) + 1.4, FUELP.p.z, 0.8, 'Fuel drums', 120); }
+    else if (f === 'start' && mode === 'plane') { const n = tutStartNeed(), k = n[0] === 'starter' ? 'mags' : n[0], D = GDEF[k]; if (D && D.o) { const o = D.o(); if (o) { o.getWorldPosition(TUTO._d); tutAdd(TUTO._d.x, TUTO._d.y, TUTO._d.z, 0.08, n[1].replace(/ \(.*\)$/, '').split(':')[0], 3); } } }
+    else if (f === 'nav' || f === 'land' || f === 'turn') tutAdd(TUT_DF[0], groundY(TUT_DF[0], TUT_DF[1]) + 25, TUT_DF[1], 30, 'Dry Fork', 6000); }
+  else if (s === 'supplies' || s === 'return' || s === 'journal') { if (TUTA.irma && !TUTA.irma.f.hide) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, 'Irma', 80); } if (s === 'supplies' && TUTA.tab.visible) tutAdd(TUT_TB.wx, TUT_TB.wy + 0.1, TUT_TB.wz, 0.8, 'Pack, knife, lunch', 40); }
+  else if (s === 'sneak') { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 6, S.z, 0, 'Where the eagle circles', 400); }
+  else if (s === 'package') { const j = tutJobFind(); if (j && j.st === 'offer') { const S = dlvS('DRYFORK'); tutAdd(S.board[0], groundY(S.board[0], S.board[1]) + 1.5, S.board[1], 0.8, 'Job board', 300); } else { const M = dlvS('MESA'); tutAdd(M.pad[0], groundY(M.pad[0], M.pad[1]) + 1, M.pad[1], 3, 'Yellow pad - Table Mesa', 6000); } }
+  else if (s === 'radio' && mode === 'plane') { const k = GDEF.master.o(); if (k) { k.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, ENG.master ? 'Hand mic: squeeze to answer' : 'Master switch', 3); } }
+  else if (s === 'home') tutAdd(HANGAR.x, HANGAR.y + 6, HANGAR.z, 4, 'Home', 6000);
+  else if (s === 'tour') { const tr = h.tr || {}; if (!tr.cat) tutAdd(CAT.rest.x, CAT.rest.y + 0.1, CAT.rest.z, 0.4, 'Hangar catalog'); if (!tr.fuel) tutAdd(FUELP.p.x, groundY(FUELP.p.x, FUELP.p.z) + 1.4, FUELP.p.z, 0.8, 'Fuel drums'); if (!tr.board) { const B = dlvS('HOME').board; tutAdd(B[0], groundY(B[0], B[1]) + 1.5, B[1], 0.8, 'Job board'); } }
+  else if (s === 'close' && H !== TUT.cl) tutAddV(TUT.cl.m.position, 0.05, 0.4, 'A note from Dad');
+  return TUTO.n; }
+function tutShow(dt) {   // glows + labels on the targets; the fallback panel when there are none
+  const s = tutS(), n = s ? tutTargets(s) : 0; camera.getWorldPosition(TUTO._c); TUT.ph += dt; let li = 0;
+  for (let i = 0; i < 8; i++) { const g = TUTO.G[i]; if (i >= n) { if (g.visible) g.visible = false; continue; } const T = TUTO.T[i], d = TUTO._c.distanceTo(T.p);
+    if (T.r > 0 && d < Math.max(60, T.far)) { g.position.copy(T.p); g.lookAt(TUTO._c); const k = 1 + 0.12 * Math.sin(TUT.ph * 2.2 + i); g.scale.setScalar(T.r / 0.35 * k * Math.max(1, d / 40)); g.material.opacity = 0.3 + 0.2 * Math.sin(TUT.ph * 2.2 + i); g.visible = true; } else if (g.visible) g.visible = false;
+    if (T.lab && li < 4 && d < T.far) { const L = TUTO.L[li++]; tutLabDraw(L, T.lab); const w = clamp(d * 0.2, 0.16, 1e4); L.m.scale.set(w, w, 1); L.m.position.copy(T.p); L.m.position.y += Math.max(T.r * 0.7, 0.03) + w * 0.12; L.m.lookAt(TUTO._c); L.m.material.opacity = Math.min(1, (T.far - d) / Math.max(2, T.far * 0.1)); L.m.visible = true; } }
+  for (let i = li; i < 4; i++) if (TUTO.L[i].m.visible) TUTO.L[i].m.visible = false;
+  TUTO.anch = li > 0;
+  // the objective line to the clipboard (OBJECTIVES tab) once a second
+  if ((TUTO.otT -= dt) <= 0) { TUTO.otT = 1; const l = s ? tutLine() : ''; if (l !== TUTO.ot) { TUTO.ot = l; tutApi('setObjectiveText', l); } }
+  // the fallback panel: 1.7 m ahead, follows with a lag; only for a line with no label in the world
+  const cue = TUT.cue; if (!cue.visible) return; camera.getWorldDirection(TUTO._d); TUTO._d.y = Math.max(-0.5, Math.min(0.3, TUTO._d.y)) - 0.18; TUTO._d.normalize();
+  const tx = TUTO._c.x + TUTO._d.x * 1.7, ty = TUTO._c.y + TUTO._d.y * 1.7, tz = TUTO._c.z + TUTO._d.z * 1.7, k = TUTO.fbOn ? Math.min(1, dt * 2.5) : 1;
+  TUTO.fbOn = true; cue.position.x += (tx - cue.position.x) * k; cue.position.y += (ty - cue.position.y) * k; cue.position.z += (tz - cue.position.z) * k; cue.lookAt(TUTO._c); }
+// the clipboard build's API (OBJECTIVES / CHECK / RFM tabs): looked up by name so this works before and after it lands; returns false when it is not there
+function tutApi(n, a, b) { let f = null; try { f = eval(n); } catch (e) { f = null; } if (typeof f !== 'function') return false; try { f(a, b); } catch (e) { return false; } return true; }
+// ---- the new steps ----
+function tutTickNew(dt, s) {
+  const T = STORY.said.tut, h = T.h, H = STORY.held;
+  if (s === 'hangar' || s === 'helper') { tutSet(s === 'hangar' ? 'cabin' : 'pete'); return true; }   // (a save from before v1.31.37 mid-tutorial picks up at the cabin)
+  if (s === 'cabin') { let ch = '';
+    if (H === wphoto && !h.wp) { TUT.hold += dt; if (TUT.hold > 1.5) { h.wp = 1; ch = 'Dad and the Cub. The good summer, by the look of him.'; } }
+    else if (H && H.id === 'log' && STORY.page === H.pages - 1 && !h.cl) { TUT.hold += dt; if (TUT.hold > 1.5) { h.cl = 1; ch = 'His last flights: the weather closing in, and the bank.'; } }
+    else if (H === wbank && !h.bk) { TUT.hold += dt; if (TUT.hold > 2) { h.bk = 1; STORY.read.letter = 1; ch = 'The note: $40,000 before the first snow.'; } }
+    else if (!H) TUT.hold = 0;
+    if (!h.cb && !H && tutInCabin()) { camera.getWorldDirection(TUTO._d); const bx = CAB_P.board[0] - TUTO._c.x, by = CAB_P.board[1] - TUTO._c.y, bz = CAB_P.board[2] - TUTO._c.z, bl = hyp(bx, by, bz), pt = tutPointAt(CAB_P.board[0], CAB_P.board[1], CAB_P.board[2], 0.5);
+      if (bl < 4.5 && ((bx * TUTO._d.x + by * TUTO._d.y + bz * TUTO._d.z) / bl > 0.9 || pt)) { TUT.board += dt; if (TUT.board > 1.8) { h.cb = 1; ch = 'His cork board. Empty. He never got as far as pinning anything up.'; } } else TUT.board = Math.max(0, TUT.board - dt); }
+    if (ch) { sfx('tick'); TUT.hold = 0; saveSoon(); tutCue(ch, 6); if (h.wp && h.cl && h.cb && h.bk) { tutSet('pete', true); } }
+    return true; }
+  if (s === 'pete') { CRAD.g.visible = true; if (!CRAD.on && tutInCabin()) { TUT.park += dt; if (TUT.park > 2.2 && CRAD.i < 0) cradStart(); } if (!CRAD.on && CRAD.i >= 0 && CRAD.i < 9 && !tutInCabin() && TUT.park > 0) { /* left mid-call: it carries on */ } cradTick(dt); return true; }
+  return false; }
+function tutPointAt(x, y, z, r) {   // a pointing hand's line (eye through fingertip) passes within r of (x, y, z)
+  if (!CMP || !CMP.PT) return false; for (let k = 0; k < 2; k++) { if (!CMP.PT.on[k]) continue; const o = CMP.PT.o[k], d = CMP.PT.d[k], px = x - o.x, py = y - o.y, pz = z - o.z, t = px * d.x + py * d.y + pz * d.z; if (t < 0.3) continue;
+    if (hyp(px - d.x * t, py - d.y * t, pz - d.z * t) < r) return true; } return false; }
 function tutSkipStep() { const s = tutS(), i = TUT_SEQ.indexOf(s); if (i < 0) { say(tutOn() ? 'NOTHING MORE TO SKIP HERE - SKIP TUTORIAL ENDS IT' : 'NO TUTORIAL RUNNING'); return; } if (s === 'supplies') tutGiveAll();
   if (s === 'return') tutReward(true);
   if (s === 'package') { const j = tutJobFind(); if (j) { for (const it of DLV.items.filter(o => o.job === j.id)) dlvRemove(it); const L = DLV.offers.DRYFORK, k = L.indexOf(j); if (k >= 0) L[k] = dlvGen('DRYFORK', false); } }
