@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.49';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.50';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -836,7 +836,19 @@ function polySplit(p, nx, nz, d) { const A = [], B = [];
   for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length], sq = q[0] * nx + q[1] * nz - d, sr = r[0] * nx + r[1] * nz - d;
     if (sq <= 0) A.push(q); if (sq >= 0) B.push(q); if ((sq < 0 && sr > 0) || (sq > 0 && sr < 0)) { const t = sq / (sq - sr), m = [q[0] + (r[0] - q[0]) * t, q[1] + (r[1] - q[1]) * t]; A.push(m); B.push(m); } }
   return [A, B]; }
+// v1.31.50 the ribbons laid on the ground (runway +3 cm, roads, tracks, meadows +4-5 cm) for the fuel hose: the surface it lies on = terrain + the highest ribbon within 15 cm (so a straight piece never cuts a ribbon's edge)
+const HSURF = { C: 8, D: 0.15, P: [], M: new Map() };
+function hsurfAdd(poly, off) { if (!(off > 0) || off > 0.3 || poly.length < 3) return; const D = HSURF.D; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of poly) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
+  const k = HSURF.P.length; HSURF.P.push({ p: poly.map(q => [q[0], q[1]]), off, x0: x0 - D, x1: x1 + D, z0: z0 - D, z1: z1 + D });
+  for (let ix = Math.floor((x0 - D) / HSURF.C); ix <= Math.floor((x1 + D) / HSURF.C); ix++) for (let iz = Math.floor((z0 - D) / HSURF.C); iz <= Math.floor((z1 + D) / HSURF.C); iz++) { const key = (ix + 32768) * 65536 + iz + 32768; let L = HSURF.M.get(key); if (!L) HSURF.M.set(key, L = []); L.push(k); } }
+function hsurfOff(x, z) {   // the highest ribbon offset at (x, z) (dilated by D); 0 off the ribbons
+  const L = HSURF.M.get((Math.floor(x / HSURF.C) + 32768) * 65536 + Math.floor(z / HSURF.C) + 32768); if (!L) return 0; let o = 0; const D2 = HSURF.D * HSURF.D;
+  for (let j = 0; j < L.length; j++) { const S = HSURF.P[L[j]]; if (S.off <= o || x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) continue; const p = S.p; let inside = false, d2 = 1e9;
+    for (let a = 0, b = p.length - 1; a < p.length; b = a++) { const ax = p[a][0], az = p[a][1], bx = p[b][0], bz = p[b][1]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
+      const ex = bx - ax, ez = bz - az, ee = ex * ex + ez * ez; let u = ee > 0 ? ((x - ax) * ex + (z - az) * ez) / ee : 0; u = u < 0 ? 0 : u > 1 ? 1 : u; const dx = x - ax - ex * u, dz = z - az - ez * u, dd = dx * dx + dz * dz; if (dd < d2) d2 = dd; }
+    if (inside || d2 < D2) o = S.off; } return o; }
 function conformPoly(poly, off, pos, uvs = null, uvOf = null, onTri = null) {
+  hsurfAdd(poly, off);
   let ps = [poly];
   for (const [nx, nz] of [[1, 0], [0, 1], [1, 1]]) { const nps = [];
     for (let p of ps) { let lo = 1e9, hi = -1e9; for (const q of p) { const d = q[0] * nx + q[1] * nz; if (d < lo) lo = d; if (d > hi) hi = d; }
@@ -3104,7 +3116,8 @@ const NOZ = { H: new THREE.Vector3(0, -0.062, -0.04), INLET: new THREE.Vector3(0
 NOZ.ax = new THREE.Vector3(0, Math.cos(NOZ.rake), Math.sin(NOZ.rake));   // up the grip
 const HOSE = { N: 24, L: 12, freeT: 0, P: [], Q: [], held: null, rest: 'hook', inCap: -1, st: null, E: new THREE.Vector3(), tip: new THREE.Vector3(), dir: new THREE.Vector3(0, -1, 0), slipT: 0, gy: new Float32Array(25), gx: new Float64Array(25).fill(1e9), gz: new Float64Array(25).fill(1e9), calm: 0 };   // v0.81 gy: ground heights per node; calm: still frames on the hook
 for (let i = 0; i <= HOSE.N; i++) { HOSE.P.push(new THREE.Vector3()); HOSE.Q.push(new THREE.Vector3()); }
-{ HOSE.inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), mat(0x1c1c1c), HOSE.N); HOSE.inst.frustumCulled = false; HOSE.inst.userData.noBatch = true; HOSE.inst.visible = false; scene.add(HOSE.inst);
+{ HOSE.inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), mat(0x1c1c1c), HOSE.N * 4);   // v1.31.50 drawn as 4 pieces per rope segment (a smooth curve, kept clear of the ground and the Cub)
+  HOSE.inst.frustumCulled = false; HOSE.inst.userData.noBatch = true; HOSE.inst.visible = false; scene.add(HOSE.inst);
   const nz = new THREE.Group(), dk = mat(0x2a2a2a), al = mat(0x9a9a9a), rd = mat(0xb02a1c); nz.userData.noBatch = true;   // v0.77.7 a pistol-grip fuel nozzle: body along +z, spout bent down at the front, grip below the back, trigger lever under the body inside its guard
   const pc = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.userData.noBatch = true; nz.add(o); return o; };
   pc(new THREE.CylinderGeometry(0.017, 0.019, 0.13, 10).rotateX(Math.PI / 2), al, 0, 0, 0.005);   // body
@@ -3173,26 +3186,26 @@ function hoseTick(dt) {
       if (HOSE.freeT > 8 || _hsB.distanceTo(F.p) > HOSE.L + 6) { HOSE.rest = 'hook'; HOSE.freeT = 0; HOSE.calm = 0; hoseHook(F, HOSE.E); HOSE.dir.set(0, -1, 0); HOSE.tip.copy(HOSE.E).y -= 0.15; pin = true; } } }
   const calm = !HOSE.held && HOSE.rest === 'hook' && !FUELP.on && pin;   // v0.81 hanging still on its hook: after 30 still frames the rope sleeps (no sim, the last matrices stay)
   if (calm && HOSE.calm >= 30) { if (HOSE.lever) HOSE.lever.rotation.x = 0; return; }
-  const h = Math.min(dt, 1 / 30) / 2, g2 = 9.81 * h * h; plane.updateMatrixWorld(); hoseCubGear(); _hsWi.copy(plane.matrixWorld).invert(); _hsB.copy(HOSE.E).applyMatrix4(_hsWi); const wingNear = Math.abs(_hsB.x) < TIP_X + HOSE.L && Math.abs(_hsB.z) < HOSE.L + 2;
+  const h = Math.min(dt, 1 / 30) / 2, g2 = 9.81 * h * h; plane.updateMatrixWorld(); hoseCubGear(); _hsDW.multiplyMatrices(plane.matrixWorld, CUB_M); _hsWi.copy(_hsDW).invert(); _hsB.copy(HOSE.E).applyMatrix4(_hsWi); const wingNear = Math.abs(_hsB.x) < TIP_X + HOSE.L && Math.abs(_hsB.z) < HOSE.L + 2;
   for (let sub = 0; sub < 2; sub++) {
     for (let i = 1; i <= N; i++) { if (i === N && pin) continue; const p = P[i], q = Q[i]; _hsB.subVectors(p, q).multiplyScalar(0.985); q.copy(p); p.add(_hsB); p.y -= g2; }
-    for (let i = 1; i <= N; i++) { const p = P[i], ex = p.x - HOSE.gx[i], ez = p.z - HOSE.gz[i]; if (ex > 0.03 || ex < -0.03 || ez > 0.03 || ez < -0.03) { HOSE.gx[i] = p.x; HOSE.gz[i] = p.z; GYO[5] = p.x; GYO[6] = p.z; gyRun(); HOSE.gy[i] = GYO[0] + 0.012; } }   // v0.81 the ground under each node once per sub-step; v1.16.3 cached per node (re-read after 3 cm sideways): no boxed groundY results per frame
+    for (let i = 1; i <= N; i++) { const p = P[i], ex = p.x - HOSE.gx[i], ez = p.z - HOSE.gz[i]; if (ex > 0.03 || ex < -0.03 || ez > 0.03 || ez < -0.03) { HOSE.gx[i] = p.x; HOSE.gz[i] = p.z; GYO[5] = p.x; GYO[6] = p.z; gyRun(); HOSE.gy[i] = GYO[0] + hsurfOff(p.x, p.z) + HRD.RR; } }   // v1.31.50 on the ribbon (runway +3 cm) with the tube radius + 2 cm (was terrain + 1.2 cm: the tube sat in the runway)   // v0.81 the ground under each node once per sub-step; v1.16.3 cached per node (re-read after 3 cm sideways): no boxed groundY results per frame
     for (let it = 0; it < 14; it++) {
       P[0].copy(_hsA); if (pin) P[N].copy(HOSE.E);
       for (let i = 0; i < N; i++) { const a = P[i], b = P[i + 1], bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, d = Math.sqrt(bx * bx + by * by + bz * bz); if (d <= seg || d < 1e-6) continue; _hsB.set(bx, by, bz); const k = (d - seg) / d;
         const wa = i === 0 ? 0 : 1, wb = i + 1 === N && pin ? 0 : 1, w = wa + wb; if (!w) continue; a.addScaledVector(_hsB, k * wa / w); b.addScaledVector(_hsB, -k * wb / w); }
       for (let i = 1; i <= N; i++) { const p = P[i], gy = HOSE.gy[i]; if (p.y < gy) { p.y = gy; Q[i].x += (p.x - Q[i].x) * 0.5; Q[i].z += (p.z - Q[i].z) * 0.5; Q[i].y = p.y; } }   // lies on the ground (with a little friction)
-      if (wingNear) for (let i = 1; i <= N; i++) if (!(i === N && pin)) { if (it & 1) hoseCub(P[i], Q[i]); else hoseWing(P[i], Q[i]); }   // v0.77.7 drapes over the wing, never through it. v1.13.0 and over / round the rest of the Cub (the full set on every other pass, the last one included; the wing alone between)
+      if (wingNear) { for (let i = 1; i <= N; i++) if (!(i === N && pin)) { if (it & 1) hoseCub(P[i], Q[i]); else hoseWing(P[i], Q[i]); } if (it & 1) for (let i = 0; i < N; i++) hoseSegCub(i, pin); }   // v0.77.7 drapes over the wing, never through it. v1.13.0 and over / round the rest of the Cub (the full set on every other pass, the last one included; the wing alone between)
     } }
   { let mv = 0; for (let i = 1; i <= N; i++) { const p = P[i], q = Q[i], ex = p.x - q.x, ey = p.y - q.y, ez = p.z - q.z, m = ex * ex + ey * ey + ez * ez; if (m > mv) mv = m; } HOSE.calm = calm && mv < 1e-8 ? HOSE.calm + 1 : 0; }
   if (!pin) { HOSE.E.copy(P[N]); HOSE.dir.subVectors(P[N], P[N - 1]); if (HOSE.E.y < HOSE.gy[N] + 0.05) HOSE.dir.y = 0; HOSE.dir.normalize(); if (HOSE.dir.lengthSq() < 0.5) HOSE.dir.set(1, 0, 0); HOSE.tip.copy(HOSE.E).addScaledVector(HOSE.dir, 0.15); }   // v1.31.43 on the ground it lies flat (was: nose down into the ground)
-  for (let i = 0; i < N; i++) { const a = P[i], b = P[i + 1], bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, l = Math.sqrt(bx * bx + by * by + bz * bz), d = l > 1e-4 ? l : 1e-4; { const ux = bx / d, uy = by / d, uz = bz / d, r = uy + 1; if (r < Number.EPSILON) _hsQ.set(0, 0, 1, 0); else { const qn = Math.sqrt(uz * uz + ux * ux + r * r); _hsQ.set(uz / qn, 0, -ux / qn, r / qn); } } _hsS.set(1, d, 1); _hsC.addVectors(a, b).multiplyScalar(0.5); _hsM.compose(_hsC, _hsQ, _hsS); HOSE.inst.setMatrixAt(i, _hsM); }
+  hoseDraw(F, wingNear);   // v1.31.50 the drawn tube: a curve through the nodes, every piece kept off the ground, the Cub and the drum
   HOSE.inst.instanceMatrix.needsUpdate = true;
   if (!HOSE.held) { HOSE.noz.position.copy(HOSE.E); if (HOSE.noz.parent === scene) { _hsB.copy(HOSE.E).add(HOSE.dir); hsLook(HOSE.noz.quaternion, _hsC.subVectors(_hsB, HOSE.E)); } else HOSE.noz.lookAt(_hsB.copy(HOSE.E).add(HOSE.dir)); HOSE.noz.updateMatrix(); { const v = HOSE.rest === 'cap' || FUELP.on ? NOZ.SPOUT : NOZ.INLET, q = HOSE.noz.quaternion, qx = q._x, qy = q._y, qz = q._z, qw = q._w, tx = 2 * (qy * v.z - qz * v.y), ty = 2 * (qz * v.x - qx * v.z), tz = 2 * (qx * v.y - qy * v.x), P0 = HOSE.noz.position;   // v1.16.3 inline rotate (no boxed getters)
       P0.x -= v.x + qw * tx + qy * tz - qz * ty; P0.y -= v.y + qw * ty + qz * tx - qx * tz; P0.z -= v.z + qw * tz + qx * ty - qy * tx; } if (HOSE.rest === 'cap' || FUELP.on) HOSE.noz.position.add(HOSE.tip).sub(HOSE.E); else if (HOSE.rest === 'free' && HOSE.noz.position.y < HOSE.gy[HOSE.N] + 0.04) HOSE.noz.position.y = HOSE.gy[HOSE.N] + 0.04; }   // v0.77.7 resting: the inlet on the hose end (hook / ground) or the spout in the cap
   if (HOSE.lever) HOSE.lever.rotation.x = hoseFlow() || (HOSE.held && (HOSE.held.userData.src?.gamepad?.buttons[0]?.value || 0) > 0.5) ? -0.35 : 0;   // the lever squeezes up toward the body
 }
-const _hsWi = new THREE.Matrix4(), _hsL = new THREE.Vector3(), _hsN = new THREE.Matrix4(), _hsR = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, Math.sin(NOZ.rake), -Math.cos(NOZ.rake)), new THREE.Vector3(0, -Math.cos(NOZ.rake), -Math.sin(NOZ.rake)));   // nozzle axes in hand space: down the grip = the hand's +z (index at the top), the body 25 deg below the controller's forward
+const _hsDW = new THREE.Matrix4(), _hsWi = new THREE.Matrix4(), _hsL = new THREE.Vector3(), _hsN = new THREE.Matrix4(), _hsR = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, Math.sin(NOZ.rake), -Math.cos(NOZ.rake)), new THREE.Vector3(0, -Math.cos(NOZ.rake), -Math.sin(NOZ.rake)));   // nozzle axes in hand space: down the grip = the hand's +z (index at the top), the body 25 deg below the controller's forward
 function nozInHand(sx, out) {   // v0.77.7 the nozzle in hand space: its grip along the hand's finger-width axis (index at the top), the spout the way your straight fingers point, the grip in the palm
   { const pk = 'noz' + (sx < 0 ? 'L' : 'R'); if (POSE_LAB[pk]) return plT(pk, out); }   // v0.87.1 Neil's Pose Lab hold: the nozzle where he put it (the hose and the refuel spout follow the nozzle)
   _hsL.set(sx * (0.0155 - NOZ.r), -0.045, 0).sub(_hsC.copy(NOZ.H).applyMatrix4(_hsR)); return out.copy(_hsR).setPosition(_hsL);
@@ -3203,13 +3216,13 @@ function wingTopT(f) {   // the wing section's upper surface over the flat botto
 function hoseWing(p, q) {   // v0.77.7 push a hose particle out of the wing (plane space): over the top, or under the flat bottom, whichever side it came from; a little friction on top
   _hsL.copy(p).applyMatrix4(_hsWi); const ax = Math.abs(_hsL.x); if (ax > TIP_X + 0.2) return; const f = (_hsL.z - LE_Z) / CHORD; if (f < -0.01 || f > 1.01) return;
   const r = 0.016, yb = wy(Math.max(ax, ROOT_X), _hsL.z), yt = yb + wingTopT(clamp(f, 0, 1)); if (_hsL.y <= yb - r || _hsL.y >= yt + r) return;
-  _hsC.copy(q).applyMatrix4(_hsWi); const top = _hsC.y >= (yb + yt) / 2; _hsL.y = top ? yt + r : yb - r; p.copy(_hsL).applyMatrix4(plane.matrixWorld);
+  _hsC.copy(q).applyMatrix4(_hsWi); const top = _hsC.y >= (yb + yt) / 2; _hsL.y = top ? yt + r : yb - r; p.copy(_hsL).applyMatrix4(_hsDW);
   if (top) { q.x += (p.x - q.x) * 0.4; q.z += (p.z - q.z) * 0.4; }
 }
 // ---- v1.13.0 the hose against the rest of the Cub (plane space, all in typed arrays: no allocation per frame)
 //   sections: the fuselage as [z, half width, top, bottom] stations (the nose to the sternpost), linear between; capsules [a, b, r]: lift struts, gear legs, the tail wheel;
 //   cylinders along x [cx, cy, cz, half width, radius]: the main tyres (axle height follows the bungees); boxes [c, half sizes]: stabiliser, fin. Pushed out the shortest way.
-const HCC = { HR: 0.016, sec: Float64Array.from([-1.86, 0.27, 0.40, -0.19, -1.76, 0.35, 0.44, -0.23, -1.45, 0.40, 0.48, -0.26, -1.11, 0.35, 0.535, -0.28, 0.17, 0.35, 0.96, -0.35, 1.10, 0.35, 0.96, -0.23,
+const HCC = { HR: 0.016, sec: Float64Array.from([-1.86, 0.27, 0.40, -0.19, -1.76, 0.35, 0.44, -0.23, -1.45, 0.40, 0.48, -0.26, -1.11, 0.35, 0.535, -0.28, -0.50, 0.35, 0.96, -0.313, 0.17, 0.35, 0.96, -0.35, 1.10, 0.35, 0.96, -0.23,
   1.66, 0.296, 0.89, -0.15, 2.27, 0.236, 0.85, -0.04, 2.88, 0.177, 0.83, 0.05, 3.49, 0.117, 0.80, 0.16, 4.00, 0.068, 0.78, 0.24, 4.39, 0.03, 0.76, 0.31]),
   cap: new Float64Array(7 * 12), nc: 0, cyl: new Float64Array(5 * 2), box: Float64Array.from([0, 0.66, 3.97, 1.45, 0.03, 0.42, 0, 1.295, 3.945, 0.035, 0.535, 0.445]), ok: false, n: 0, w: new Float64Array(8) };
 function hoseCubInit() {   // (once: the strut ends need wy, the legs D2B)
@@ -3217,11 +3230,15 @@ function hoseCubInit() {   // (once: the strut ends need wy, the legs D2B)
   for (const sx of [-1, 1]) { for (const z of [-0.25, 0.55]) put([sx * 0.35, -0.33, 0.17], [sx * 3.27, wy(3.27, z), z], 0.026);
     for (const P of [D2B(sx * 0.30, -0.75, -0.30), D2B(sx * 0.30, 0.10, -0.33), D2B(sx * 0.04, -0.36, -0.40)]) put(P.toArray(), [sx * 0.74, -0.91, -0.45], 0.03); }
   put([0, -0.12, 4.3], [0, -0.3, 4.45], 0.1);   // the tail wheel + its spring
-  HCC.nc = j / 7; HCC.ok = true; }
+  HCC.nc = j / 7; HCC.capB = C.slice(); HCC.Mi = new THREE.Matrix4().copy(CUB_M).invert(); HCC.v = new THREE.Vector3(); HCC.ok = true; }
+// v1.31.50 the hose works in the DRAWING frame (where the wing, fuselage, struts and tail are modelled; the visible Cub is pitched 4 deg and dropped 14 cm from the body frame by CUB_M, which the hose
+//   had ignored: its wing sat 15 cm above the one you see). The gear legs, the tail wheel and the tyres follow the body-frame gear, so they are carried over into the drawing frame each tick.
+function hcB2D(c, e) { const B = HCC.capB, C = HCC.cap, o = c * 7 + e, v = HCC.v.set(B[o], B[o + 1], B[o + 2]).applyMatrix4(HCC.Mi); C[o] = v.x; C[o + 1] = v.y; C[o + 2] = v.z; }
 function hoseCubGear() {   // per hose tick: the leg ends + the tyres at the axle's height now
-  if (!HCC.ok) hoseCubInit(); const C = HCC.cap, Y = HCC.cyl, R = 0.44 + (UPG.tyres ? UPG_TD : 0);
-  for (let s = 0; s < 2; s++) { const ay = -0.91 + ac.gs[s].s, sx = s ? 1 : -1; for (let k = 0; k < 3; k++) C[(s * 5 + 2 + k) * 7 + 4] = ay;
-    const o = s * 5; Y[o] = sx * 0.95; Y[o + 1] = ay; Y[o + 2] = -0.45; Y[o + 3] = 0.22; Y[o + 4] = UPG.gk === 'floats' ? 0 : R; } }
+  if (!HCC.ok) hoseCubInit(); const Y = HCC.cyl, R = 0.44 + (UPG.tyres ? UPG_TD : 0);
+  for (let s = 0; s < 2; s++) { const ay = -0.91 + ac.gs[s].s, sx = s ? 1 : -1; for (let k = 0; k < 3; k++) { const c = s * 5 + 2 + k; HCC.capB[c * 7 + 4] = ay; hcB2D(c, 0); hcB2D(c, 3); }   // (body frame -> drawing frame)
+    const o = s * 5, v = HCC.v.set(sx * 0.95, ay, -0.45).applyMatrix4(HCC.Mi); Y[o] = v.x; Y[o + 1] = v.y; Y[o + 2] = v.z; Y[o + 3] = 0.22; Y[o + 4] = UPG.gk === 'floats' ? 0 : R; }
+  hcB2D(10, 0); hcB2D(10, 3); }
 function hoseCub(p, q) {   // one hose particle out of the wing and the rest of the Cub
   const L = _hsL.copy(p).applyMatrix4(_hsWi), r = HCC.HR; let hit = 0, top = 0;
   { const ax = Math.abs(L.x), f = (L.z - LE_Z) / CHORD;   // the wing (v0.77.7: over the top or under the flat bottom, the side it came from)
@@ -3246,9 +3263,98 @@ function hoseCub(p, q) {   // one hose particle out of the wing and the rest of 
     for (let o = 0; o < B.length; o += 6) { const dx = L.x - B[o], dy = L.y - B[o + 1], dz = L.z - B[o + 2], hx = B[o + 3] + r, hy = B[o + 4] + r, hz = B[o + 5] + r;
       if (dx > -hx && dx < hx && dy > -hy && dy < hy && dz > -hz && dz < hz) { const qx = hx - Math.abs(dx), qy = hy - Math.abs(dy), qz = hz - Math.abs(dz);
         if (qy <= qx && qy <= qz) { L.y = B[o + 1] + (dy < 0 ? -hy : hy); if (dy >= 0) top = 1; } else if (qx <= qz) L.x = B[o] + (dx < 0 ? -hx : hx); else L.z = B[o + 2] + (dz < 0 ? -hz : hz); hit = 1; } } }
-  if (!hit) return; p.copy(L).applyMatrix4(plane.matrixWorld); HCC.n++;
+  if (!hit) return; p.copy(L).applyMatrix4(_hsDW); HCC.n++;
   if (top) { q.x += (p.x - q.x) * 0.4; q.z += (p.z - q.z) * 0.4; }   // a little friction where it rests on top
 }
+const _hsG = new THREE.Vector3(), _hsH = new THREE.Vector3(), _hsK = new THREE.Vector3();
+function hoseSegCub(i, pin) {   // v1.31.50 the middle of a rope segment out of the Cub too (nodes are 0.5 m apart: a segment could pass straight through the wing with both ends clear); both ends move with it
+  const a = HOSE.P[i], b = HOSE.P[i + 1], fa = i === 0, fb = i + 1 === HOSE.N && pin; if (fa && fb) return;
+  _hsG.addVectors(a, b).multiplyScalar(0.5); _hsK.copy(_hsG); _hsH.addVectors(HOSE.Q[i], HOSE.Q[i + 1]).multiplyScalar(0.5); hoseCub(_hsG, _hsH);
+  const dx = _hsG.x - _hsK.x, dy = _hsG.y - _hsK.y, dz = _hsG.z - _hsK.z; if (dx === 0 && dy === 0 && dz === 0) return; const ka = fa ? 0 : fb ? 2 : 1, kb = fb ? 0 : fa ? 2 : 1;
+  a.x += dx * ka; a.y += dy * ka; a.z += dz * ka; b.x += dx * kb; b.y += dy * kb; b.z += dz * kb; }
+// ---- v1.31.50 the DRAWN hose: the sim nodes are 0.5 m apart and only they were kept clear (the pieces between cut through the thin wing, and the tube lay in the runway ribbon 3 cm over the terrain).
+//   Now a Catmull-Rom curve, 4 pieces per segment; each point is lifted to the ground surface (terrain + ribbon) + tube radius + 2 cm and pushed to the nearest face outside the Cub's volumes
+//   (the same wing / fuselage / strut / gear / tyre / tail shapes the sim uses) and the drum, each inflated by radius + 2 cm; the pieces are checked at 1/4, 1/2, 3/4 and shifted out whole.
+const HRD = { S: 4, RR: 0.032, M: 0, R: null, gx: null, gz: null, gy: null, L: new THREE.Vector3(), W: new THREE.Vector3(), cs: null };   // cs: the moving surfaces (flaps, ailerons, elevator, rudder) as boxes in their own frames
+HRD.M = HOSE.N * HRD.S + 1; HRD.R = new Float64Array(HRD.M * 3); HRD.gx = new Float64Array(HRD.M).fill(1e9); HRD.gz = new Float64Array(HRD.M).fill(1e9); HRD.gy = new Float64Array(HRD.M);
+function hcOut(L, r) {   // plane space: push L to the nearest face outside the Cub volumes inflated by r; 1 if it moved
+  let hit = 0; const ax = Math.abs(L.x), f = (L.z - LE_Z) / CHORD, fr = r / CHORD, TX = TIP_X + 0.2;
+  if (ax <= TX + r && f >= -fr && f <= 1 + fr) { const yb = wy(Math.max(ax, ROOT_X), L.z), yt = yb + wingTopT(f < 0 ? 0 : f > 1 ? 1 : f);   // the wing: over, under, ahead, behind or past the tip, whichever is nearest
+    if (L.y > yb - r && L.y < yt + r) { let m = yt + r - L.y, w = 0; const dD = L.y - yb + r, dF = L.z - LE_Z + r, dA = LE_Z + CHORD + r - L.z, dT = TX + r - ax;
+      if (dD < m) { m = dD; w = 1; } if (dF < m) { m = dF; w = 2; } if (dA < m) { m = dA; w = 3; } if (dT < m) w = 4;
+      if (w === 0) L.y = yt + r; else if (w === 1) L.y = yb - r; else if (w === 2) L.z = LE_Z - r; else if (w === 3) L.z = LE_Z + CHORD + r; else L.x = L.x < 0 ? -TX - r : TX + r; hit = 1; } }
+  if (L.x > -3.5 && L.x < 3.5 && L.y > -1.6 && L.y < 2 && L.z > -2.1 && L.z < 4.7) {
+    const S = HCC.sec;   // the fuselage
+    if (L.z > S[0] && L.z < S[S.length - 4]) { let k = 4; while (k < S.length - 4 && S[k] < L.z) k += 4; const t = (L.z - S[k - 4]) / (S[k] - S[k - 4]), hw = S[k - 3] + (S[k + 1] - S[k - 3]) * t + r, yt = S[k - 2] + (S[k + 2] - S[k - 2]) * t + r, yb = S[k - 1] + (S[k + 3] - S[k - 1]) * t - r;
+      const ax2 = Math.abs(L.x); if (ax2 < hw && L.y < yt && L.y > yb) { const dT = yt - L.y, dB = L.y - yb, dS = hw - ax2; if (dT <= dB && dT <= dS) L.y = yt; else if (dB <= dS) L.y = yb; else L.x = L.x < 0 ? -hw : hw; hit = 1; } }
+    const C = HCC.cap;   // struts, legs, the tail wheel
+    for (let c = 0; c < HCC.nc; c++) { const o = c * 7, cx = C[o], cy = C[o + 1], cz = C[o + 2], ex = C[o + 3] - cx, ey = C[o + 4] - cy, ez = C[o + 5] - cz, R = C[o + 6] + r;
+      const px = L.x - cx, py = L.y - cy, pz = L.z - cz, ee = ex * ex + ey * ey + ez * ez; let u = ee > 0 ? (px * ex + py * ey + pz * ez) / ee : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const dx = px - ex * u, dz = pz - ez * u; let dy = py - ey * u, d2 = dx * dx + dy * dy + dz * dz; if (d2 < 1e-12) { dy = 1e-6; d2 = 1e-12; }
+      if (d2 < R * R) { const k2 = R / Math.sqrt(d2); L.x = cx + ex * u + dx * k2; L.y = cy + ey * u + dy * k2; L.z = cz + ez * u + dz * k2; hit = 1; } }
+    const Y = HCC.cyl;   // the tyres
+    for (let o = 0; o < 10; o += 5) { const R = Y[o + 4] + r; if (R <= r) continue; const dx = L.x - Y[o]; if (dx > Y[o + 3] + r || dx < -Y[o + 3] - r) continue;
+      const dz = L.z - Y[o + 2]; let dy = L.y - Y[o + 1], d2 = dy * dy + dz * dz; if (d2 >= R * R) continue; if (d2 < 1e-12) { dy = 1e-6; d2 = 1e-12; }
+      const dr = R - Math.sqrt(d2), dsd = Y[o + 3] + r - Math.abs(dx);   // (never down out of a tyre: it sits on the ground; round it fore / aft at the same height, or past its side)
+      if (dy < 0) { const ez = Math.sqrt(R * R - dy * dy) - Math.abs(dz); if (dsd < ez) L.x = Y[o] + (dx < 0 ? -1 : 1) * (Y[o + 3] + r); else L.z = Y[o + 2] + (dz < 0 ? -1 : 1) * Math.sqrt(R * R - dy * dy); }
+      else if (dsd < dr) L.x = Y[o] + (dx < 0 ? -1 : 1) * (Y[o + 3] + r); else { const k2 = R / Math.sqrt(d2); L.y = Y[o + 1] + dy * k2; L.z = Y[o + 2] + dz * k2; } hit = 1; }
+    const B = HCC.box;   // stabiliser, fin
+    for (let o = 0; o < B.length; o += 6) { const dx = L.x - B[o], dy = L.y - B[o + 1], dz = L.z - B[o + 2], hx = B[o + 3] + r, hy = B[o + 4] + r, hz = B[o + 5] + r;
+      if (dx > -hx && dx < hx && dy > -hy && dy < hy && dz > -hz && dz < hz) { const qx = hx - Math.abs(dx), qy = hy - Math.abs(dy), qz = hz - Math.abs(dz);
+        if (qy <= qx && qy <= qz) L.y = B[o + 1] + (dy < 0 ? -hy : hy); else if (qx <= qz) L.x = B[o] + (dx < 0 ? -hx : hx); else L.z = B[o + 2] + (dz < 0 ? -hz : hz); hit = 1; } } }
+  return hit; }
+function hdSurf() {   // per draw: the flaps / ailerons / elevator / rudder where they are now (they hang below and behind the wing's fixed volume when deflected)
+  if (!HRD.cs) { HRD.cs = []; for (const o of [...flapGrp.children, ails[0].children[0], ails[1].children[0], elevGrp.children[0], rudGrp.children[0]]) { if (!o || !o.geometry) continue; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; HRD.cs.push({ o, c: b.getCenter(new THREE.Vector3()), h: b.getSize(new THREE.Vector3()).multiplyScalar(0.5), mi: new THREE.Matrix4() }); } }
+  for (const S of HRD.cs) S.mi.copy(S.o.matrixWorld).invert(); }
+function hdSurfOut(W, r) {   // world point W out of the moving surfaces (their boxes, inflated by r); 1 if it moved
+  const L = _hdS; let hit = 0;
+  for (const S of HRD.cs) { const c = S.c, h = S.h; L.copy(W).applyMatrix4(S.mi); const dx = L.x - c.x, dy = L.y - c.y, dz = L.z - c.z, hx = h.x + r, hy = h.y + r, hz = h.z + r;
+    if (dx > -hx && dx < hx && dy > -hy && dy < hy && dz > -hz && dz < hz) { const qx = hx - Math.abs(dx), qy = hy - Math.abs(dy), qz = hz - Math.abs(dz);
+      if (qy <= qx && qy <= qz) L.y = c.y + (dy < 0 ? -hy : hy); else if (qx <= qz) L.x = c.x + (dx < 0 ? -hx : hx); else L.z = c.z + (dz < 0 ? -hz : hz); W.copy(L).applyMatrix4(S.o.matrixWorld); hit = 1; } }
+  return hit; }
+const _hdS = new THREE.Vector3();
+function hdOut(F, cub, W) {   // world point W out of the drum (r 0.30, 0.88 high) and the Cub; 1 if it moved
+  let hit = 0, r = HRD.RR; { const dx = W.x - F.p.x, dz = W.z - F.p.z, dy = W.y - F.p.y, R = 0.30 + r, H = 0.88 + r, d2 = dx * dx + dz * dz;
+    if (d2 < R * R && dy < H && dy > -r) { const d = Math.sqrt(d2); if (H - dy <= R - d || d < 1e-6) W.y = F.p.y + H; else { W.x = F.p.x + dx * R / d; W.z = F.p.z + dz * R / d; } hit = 1; } }
+  if (cub) { const L = HRD.L.copy(W).applyMatrix4(_hsWi); if (L.x < -5.8 || L.x > 5.8 || L.y < -1.7 || L.y > 2.2 || L.z < -2.6 || L.z > 5.2) return hit;   // (off the Cub's box: nothing to do)
+    let n = 0; for (let it = 0; it < 4; it++) { let m = hcOut(L, r); if (m) { W.copy(L).applyMatrix4(_hsDW); n = 1; } if (hdSurfOut(W, r)) { m = 1; n = 1; L.copy(W).applyMatrix4(_hsWi); } if (!m) break; } if (n) hit = 1; }   // a few rounds: in a crease (strut under the wing, flap by the cabin side) one push can land in the other
+  return hit; }
+function hdGround(k) { const R = HRD.R, o = k * 3, x = R[o], z = R[o + 2], ex = x - HRD.gx[k], ez = z - HRD.gz[k];   // (cached per point, re-read after 3 cm sideways)
+  if (ex > 0.03 || ex < -0.03 || ez > 0.03 || ez < -0.03) { HRD.gx[k] = x; HRD.gz[k] = z; GYO[5] = x; GYO[6] = z; gyRun(); HRD.gy[k] = GYO[0] + hsurfOff(x, z) + HRD.RR; } if (R[o + 1] < HRD.gy[k]) R[o + 1] = HRD.gy[k]; }
+const _hdA = new THREE.Vector3(), _hdB = new THREE.Vector3();
+function hdSide(L, r) {   // drawing frame: 1 over the wing, -1 under it, 0 off its planform (or in it)
+  const ax = Math.abs(L.x), f = (L.z - LE_Z) / CHORD, fr = r / CHORD; if (ax > TIP_X + 0.2 + r || f < -fr || f > 1 + fr) return 0;
+  const yb = wy(Math.max(ax, ROOT_X), L.z), yt = yb + wingTopT(f < 0 ? 0 : f > 1 ? 1 : f); return L.y >= yt ? 1 : L.y <= yb ? -1 : 0; }
+function hdThread(k, fa, fb) {   // v1.31.50 (a held nozzle can be passed through the wing: the hose is then drawn round the nearest edge, not through it)
+  if (fa && fb) return; const R = HRD.R, o = k * 3, r = HRD.RR; _hdA.set(R[o], R[o + 1], R[o + 2]).applyMatrix4(_hsWi); _hdB.set(R[o + 3], R[o + 4], R[o + 5]).applyMatrix4(_hsWi);
+  const sa = hdSide(_hdA, r), sb = hdSide(_hdB, r); if (!sa || !sb || sa === sb) return;
+  const m = fb ? _hdA : _hdB, mo = m === _hdA ? o : o + 3, cz = (_hdA.z + _hdB.z) / 2, cx = Math.abs(_hdA.x + _hdB.x) / 2;   // move the free end (the far one when both are free)
+  const dLE = cz - (LE_Z - r), dTE = LE_Z + CHORD + r - cz, dT = TIP_X + 0.2 + r - cx;
+  if (dT < dLE && dT < dTE) m.x = (m.x < 0 ? -1 : 1) * (TIP_X + 0.2 + r); else m.z = dLE < dTE ? LE_Z - r : LE_Z + CHORD + r;
+  const yb = wy(Math.max(Math.min(Math.abs(m.x), TIP_X), ROOT_X), m.z); m.y = yb + 0.05; m.applyMatrix4(_hsDW); R[mo] = m.x; R[mo + 1] = m.y; R[mo + 2] = m.z; }
+function hdPieces(F, cub) {   // the pieces between the points: shifted out whole where one cuts a corner (sampled at 1/4, 1/2, 3/4)
+  const M = HRD.M, R = HRD.R, W = HRD.W;
+  for (let k = 0; k < M - 1; k++) { const o = k * 3, o2 = o + 3, fa = k === 0, fb = k + 1 === M - 1;
+      for (let j = 1; j <= 3; j++) { const t = j / 4; W.set(R[o] + (R[o2] - R[o]) * t, R[o + 1] + (R[o2 + 1] - R[o + 1]) * t, R[o + 2] + (R[o2 + 2] - R[o + 2]) * t); const x0 = W.x, y0 = W.y, z0 = W.z;
+        if (!hdOut(F, cub, W)) continue; let dx = W.x - x0, dy = W.y - y0, dz = W.z - z0;
+        if (fa && fb) continue; const ka = fa ? 0 : fb ? 1 / t : 1, kb = fb ? 0 : fa ? 1 / (1 - t) : 1;   // a fixed end: the other end moves enough to clear it
+        if (ka) { R[o] += dx * Math.min(ka, 3); R[o + 1] += dy * Math.min(ka, 3); R[o + 2] += dz * Math.min(ka, 3); } if (kb) { R[o2] += dx * Math.min(kb, 3); R[o2 + 1] += dy * Math.min(kb, 3); R[o2 + 2] += dz * Math.min(kb, 3); } } }
+}
+function hoseDraw(F, cub) {
+  const N = HOSE.N, P = HOSE.P, S = HRD.S, M = HRD.M, R = HRD.R, W = HRD.W; if (cub) hdSurf();
+  for (let i = 0; i < N; i++) { const p0 = P[i > 0 ? i - 1 : 0], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2 <= N ? i + 2 : N];   // Catmull-Rom through the nodes
+    for (let s = 0; s < S; s++) { const t = s / S, t2 = t * t, t3 = t2 * t, a = -0.5 * t3 + t2 - 0.5 * t, b = 1.5 * t3 - 2.5 * t2 + 1, c = -1.5 * t3 + 2 * t2 + 0.5 * t, d = 0.5 * t3 - 0.5 * t2, o = (i * S + s) * 3;
+      R[o] = a * p0.x + b * p1.x + c * p2.x + d * p3.x; R[o + 1] = a * p0.y + b * p1.y + c * p2.y + d * p3.y; R[o + 2] = a * p0.z + b * p1.z + c * p2.z + d * p3.z; } }
+  { const o = (M - 1) * 3; R[o] = P[N].x; R[o + 1] = P[N].y; R[o + 2] = P[N].z; }   // the two ends stay on the pump outlet and the nozzle
+  for (let pass = 0; pass < 8; pass++) {
+    for (let k = 1; k < M - 1; k++) { const o = k * 3; hdGround(k); W.set(R[o], R[o + 1], R[o + 2]); if (hdOut(F, cub, W)) { R[o] = W.x; R[o + 1] = W.y; R[o + 2] = W.z; } }
+    if (cub) for (let k = 0; k < M - 1; k++) hdThread(k, k === 0, k + 1 === M - 1);   // a piece straight through the (thin) wing, one end over it and one under: round the nearest edge instead
+    hdPieces(F, cub); }
+  for (let k = 1; k < M - 1; k++) { const o = k * 3; W.set(R[o], R[o + 1], R[o + 2]); if (hdOut(F, cub, W)) { R[o] = W.x; R[o + 1] = W.y; R[o + 2] = W.z; } hdGround(k); }
+  hdPieces(F, cub); hdPieces(F, cub); for (let k = 1; k < M - 1; k++) hdGround(k);   // (end on the pieces: each shift only moves out)
+  for (let i = 0; i < M - 1; i++) { const o = i * 3, ax = R[o], ay = R[o + 1], az = R[o + 2], bx = R[o + 3] - ax, by = R[o + 4] - ay, bz = R[o + 5] - az, l = Math.sqrt(bx * bx + by * by + bz * bz), d = l > 1e-4 ? l : 1e-4;
+    { const ux = bx / d, uy = by / d, uz = bz / d, r = uy + 1; if (r < Number.EPSILON) _hsQ.set(0, 0, 1, 0); else { const qn = Math.sqrt(uz * uz + ux * ux + r * r); _hsQ.set(uz / qn, 0, -ux / qn, r / qn); } }
+    _hsS.set(1, d, 1); _hsC.set(ax + bx / 2, ay + by / 2, az + bz / 2); _hsM.compose(_hsC, _hsQ, _hsS); HOSE.inst.setMatrixAt(i, _hsM); } }
 // ---- v0.17 low-poly part builder: [kind, a, b, c, x, y, z, col, rx, ry, rz] -> one vertex-coloured, flat-shaded piece (cockpit knobs, switches) ----
 const ITEM_VM = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), DEER_IVM = ITEM_VM.clone();   // v0.59 instanced users get their own copy (one program each, no switching)
 const _ic = new THREE.Color();

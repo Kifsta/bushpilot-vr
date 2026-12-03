@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.50 – Fuel hose: drawn clear of the runway, the drum and the whole Cub
+
+Neil (pt406u item 0.1). No restart needed, no new save keys.
+
+- **Why it still clipped:** (1) the runway is a ribbon laid 3 cm over the terrain and the hose lay on the *terrain* at +1.2 cm with a 1.2 cm tube, so it sat inside the runway everywhere on the strip; (2) the hose's Cub collision used the drawing-frame wing / fuselage numbers in the body frame, but the visible Cub is pitched 4 deg and dropped 14 cm from that (CUB_M), so the collision wing sat ~15 cm above the one you see: under the wing the hose went straight through it; (3) only the sim nodes (0.5 m apart) were kept clear, the straight pieces between them cut through the thin wing; (4) flaps / ailerons / elevator / rudder (they hang below and behind the fixed wing when deflected) and the drum itself had no collision.
+- **Fix:** the ground under the hose = terrain + the highest ribbon (runway, roads, tracks, meadows) within 15 cm; the sim lies on it with tube radius + 2 cm. The Cub collision now works in the drawing frame (gear, tail wheel, tyres carried over from the body frame each tick; the windscreen top added to the fuselage stations), rope segments are pushed out at their middles too. The DRAWN tube is now a smooth curve (4 pieces per segment, 96 pieces); every point is lifted to ground + radius + 2 cm and pushed to the nearest face outside the wing / fuselage / struts / gear / tyres / tail / moving surfaces / drum, inflated by radius + 2 cm, pieces are checked at 1/4, 1/2, 3/4 and shifted out whole, and a piece that would go straight through the wing (nozzle carried through it) is drawn round the nearest edge.
+- **Measured (q39, 46 poses, Cub at 3 spots / headings, every rendered piece at 5 points, tube radius included):** before: ground min -3.0 cm (693 of 1104 pieces under 2 cm; the drum -28 cm), Cub min -15.5 cm (72 pieces, 21 straight through a Cub mesh). After: ground min 2.0 cm (0 pieces under 2 cm, runway and grass), with the hand kept outside the airframe the Cub min is >= 2 cm and no piece passes through a Cub mesh; stress poses (nozzle carried over / through the airframe, taut at 12.6 m) leave 7 pieces of 1536 inside the 2 cm margin.
+
 ## v1.31.49 – Field Guide book: a whole-game manual with pictures; clipboard up the leg
 
 Neil (pt400u, items 9 + 10 + 11). No restart needed: nothing new is saved (the guide's `pg` key is unchanged; an old saved page just clamps). Old saves keep playing.
