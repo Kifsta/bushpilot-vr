@@ -13,3 +13,5 @@ in `qa-wild1/treelod/work/`; the atlas shipped in `wildlife/glb/` is the bottom 
 `python3 gen_birch.py OUTDIR` writes `birch_lod0..4.glb` (1504/798/453/249/127 tris): cream bark trunk with dark ring marks,
 branches in the same bark colour, flat-shaded green leaf clumps (4 greens). All closed volumes (no flat cards, no sub-pixel stems).
 Then re-render only the birch cells of the impostor atlas (render_tree_atlas.py, `ONLY=birch`) and repack; keep 4096x1280.
+
+**v1.31.29:** all five LODs are built from the same 12-clump canopy (`design()`), merged/simplified per LOD; the impostor foliage is trimmed x0.92 so it matches the meshes in the engine's lighting (`ONLY=birch` re-render, then scale green-dominant pixels). Per-tree LOD distance jitter lives in `tree3d.js` (`jitF`).
