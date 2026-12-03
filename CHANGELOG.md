@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.48 – The cabin's wall chart is the area map
+
+Neil (pt400u, item 1). No restart needed: nothing new is saved.
+
+- **The chart on the cabin wall is now the area map.** It used to be a printed "SECTIONAL 1:500,000". It shows the Cub's own map texture, so it carries the same story fog of war (what you have flown over or walked through is inked in), the found strips, pins, job marks and notes. It updates whenever the Cub's map does (every 0.5 s), at no extra texture cost.
+- It glows a little on its own so it can be read by the lamp. The two blue drawing pins still hold it. Test: `q38.cjs`.
+
 ## v1.31.47 – Ammo pouch and binoculars stay on the belt
 
 Neil (pt400u, item 6). No restart needed.
