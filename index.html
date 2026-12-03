@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.55';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.56';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14614,7 +14614,8 @@ function tutTick(dt) {
   else if (s === 'fly') tutFlyTick(dt); else tutTick2(dt, s); }
 // ---- v1.31.31 the 'fly' step: a gentle start-and-fly lesson. Sub-steps (T.f): walk, start, roll, lift, climb, turn, nav, land, stop. Each is checked against the live aircraft, so a pilot who already flies
 // skips straight past whatever they have done (or poke SKIP THIS PART in the menu). Prompts are one soft line; nothing is forced and nothing changes the physics. ----
-const TUT_FLY = ['check', 'fuel', 'mods', 'walk', 'clip', 'start', 'roll', 'lift', 'climb', 'turn', 'nav', 'land', 'stop'], TUT_DF = [DRYFORK_STRIP.x, DRYFORK_STRIP.z];
+const TUT_COWL = D2B(0, -1.55, 0.42), tutCowlBad = () => !!window.CRX && CRX.dmg[0] > 0.05;   // the cowl's top, ahead of the windscreen
+const TUT_FLY = ['check', 'fix', 'fuel', 'mods', 'walk', 'clip', 'start', 'roll', 'lift', 'climb', 'turn', 'nav', 'land', 'stop'], TUT_DF = [DRYFORK_STRIP.x, DRYFORK_STRIP.z];
 const TUTF = { id: '', msg: '', t: 0, hint: 0, still: 0, key: '' };
 const tutWrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 function tutFlyGeo() {   // the Cub against Dry Fork: distance, bearing error (+ = to the left), height above ground, airspeed, sink
@@ -14631,6 +14632,7 @@ function tutStartNeed() {   // the next thing the engine start wants, in the Cub
   return ['starter', k('Hold the starter until she catches', 'space')]; }
 function tutFlyLine() {
   const T = STORY.said.tut, f = T.f || 'walk', G = tutFlyGeo(), km = (G.d / 1000).toFixed(1);
+  if (f === 'fix') return 'Fix the damaged cowl using the hangar book: the catalog in the hangar, its REPAIR row' + (renderer.xr.isPresenting ? ' (grip it, poke the price).' : ' (E holds it up, then the number by REPAIR).');   // v1.31.56 E: the planted damage
   if (f === 'check') { const wa = T.h.wa || {}, r = TUT_WALK.find(r => !wa[r[0]]); return r ? 'Check the ' + r[1] + (renderer.xr.isPresenting ? ': point at it.' : ': look at it.') : 'Walkaround done.'; }
   if (f === 'fuel') { const v = renderer.xr.isPresenting, L = fuel.toFixed(0) + ' of ' + FUEL_MAX + ' L'; if (fuel >= FUEL_MAX * 0.95) return v && HOSE.rest !== 'hook' ? 'Hang the nozzle on the drum hook.' : 'Full (' + L + ').';
     if (!v) return 'Fuel up: stand by a wing filler cap and press G (' + L + ').'; if (FUELP.on) return 'Fuel up: squeeze the nozzle (' + L + ').'; return HOSE.held ? 'Take the hose to the wing cap.' : 'Pick up the fuel hose (' + L + ').'; }
@@ -14660,7 +14662,7 @@ function tutCirc(G) { const vr = renderer.xr.isPresenting; if (G.onG) return '';
   if (TUTF.cp === 2) { if (!tutLined(G)) return 'Pete: line up with the runway - fly through the glowing gate on the centreline.'; TUTF.cp = 3; }
   return ''; }
 function tutFlyDone(f, G) {
-  if (f === 'check') { const wa = STORY.said.tut.h.wa || {}; return TUT_WALK.every(r => wa[r[0]]); } if (f === 'fuel') return fuel >= FUEL_MAX * 0.95 && (!renderer.xr.isPresenting || HOSE.rest === 'hook' || TUT2.ft > 60);
+  if (f === 'check') { const wa = STORY.said.tut.h.wa || {}; return TUT_WALK.every(r => wa[r[0]]); } if (f === 'fix') return !tutCowlBad(); if (f === 'fuel') return fuel >= FUEL_MAX * 0.95 && (!renderer.xr.isPresenting || HOSE.rest === 'hook' || TUT2.ft > 60);
   if (f === 'mods') return !!UPG.radio; if (f === 'clip') return G.inP && TUT2.clip > 3.5;
   if (f === 'walk') return G.inP; if (f === 'start') return ENG.running; if (f === 'roll') return G.gs > 3 || !G.onG; if (f === 'lift') return !G.onG && G.agl > 5;
   if (f === 'climb') return G.agl > 100; if (f === 'turn') return !G.onG && Math.abs(G.err) < 0.35; if (f === 'nav') return G.d < 1100;
@@ -15317,6 +15319,7 @@ function tutTargets(s) {
   else if (s === 'board') { const B = dlvS('HOME').board; tutAdd(B[0], groundY(B[0], B[1]) + 1.5, B[1], 0.8, DLV.nearS && DLV.nearD < 5 ? 'Pick a job' : 'Walk to the job board', 400); }
   else if (s === 'fly') { const f = T.f || 'walk';
     if (f === 'check' && mode === 'foot') { const wa = h.wa || {}; for (const r of TUT_WALK) if (!wa[r[0]]) { tutWalkW(r, TUTO._d); tutAddV(TUTO._d, 0, r[5], 'Check the ' + r[1], 40); } }
+    else if (f === 'fix' && mode === 'foot') { plane.localToWorld(TUTO._d.copy(TUT_COWL)); tutAddV(TUTO._d, 0, 0.35, 'Damaged cowl', 40); tutAdd(CAT.rest.x, CAT.rest.y + 0.1, CAT.rest.z, 0.4, 'Hangar book: REPAIR', 60); }   // v1.31.56
     else if (f === 'fuel' && mode === 'foot') { camera.getWorldPosition(TUTO._c); const c = nearestCap(TUTO._c, 30), vr = renderer.xr.isPresenting, full = fuel >= FUEL_MAX * 0.95;
       if (full) { if (vr && HOSE.rest !== 'hook') { hoseHook(FUELP, TUTO._d); tutAddV(TUTO._d, 0.05, 0.2, 'Hang the nozzle on the drum hook', 30); } }
       else if (vr && !HOSE.held && !FUELP.on) { hoseHook(FUELP, TUTO._d); tutAddV(TUTO._d, 0, 0.2, 'Pick up the fuel hose', 60); }
@@ -15563,10 +15566,11 @@ function tutTick4(dt, s) {
       if (f === 'clip') { TUT2.clip = 0; tutClipOpen(); }
       if (f === 'roll' || f === 'land') { tutApi('highlightClipboardTab', 'CHECK', false); if (tutApi('highlightClipboardTab', 'RFM', true)) tutCue(f === 'roll' ? 'Take-off: the clipboard\'s RFM tab has the numbers. Brakes off, ease the throttle in.' : 'Landing: the RFM tab has the speeds. Line up with the mown strip.', 9); }
       if ((f === 'climb' || f === 'stop') && was) tutApi('highlightClipboardTab', 'RFM', false); }
+    if (f === 'check' && !h.dm) { h.dm = 1; saveSoon(); if (window.CRX && !CRX.dmg.some(v => v > 0.05)) { CRX.dmg[0] = 0.35; CRX.dirty = 1; } }   // v1.31.56 Neil (E): ONE planted damage - the cowl (the crash-damage system's own part: dents on the cowl, cleared by the catalog's REPAIR)
     if (f === 'check' && mode === 'foot') { const wa = h.wa || (h.wa = {}); let ch = '', rb = null, rd = 0;
       for (const r of TUT_WALK) { if (wa[r[0]]) continue; tutWalkW(r, TUT2._v); if (tutLook(TUT2._v, r[5], 6)) { TUT2.dw[r[0]] = (TUT2.dw[r[0]] || 0) + dt; if (TUT2.dw[r[0]] > rd) { rd = TUT2.dw[r[0]]; rb = r; } if (TUT2.dw[r[0]] > 0.6) { wa[r[0]] = 1; ch = r[1]; TUT2.wrF = 0.35; TUT2.wrR = r; } } else TUT2.dw[r[0]] = 0; }
       tutWalkRing(rb, rd, dt);
-      if (ch) { sfx('tick'); saveSoon(); const n = TUT_WALK.filter(r => wa[r[0]]).length; say(ch.toUpperCase() + ' - CHECKED (' + n + ' OF 6)'); if (n >= 6) { if (fuel > FUEL_MAX * 0.6) fuel = FUEL_MAX * 0.3; tutCue('All good. Now fuel: she has been sitting a while, the tanks are low.', 8); } } }   // (the tanks drawn down so the refuel is real)
+      if (ch) { sfx('tick'); saveSoon(); const n = TUT_WALK.filter(r => wa[r[0]]).length; say(ch.toUpperCase() + ' - CHECKED (' + n + ' OF 6)'); if (n >= 6) { if (fuel > FUEL_MAX * 0.6) fuel = FUEL_MAX * 0.3; tutCue(tutCowlBad() ? 'Walkaround done - but the cowl is dented and loose. Fix it with the hangar book.' : 'All good. Now fuel: she has been sitting a while, the tanks are low.', 8); } } }   // (the tanks drawn down so the refuel is real)
     if (f !== 'check' || mode !== 'foot') tutWalkRing(null, 0, dt);
     if (f === 'fuel') TUT2.ft += dt; else TUT2.ft = 0;
     if (f === 'fuel' && mode === 'foot') { const full = fuel >= FUEL_MAX * 0.95, vr = renderer.xr.isPresenting; camera.getWorldPosition(TUTO._c);
@@ -19957,6 +19961,10 @@ const CRX = (() => {
   X.state = () => ({ st: X.st, kind: X.kind, hp: P.hp, dmg: Array.from(dmg), eff: Array.from(eff), ov: OV.visible, cash: DLV.cash, info: X.info, n: X.n, snd: X.snd, a: X.a });
   return X;
 })();
+window.CRX = CRX;
+{ const c0 = ecoCost, d0 = ecoDo; const tfix = () => tutOn() && tutS() === 'fly' && STORY.said.tut.f === 'fix';   // v1.31.56 tutorial E: Pete pays for the cowl (no charge, cash kept)
+  ecoCost = (F, r) => { if (r === 'fix' && tfix() && tutCowlBad()) return [0, 'REPAIR: COWL (PETE\'S ACCOUNT - NO CHARGE)', true]; return c0(F, r); };
+  ecoDo = (F, i) => { const r = F.B && F.B.rows[i]; if (r === 'fix' && tfix() && tutCowlBad()) { CRX.clear(); CRX.visSync(); sfx('clack'); say('COWL REFITTED AND THE DENTS KNOCKED OUT - ON PETE\'S ACCOUNT, NO CHARGE'); saveSoon(); return true; } return d0(F, i); }; }
 function crxTick(dt) { CRX.tick(dt); }
 function crxB() { CRX.buttonB(); }
 function crxKeyR() { CRX.keyR(); }

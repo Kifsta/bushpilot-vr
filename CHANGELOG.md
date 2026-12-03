@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.56 – Tutorial round 3, stage 2e: E – one planted damage, fixed with the hangar book
+
+Neil (brief round3.md E). No restart; no new save keys (h.dm in STORY.said.tut.h marks the damage as planted; the damage itself is the crash module's own saved cowl value).
+
+- When the walkaround starts, the **cowl** is dented and loose (the existing crash-damage system's COWL part, so it shows with its own dents). Only if the Cub has no damage already.
+- After the six checks: **"Fix the damaged cowl using the hangar book"** - glows on the cowl and on the hangar catalog. Its **REPAIR** row reads "COWL (PETE'S ACCOUNT - NO CHARGE)": poke it (desktop: E holds the catalog, then the row's number) and the cowl is as new, no cash taken. Then fuel, as before.
+- A save already past the walkaround skips the new step.
+- q40 (A–O) checks the plant, the line, the glows, the free repair (92 checks).
+
 ## v1.31.55 – Tutorial round 3, stage 2d: M – strap in the box
 
 Neil (pt409u "Add: M: Strap in the box"; brief round3.md M). No restart; no new save keys (STORY.said.tut.bx gains the values 'irma' and 'cubu'; 'cub' is now saved too).
