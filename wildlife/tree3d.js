@@ -49,6 +49,12 @@ const TRI_L = [1500, 800, 450, 250, 120];   // mean tris per tree at each LOD (a
 const SCALE_MIN = 0.35, SCALE_DOWN = 0.4, SCALE_UP = 0.05, SCALE_STEP = 0.015;   // lodScale: shrink <= 40 %/s, grow <= 5 %/s, never more than 1.5 % per pack (a band edge moves <= 7 m per pack)
 const LOOK_S = [2, 4], LOOK_MAX = 300;   // lookahead for the budget: seconds ahead (cost is the max over now + these), max metres per axis
 const TD_RATE = 0.3, LK_RATE = 0.3, DYN_STEP = 0.012;   // auto-quality steps (DYN.tk density, DYN.lk far reach) are slewed (per second, and <= 0.012 per pack: the far band then moves < 35 m, the keep fade < 15 %), so a step is a few-second dissolve, not a pop of thousands of trees
+// v1.31.27 per-tree LOD distance jitter: every tree switches LOD at its own distance (d * JIT_F, +-12 %), so the
+// switches are spread over a ~25 % deep zone instead of one ring round the player. The factor comes from the tree's
+// 'keep' number (the same Float32 the shader gets as aKeep), so the CPU LOD choice and the shader fade agree.
+const JIT = 0.12;
+const JIT_GLSL = 'd *= 1.0 + ' + JIT.toFixed(3) + ' * (2.0 * fract(aKeep * 97.0 + 0.37) - 1.0);   // per-tree LOD distance jitter, same as jitF() in tree3d.js';
+function jitF(keep) { const u = keep * 97 + 0.37; return 1 + JIT * (2 * (u - Math.floor(u)) - 1); }
 const HB = 256, BW = 2.5;             // distance histogram (640 m of 2.5 m bins) for the cost estimate
 const UNIT_H = [10.5, 10.5, 9.0, 10.0];
 
@@ -59,6 +65,7 @@ const api = {
   tris: 0,
   packed: {},
   hotspot: null,
+  forceLod: null,                       // QA only: draw every tree in this LOD (0-4, 5 = impostor), no fade
   qa: null,
   qaTick: null,
   tick,
@@ -234,6 +241,7 @@ function makeMeshMaterial() {
           origin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         #endif
         float d = distance(origin, cameraPosition);
+        ${JIT_GLSL}
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
         vFade *= clamp((uTD * 1.08 - aKeep) / 0.08, 0.0, 1.0);
         vec4 mvPosition = viewMatrix * wp;
@@ -816,13 +824,13 @@ function pack() {
     }
     if (TD > 0) {
       for (let k = 0; k < nC; k++) {
-        const i = idx[k], d = dArr[i];
+        const i = idx[k], d = dArr[i] * jitF(T.keep[i]);
         const tg = T.tag[i];
         if ((tg === 3 && FD < 1) || (tg === 4 && FD < 2) || (tg === 5 && FD < 3)) continue;
         if (T.keep[i] >= TD * 1.08) continue;
         if (d >= nearEnd) farN++; else { const b = (d / BW) | 0; if (b < HB) distHist[b]++; }
         for (let a = 0; a < nA; a++) {
-          const ex = T.x[i] - ax[a], ey = T.midY[i] - ay[a], ez = T.z[i] - az[a], da = Math.sqrt(ex * ex + ey * ey + ez * ez);
+          const ex = T.x[i] - ax[a], ey = T.midY[i] - ay[a], ez = T.z[i] - az[a], da = Math.sqrt(ex * ex + ey * ey + ez * ez) * jitF(T.keep[i]);
           if (da >= nearEnd) farA[a]++; else { const b = (da / BW) | 0; if (b < HB) aheadHist[a][b]++; }
         }
       }
@@ -868,14 +876,15 @@ function pack() {
       if (tg === 4 && FD < 2) continue;
       if (tg === 5 && FD < 3) continue;
       if (T.keep[i] >= TD * 1.08) continue;   // thinned out (the shader dissolves it over keep .. keep + 0.08 of density)
-      const d = dArr[i];
-      const r = lodRange(d, bands);
+      const d = dArr[i] * jitF(T.keep[i]);
+      const r = api.forceLod != null ? (d < (api.forceMax || 262) ? (api.forceLod | (api.forceLod << 4)) : 0x55) : lodRange(d, bands);
       const lo = r & 15, hi = r >> 4;
       lodA[i] = lo; lodB[i] = hi;
       for (let l = lo; l <= hi; l++) buckets[l].push(i);
     }
   }
 
+  if (api.forceLod != null) for (let l = 0; l < 6; l++) bands[l].outS = 1e9;   // QA: no fade
   // Write instances.
   const packed = {};
   for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) packed[MK[s][l]] = 0;
