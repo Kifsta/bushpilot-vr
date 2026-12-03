@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.33 – The tutorial, build two: fly to Dry Fork, collect the company's order, the journal, spotting the eagle, sneaking up on the fox, the rifle
+
+Neil (pt390u steps 4 to 6). Same framework; progress is still `STORY.said.tut` (now `{ s, h, f }`: `f` the flight sub-step, `h.sup` the supplies collected). No new save key; old saves never get the tutorial.
+
+- **fly** (sub-steps `walk, start, roll, lift, climb, turn, nav, land, stop`): one soft line per step, each checked against the live aircraft, so a pilot who already flies skips whatever they have done. Engine start follows the Cub's own checklist order (fuel valve, master, mixture, carb heat, prime, throttle, mags, starter). Navigation is a words-only hint ("Dry Fork, 2.8 km: to your left"); the landing prompts correct gently (strip runs north-south, a bit high, a touch fast, sinking quick). MENU > GAME > TUTORIAL > SKIP THIS PART skips one sub-step (or one step). No physics change.
+- **supplies** (Dry Fork hangar): rifle, binoculars and ammo go through the hardware counter's own flow with the price at nothing, the tags read PAID and the bell is rung for you; the pack, knife and two lunches lie on a table beside it as the existing ground pickups (so the grips are the ones you have). A new story starts with no pack, knife, lunch, rifle or binoculars. Irma stands by the table. Desktop: E at the table takes pack, knife and lunch.
+- **journal** (open the clipboard on its LOG page), **eagle** (Irma's goat request; the golden eagle circles over the flat east of the strip: binoculars on it), **sneak** (the red fox is eating at the goat: low and slow lets you in, upright is wary at 16 m, rushed bolts at 36 m, and it creeps back if you try again), **fox** (point at it), **rifle** (take it off your back, load, work the lever, aim, squeeze; a shot that finds the fox sends it running, unhurt: the game has no kill for a fox). **return** is where build three picks up.
+- The goat is lying in the grass with a red collar and bell, tasteful. The existing eagle and fox are moved to Dry Fork for these steps and put home after.
+- **Tidy:** the opening toasts and GOAL/HINT toasts are gone during the tutorial (the GOAL page shows the tutorial line); the truck letter has a soft pulse in the corner of the eye and a chime from the seat until it is picked up.
+- Letters now say Dry Fork is about two miles east (it is 3.3 km).
+
 ## v1.31.32 – Performance: the Render scale now works live in VR, Low really cuts cost, the animals spread out and hide when far, a CPU / GPU readout
 
 Neil (pt388u): ~66 fps on the Quest, lower settings changed nothing. Headless A/B (relative counters, see the report): the scene is ~620-780k triangles and 110-250 draw calls per eye, drawn twice in VR; the JS side is ~1 ms a frame here (a few ms on a Quest).
