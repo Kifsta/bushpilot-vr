@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.57 – Tutorial round 3, stage 2f: G – the cabin radio is the one you fit
+
+Neil (brief round3.md C/G). No restart; no new save keys (h.rg in STORY.said.tut.h).
+
+- The COM radio you bolt into the Cub in chapter G is **the cabin radio Pete called you on**: it waits on the cabin bookcase where it stood (not the hangar bench); "Take the cabin radio from the bookcase". While it is the part (carried, or fitted in the Cub) the cabin model is hidden, so there is only one; after the tutorial the cabin set is back on the bookcase for later calls.
+- Still free; carrying, the mount ghost and the bolts are the existing parts flow. The radio sits in its new tray under the panel (v1.31.52).
+- q40 (A–O): 95 checks.
+
 ## v1.31.56 – Tutorial round 3, stage 2e: E – one planted damage, fixed with the hangar book
 
 Neil (brief round3.md E). No restart; no new save keys (h.dm in STORY.said.tut.h marks the damage as planted; the damage itself is the crash module's own saved cowl value).
