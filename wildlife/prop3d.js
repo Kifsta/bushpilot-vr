@@ -479,7 +479,10 @@ function pack() {
   const cx = _cp.x, cy = _cp.y, cz = _cp.z;
   const FD = fdens();
   // v1.30.3 auto quality (DYN.lk) steps the reach in jumps: follow it smoothly (<= 0.012 per pack) so a step is a dissolve, not a pop
-  const lkT = (ctx.DYN && ctx.DYN.lk) ? ctx.DYN.lk : 1;
+  // v1.31.32 the graphics settings reach the props too (they only followed the auto-quality reach before, so SPARSE / NEAR trees left every rock, stump and bush drawn):
+  // reach x min(1, Draw distance), kept count x min(1, Tree density) x the auto-quality forest step. At the defaults (NORMAL / FULL, step 0) both are exactly 1: nothing changes.
+  const G = ctx.GFX || {}, gd = Math.min(1, G.dist > 0 ? G.dist : 1), gt = Math.min(1, G.trees >= 0 && G.trees !== undefined ? G.trees : 1) * (ctx.DYN && ctx.DYN.tk ? Math.min(1, ctx.DYN.tk) : 1);
+  const lkT = ((ctx.DYN && ctx.DYN.lk) ? ctx.DYN.lk : 1) * gd;
   if (lkS < 0) lkS = lkT; else lkS += Math.max(-0.012, Math.min(0.012, lkT - lkS));
   const D = lkS;
   const n = props.n;
@@ -518,7 +521,7 @@ function pack() {
       const list = buckets[s][l];
       list.sort(_byD2);
       const cap = Math.min(im.instanceMatrix.count, spec.cap[l]);
-      let take = Math.min(list.length, cap);
+      let take = Math.min(list.length, cap); if (gt < 1) take = Math.ceil(take * gt);   // nearest first (the list is distance-sorted)
       const tEach = triPer[key] || 0;
       while (take > 0 && tris + take * tEach > TRI_BUDGET) take--;
       const arr = im.instanceMatrix.array;

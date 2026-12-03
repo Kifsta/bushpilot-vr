@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.32 – Performance: the Render scale now works live in VR, Low really cuts cost, the animals spread out and hide when far, a CPU / GPU readout
+
+Neil (pt388u): ~66 fps on the Quest, lower settings changed nothing. Headless A/B (relative counters, see the report): the scene is ~620-780k triangles and 110-250 draw calls per eye, drawn twice in VR; the JS side is ~1 ms a frame here (a few ms on a Quest).
+
+- **Render scale applies live in VR (lowering it):** it used to wait for the next VR start, which is why the presets and the scale row did nothing mid-session. A lower value now shrinks the viewport inside the running session at once (the same `requestViewportScale` path auto quality uses; the readout says "view N%"). A higher value still needs the next VR start (the framebuffer is made at session start).
+- **Props follow the settings:** rocks, stumps, bushes (prop3d) ignored Tree density and Draw distance, so SPARSE / NEAR / PERFORMANCE left all ~60k triangles drawn. They now scale with Draw distance (NEAR / MEDIUM) and Tree density (and the auto-quality forest step); at NORMAL / FULL nothing changes.
+- **Animals spread over the map:** ten of the land mammals / birds now live 135 to 640 m from the hangar (lynx 310, black bear 340, wolf 430, brown bear 520, sheep 560, caribou 600, goat 640); the fox (the pointing lesson), the small ones and the water species stay near the start. An animal further than 340 m (600 m with binoculars up) is not drawn or posed at all.
+- **FPS counter (Graphics > FPS counter, F3):** a third line says CPU-bound / GPU-bound (cpu time close to the frame time = CPU) with the live view % and the auto-quality step.
 ## v1.31.31 – The Cub's checklist is on the clipboard, the job board stands by the hangar, and the car park is at the cabin
 
 - **Checklist.** The laminated checklist card that hung under the right of the panel beside the hand mic (and its holder) is removed. The same checklist is now the clipboard's last page, **CHECK** (page 8 in a story game, page 5 otherwise), drawn 1.28x on the page so it reads at arm's length. The page tabs shrink to fit eight tabs. Desktop: **J** holds the clipboard up on CHECK, J again puts it away (it used to bring up the card). The old card is only an inert, hidden stub: no grab zone, no yellow home ring, and an old save's saved card position is ignored. The clipboard's hold pose, Pose Lab data and the hand pose hash are untouched (handsexact `348cc2f00f0127fc393fb0bc0b5e6bc1`). The checklist was a static card, so there was no tick or progress state to carry over.

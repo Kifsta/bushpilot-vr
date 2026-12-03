@@ -578,7 +578,7 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 | Shadows | OFF / LOW / HIGH | sun shadow map that follows you (v1.21.0: LOW 2048 px ±32 m, the default; HIGH 2048 px soft ±64 m) |
 | Ground style (v0.86) | VALLEY / OUTBACK / TROPICAL / FACETED / GOLDEN | the colours of the land (just under Terrain shading). VALLEY is the original look and the default. Every style costs the same: only the ground's colours, its grain pattern and the dirt-road colour change. A switch fades in tile by tile over about a third of a second |
 | Ground texture (v0.87) | GRAIN / MEADOW / RED GRAVEL / LUSH / PAINTERLY / DRY GRASS | real surface detail on the ground, about 3 m a tile (PAINTERLY 4 m). Each set draws one texture per surface: on green ground grass or leaves, on warm ground soil, gravel or straw, on grey ground rock. GRAIN is the original look and the default. Shows with Terrain shading FAST+GRAIN or FULL (FAST has no ground texture). The tile is drawn in the background, then swapped in, within a few frames. It pairs well with a Ground style: MEADOW with VALLEY, RED GRAVEL with OUTBACK, LUSH with TROPICAL, PAINTERLY with FACETED, DRY GRASS with GOLDEN |
-| Render scale | 70–140 % | VR framebuffer scale, applies next time you enter VR |
+| Render scale | 70–140 % | VR framebuffer scale. v1.31.31: lowering it applies live inside VR; raising it applies next time you enter VR |
 | Foveation | OFF / LOW / MEDIUM / HIGH | Quest fixed foveation |
 | Draw distance | NEAR / MEDIUM / NORMAL / FAR | chunks, rocks, trees and haze |
 | Tree density (v0.88: was "Trees"; v0.78: was "Forest") | OFF / SPARSE / MEDIUM / FULL | how many trees |
