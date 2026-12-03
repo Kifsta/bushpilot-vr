@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.51 – Tutorial round 3, stage 1 (structure): chapter goals, the new order, Pete's ringing radio, Dad's guide on the bookshelf, the job board and Pete's last call
+
+Neil (pt406u item 0.2, pt407u, pt408u, pt409u, pt410u; brief tut-brief/round3.md). No restart needed, no new save keys (all in STORY.said.tut: h.ga = goals OK'd, h.gt, h.jb0).
+
+- **The cycle:** every chapter (A–N) opens with one **GOAL** panel (floating, follows the view with a lag) that stays until **OK**: VR, the UI pointer's orange dot on OK + trigger (the same surface path as the menus) or a 0.6 s hold; desktop Enter. The goal is mirrored on the clipboard's OBJECTIVES tab (GOAL over NOW). The step's own line is the **context** text at the thing (labels in Neil's wording: "Read the letter on the seat", "Look at the photo", "Check the propeller", "Pick up the fuel hose", "Bolt the radio into the Cub", "Wave at Irma to talk", "Pull the red tab" ...); it is not dismissible and stays until done. Only goals have an OK now (the old long-line OK is gone).
+- **New order:** letter, drive, cabin, Pete (radio), **guide book**, the Cub (walkaround, fuel, radio, clipboard start, fly to Dry Fork), Irma's pack, the fox, **report back**, Dad's box, **job board**, **Pete's last call**. The clipboard LOG step and the guide-after-the-fox step are gone, and so are the radio-call / fly-home steps (a save on any of them carries on at Irma / Dad's box).
+- **C:** the cabin radio rings (lamp + ring) until you pick it up (grab it, point + trigger / 0.8 s, desktop E); Pete: welcome back, refuel and fly to Dry Fork for your gear, give the Cub a daily and fix what needs it, the old guide book on the bookshelf.
+- **D:** Dad's Field Guide waits on the cabin bookcase's top board (glow + label); take it (VR grab, desktop E or L), open it, two page turns or a chapter jump.
+- **I / O:** Pete talks once you are up on the way to Dry Fork; after the first job is picked from the home board (N) his last call comes through once airborne and ends the tutorial.
+- Irma's pest quest now says point at the eagle (not the binoculars).
+- Tests: q40 (A–O end to end, 75 checks) ALL PASS; tuip 23/23, tsf 27/27; md5, W&B, lint 25, handsexact 348cc2f0 unchanged; console favicon only.
+
 ## v1.31.50 – Fuel hose: drawn clear of the runway, the drum and the whole Cub
 
 Neil (pt406u item 0.1). No restart needed, no new save keys.
