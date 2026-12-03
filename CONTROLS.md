@@ -666,3 +666,7 @@ A customer stands at every job board. Walk up to them for a hello: their rep tie
 - Yellow hover rings and a label tag (the same style as the Cub) show which control a squeeze will take, in VR, when you are in the truck or beside it.
 - A new story starts in the truck out on the ridge at dawn: the first GOAL is to drive the gravel ridge lane down to Walt's gate and park on the marked pad in the car park at the cabin (v1.31.31: on the south side of the home road just before the cabin, white logs, a stop log, the sign; it was beside the hangar). The lane is dashed on the paper map. Old saves (from before v1.20.1) have the truck already parked on that pad, nose in, engine off, in P. A save made in v1.20.1 keeps it where you left it.
 - Getting out shifts it into P. Engine and lights are saved with it.
+
+
+## Tutorial (new story only) - v1.31.34
+Soft objective line low in the view; MENU > GAME > TUTORIAL has SHOW OBJECTIVE, SKIP THIS PART, SKIP TUTORIAL, REPLAY. Steps after the fox: walk to Irma (reward: flashlight, $120) > accept IRMA'S PARCEL on the Dry Fork board (desktop 1-3) > load it on the rear seat, strap (desktop /) > fly to Table Mesa, land on the yellow pad > master on, key the mic (VR: hand mic trigger; desktop: hold ') when the radio lamp blinks > fly home > look round the hangar (clipboard CHECK and NOTE pages, the catalog, the fuel drums, the job board) > read Walt's note on his desk.

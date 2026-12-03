@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.33';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.34';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14117,7 +14117,7 @@ function tutTick(dt) {
   if (TUT.cueT > 0) { TUT.cueT -= dt; TUT.cueA = Math.min(0.78, TUT.cueA + dt * 0.8); } else TUT.cueA = Math.max(0, TUT.cueA - dt * 0.5);
   TUT.cue.material.opacity = TUT.cueA * (renderer.xr.isPresenting || mode === 'foot' ? 1 : 0.9); if (TUT.cueA <= 0 && TUT.cue.visible && TUT.cueT <= 0) TUT.cue.visible = false;
   // the letter that matters: kept on the seat, glowing softly until it is read
-  const L = s === 'letter' ? TUT.wl : s === 'helper' ? TUT.hl : null;
+  const L = s === 'letter' ? TUT.wl : s === 'helper' ? TUT.hl : s === 'close' ? TUT.cl : null;
   if (TUT.wl && !TUT.wl.off && H !== TUT.wl) tutSeatPlace();
   if (L && H !== L && !L.off) { TUT.ph += dt; const g = TUT.glow; g.position.copy(L.m.position); g.position.y += 0.16; camera.getWorldPosition(TUT._p); g.lookAt(TUT._p); g.material.opacity = 0.3 + 0.22 * Math.sin(TUT.ph * 2.2); g.visible = true;
     if (TUT.chimed !== s + 'N') { const d = hyp(TUT._p.x - L.m.position.x, TUT._p.z - L.m.position.z); if (d < 3.2 && (s === 'helper' || TUT.ph > 3)) { TUT.chimed = s + 'N'; sfx('ping', L.m.position); } } }
@@ -14493,7 +14493,7 @@ storeBuy = (o => function (g) { const r = o(g); if (r && !SHX.paying) shkThank(S
 // her goat: an eagle circles over the flat east of the strip - binoculars on it), sneak (low and slow: the fox will not bolt), fox (point at it), rifle (load, aim, shoot), return (build three).
 // SAVE: still STORY.said.tut = { s, h, f }; h.sup holds which supplies you have collected. The tutorial animals are the existing golden eagle and red fox, moved to Dry Fork for these steps and put home after.
 // The game has no kill for a fox (only deer take damage): a shot that finds it sends it running, unhurt, and that finishes the lesson.
-const TUT_SEQ = ['letter', 'drive', 'hangar', 'helper', 'fly', 'supplies', 'journal', 'eagle', 'sneak', 'fox', 'rifle', 'return'];
+const TUT_SEQ = ['letter', 'drive', 'hangar', 'helper', 'fly', 'supplies', 'journal', 'eagle', 'sneak', 'fox', 'rifle', 'return', 'package', 'radio', 'home', 'tour', 'close'];
 const TUT_TB = { lx: 3.95, lz: -1.1, top: 0.8, wx: 0, wy: 0, wz: 0 };
 function dfL(lx, ly, lz) { const o = DFSTORE.o, c = Math.cos(o.a), s = Math.sin(o.a); return GV3(o.x + lx * c + lz * s, o.y + ly, o.z - lx * s + lz * c); }
 { const w = dfL(TUT_TB.lx, 0.1 + TUT_TB.top, TUT_TB.lz); TUT_TB.wx = w.x; TUT_TB.wy = w.y; TUT_TB.wz = w.z; }
@@ -14532,7 +14532,7 @@ function tutSupplyPlace(force) {   // what is missing is on the table (idempoten
   if (!tutHasFood()) for (let i = 0; i < 2; i++) if (PK.gnd.filter(e => e[0] === 'jerky' && hyp(e[1] - tx, e[3] - tz) < 1.2).length < 2) { const p = dfL(T.lx - 0.1 + i * 0.2, 0.1 + T.top + 0.03, T.lz + 0.5); PK.gnd.push(['jerky', p.x, p.y, p.z, ry + 0.4 * i]); }
   pkGround(); saveSoon(); }
 function tutStrip() {   // a NEW story: no pack, knife or lunch yet (they wait at Dry Fork), no rifle or binoculars (the shop has them)
-  PK.it = PK_START.filter(k => k !== 'jerky'); for (let i = 0; i < 2; i++) { PK.hk[i] = null; PK.hm[i].visible = false; } PK.gnd = [];
+  PK.it = PK_START.filter(k => k !== 'jerky' && k !== 'torch'); for (let i = 0; i < 2; i++) { PK.hk[i] = null; PK.hm[i].visible = false; } PK.gnd = [];
   slLoad([null, null, 'canteen', null], false); PK.st = 'worn'; PK.g = null; tutSupplyPlace(true); pkContents(); pkGround(); pkWeigh(); }
 function tutGiveTable() {   // the pack on your back, the knife on your hip, lunch in the pack
   if (PK.st !== 'worn' && PK.st !== 'held') { PK.g = null; pkWear(true); } if (!tutHasKnife()) { RIG.k[3] = 'knife'; slWrite(); }
@@ -14595,6 +14595,10 @@ function tutLine2(s) {
     if (!RFL.ch || !RFL.cocked) return v ? 'Work the lever down and back up to chamber a round.' : 'Work the lever (X) to chamber a round.';
     return 'Muzzle away from people, finger off the trigger. Aim at the fox and squeeze.'; }
   if (s === 'return') return 'Back to Irma at the Dry Fork hangar.';
+  if (s === 'package') return tutPkgLine(); if (s === 'tour') return tutTourLine();
+  if (s === 'radio') return 'The radio lamp is blinking: switch the master on and answer the call.';
+  if (s === 'home') return 'Fly home to the hangar. Walt left something there.';
+  if (s === 'close') return 'Read the letter on Walt\'s desk.';
   return ''; }
 function tutEnter(s) {
   if (TUT_SEQ.indexOf(s) < TUT_SEQ.indexOf('eagle') && TUTA.on) tutAnimals(false); if (s === 'rifle') TUTA.shots = HUNT.shots;
@@ -14621,7 +14625,7 @@ function tutTick2(dt, s) {
   if (TUT.t2 > 0.5) { TUT.t2 = 0;
     if (s === 'supplies') { const m = tutSupMissing(); if (!m.length) { say('YOU HAVE THE LOT'); tutSet('journal'); return; } if (TUT.sl !== m.length) { TUT.sl = m.length; tutCue(tutLine(), 8); } }
     else if (s === 'journal') { if ((KB.desk || KB.g) && KB_PAGES[KB.page] === 'LOG') { TUT.hold += 0.5; if (TUT.hold >= 2) { sfx('tick'); tutCue('That is your journal: the day\'s log and what you find, in your own words.', 6); tutSet('eagle'); return; } } else TUT.hold = 0; }
-    else if (TUT_SEQ.indexOf(s) >= TUT_SEQ.indexOf('eagle') && s !== 'return') { if (!TUTA.on) { if (tutAnimals(true)) TUTA.ens = 1; } } }
+    else if (TUT_SEQ.indexOf(s) >= TUT_SEQ.indexOf('eagle') && TUT_SEQ.indexOf(s) <= TUT_SEQ.indexOf('rifle')) { if (!TUTA.on) { if (tutAnimals(true)) TUTA.ens = 1; } } }
   if (s === 'eagle') { tutSpotAssist(TUTA.eag, 'B', 210, dt); if (CMP.seen.golden_eagle) { sfx('ping'); tutCue('Spotted. It is in the Field Guide now. Go and see what it has found.', 7); tutSet('sneak'); } }
   else if (s === 'sneak' || s === 'fox' || s === 'rifle') {
     const f = TUTA.fox; if (!f || !f.mesh) return; const d = hyp(TUT._p.x - f.mesh.position.x, TUT._p.z - f.mesh.position.z);
@@ -14632,7 +14636,7 @@ function tutTick2(dt, s) {
       if (HUNT.shots !== TUTA.shots) { const n = HUNT.shots - TUTA.shots; TUTA.shots = HUNT.shots; if (n > 0 && !tutFoxShot(f)) tutCue('Missed. Breathe out, hold on its shoulder, squeeze.', 5); }
       for (const b of RFL.bullets) { if (b.tf) continue; if (tutSegNear(b.o, b.p, f.mesh.position, 1.1)) { b.tf = 1; tutFoxHit(f); break; } }
       if (TUT.t2 === 0 && s === 'rifle') { const l = tutLine2('rifle'); if (l !== TUTF.msg) { TUTF.msg = l; tutCue(l, 7); } } } }
-  else if (s === 'return') { if (TUTA.rel > 0 && (TUTA.rel -= dt) <= 0) tutAnimals(false); } }
+  else if (TUT_SEQ.indexOf(s) >= TUT_SEQ.indexOf('return')) tutTick3(dt, s); }
 function tutSegNear(a, b, P, r) { const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz; let t = L2 > 1e-6 ? ((P.x - a.x) * abx + (P.y + 0.3 - a.y) * aby + (P.z - a.z) * abz) / L2 : 0; t = Math.max(0, Math.min(1, t));
   return hyp(a.x + abx * t - P.x, a.y + aby * t - (P.y + 0.3), a.z + abz * t - P.z) < r; }
 function tutFoxShot(f) {   // at the moment of the shot: was the rifle on it (within 2.6 degrees)?
@@ -14641,7 +14645,93 @@ function tutFoxShot(f) {   // at the moment of the shot: was the rifle on it (wi
 function tutFoxHit(f) { if (tutS() !== 'rifle') return; const W = f.W; W.st = 'flee'; W.t = 0; TUTA.fled = 1; TUTA.fledT = 0; camera.getWorldPosition(TUT._p); W.hdg = Math.atan2(f.mesh.position.x - TUT._p.x, f.mesh.position.z - TUT._p.z); W.v = W.B.rn;
   sfx('ping'); tutCue('The fox bolts for the brush, unhurt and wiser. That is the end of Irma\'s trouble.', 9); tutSet('return', true); }
 
-function tutSkipStep() { const s = tutS(), i = TUT_SEQ.indexOf(s); if (i < 0 || s === 'return') { say(tutOn() ? 'NOTHING MORE TO SKIP HERE - SKIP TUTORIAL ENDS IT' : 'NO TUTORIAL RUNNING'); return; } if (s === 'supplies') tutGiveAll(); tutSet(TUT_SEQ[i + 1]); }
+// ---- v1.31.34 BUILD THREE: return (reward), package, radio, home, tour, close ----
+const TUT_JOB = 'IRMA\'S PARCEL', TUT_PAY = 110, TUT_CASH = 120;
+const TUT_CLOSE = ['{P},',
+  'If you have been round the place and nothing is on fire, you know the whole of the business now: fuel, oil, a careful look at the Cub before you trust her, a letter from the bank, and a board full of people who need things carried.',
+  'The rest is the valley. Fly the boards. Say hello. Pete will tell you where to look next if you ask him on the radio, and he will pretend he did not mind being asked.',
+  'There is a piece of this I never finished. I think you will want to. I think that is why I left the door unlocked.',
+  'Stay for the coffee, if it has not turned.',
+  '- Walt'];
+const TUT_LC = tutLetter(TUT_CLOSE, 'italic 29px Georgia, serif', '#26263c', false);
+TUT.cl = stItem('cletter', TUT_DESK, TUT_GEO(), 0.31, 0.416, TUT_CW, TUT_CH, TUT_LC.np, TUT_LC.draw); TUT.cl.off = true;
+TUT.th = {}; TUT.pl = '';
+const TUT_TOUR = { pre: 'the Cub\'s checklist (clipboard, CHECK page)', cat: 'the hangar catalog', fuel: 'the fuel drums', board: 'the job board', note: 'the bank note (clipboard, NOTE page)' };
+const TUT_TOURS = { pre: 'That is the pre-flight list: walk round the Cub before every flight. Oil, fuel, tyres, prop, control surfaces. Look, then fly.',
+  cat: 'The hangar catalog: service and repairs on the left (oil, tyres, brakes, damage), parts and upgrades on the right. Poke a price to buy.',
+  fuel: 'The fuel drums: nozzle into a wing cap, squeeze to pump. Fill up before you fly, not after.',
+  board: 'The job board: poke ACCEPT, three jobs at a time. Load, strap, fly, land on the yellow pad.',
+  note: 'The bank note: what is owed and by when. Pay Miss Voss when you can. Pete will tell you the balance on the radio.',
+  bed: 'The cot in the cabin: sleep passes the night and puts the tiredness right. The game saves as you go.',
+  wx: 'The windsock points where the wind is going. Land into it.' };
+RAD_CALLS.push({ id: 'tuthome', ask: 1, k: () => tutS() === 'radio', then: () => { TUT.msg = false; if (tutS() === 'radio') { tutCue('Home, then. Walt left something in the hangar.', 8); tutSet('home'); } },
+  L: () => [['PETE', 'CUB, HOME. KEEP THAT HAND MIC WITHIN REACH, ' + PILOT + ' - YOU JUST DID THE HARD PART OF TALKING TO ME.'], ['YOU', 'HOME, MACRAE CUB. GO AHEAD.'],
+    ['PETE', 'COME HOME WHEN YOU\'RE DONE. THERE\'S SOMETHING IN THE HANGAR. WALT LEFT IT. DON\'T TOUCH THE COFFEE, IT\'S BEEN THERE SINCE MAY.'], ['YOU', 'COPY. COMING HOME.'],
+    ['PETE', 'GOOD. KEY THE MIC ANY TIME YOU WANT A WORD: I\'LL TELL YOU WHAT\'S OWED AND WHERE TO LOOK NEXT. HOME OUT.']] });
+for (const c of RAD_CALLS) if (c.id !== 'tuthome') c.k = (o => () => !tutOn() && o())(c.k);   // while the tutorial runs, Pete only rings about the tutorial
+const tutHasTorch = () => PK.it.includes('torch') || PK.hk.includes('torch');
+function tutJobFind() { const L = DLV.offers.DRYFORK || []; return L.find(j => j.title === TUT_JOB) || null; }
+function tutJobMake() {   // Irma's parcel: a real job on the Dry Fork board, one small parcel to the nearest bush strip
+  const L = DLV.offers.DRYFORK, T = STORY.said.tut; if (!L || tutJobFind()) return; const j = dlvGen('DRYFORK', false, true, 'MESA'); if (!j) return;
+  j.title = TUT_JOB; j.items = [{ k: 'parcel', lb: 12 }]; j.pay = TUT_PAY; j.dl = 0; j.due = 0; j.st = 'offer'; j.to = 'MESA'; delete j.hunt; delete j.drop; delete j.ms; L.unshift(j); while (L.length > 3) L.pop(); T.d0 = DLV.done; saveSoon(); }
+function tutBear(x, z) { const p = ac.pos, f = qRot(ac.q, [0, 0, -1]), yaw = Math.atan2(-f[0], -f[2]), err = tutWrapA(Math.atan2(-(x - p[0]), -(z - p[2])) - yaw), a = Math.abs(err) * 57.3; return { d: hyp(x - p[0], z - p[2]), w: a < 12 ? 'dead ahead' : err > 0 ? 'to your left' : 'to your right' }; }
+function tutPkgLine() {
+  const v = renderer.xr.isPresenting, j = tutJobFind(), M = dlvS('MESA'); if (!j) return 'Irma\'s parcel: the Dry Fork job board, then ' + M.name + '.';
+  if (j.st === 'offer') return 'Irma\'s parcel is on the Dry Fork job board, out by the strip. ' + (v ? 'Poke ACCEPT.' : 'Walk up and press 1.');
+  const it = DLV.items.find(o => o.job === j.id);
+  if (it && it.st !== 'cargo') return 'The parcel is on the yellow pad. Load it into the Cub: pick it up and set it on the rear seat.';
+  if (it && !cgSecured(it)) return 'Strap it down so it stays put: ' + (v ? 'the strap switch behind the seat.' : 'press / for the straps.');
+  const B = tutBear(M.x, M.z), km = (B.d / 1000).toFixed(1);
+  if (mode !== 'plane') return 'Parcel on board. Climb in, start up, and take it to ' + M.name + ' (' + km + ' km).';
+  return B.d < 500 ? 'Line up and land on the yellow pad at ' + M.name + '.' : M.name + ', ' + km + ' km, ' + B.w + '. Land on the yellow pad.'; }
+function tutTourLine() { const h = STORY.said.tut.h.tr || {}, m = Object.keys(TUT_TOUR).filter(k => !h[k]); return m.length ? 'Look round the place (' + (5 - m.length) + ' of 5): ' + m.map(k => TUT_TOUR[k]).join('; ') : 'That is the lot. Something is waiting on Walt\'s desk.'; }
+function tutReward(quiet) {   // Irma pays the day's work: Walt's-era flashlight from behind the counter, and the allowance
+  const T = STORY.said.tut; if (T.h.rw) return; T.h.rw = 1; if (!tutHasTorch() && PK.it.length < PK_ROOM) { PK.it.push('torch'); pkContents(); pkWeigh(); } DLV.cash += TUT_CASH; saveSoon();
+  if (quiet) return; sfx('ping'); say('IRMA GIVES YOU A FLASHLIGHT (IN YOUR PACK: TRIGGER TO TURN IT ON, O ON DESKTOP) AND ' + $o(TUT_CASH));
+  const M = dlvS('MESA');
+  tutIrma(['THERE YOU ARE, {P}. I SAW IT RUN: ALL TAIL AND OPINIONS. CLOVER\'S BACK IN HER PEN, SULKING, WHICH IS HOW I KNOW SHE\'S WELL.',
+    'THIS IS FOR YOU: THE OLD FLASHLIGHT FROM BEHIND THE COUNTER. IT\'S SEEN MORE WINTERS THAN I HAVE. AND ' + $o(TUT_CASH) + ' FOR A DAY\'S WORK. DON\'T SPEND IT ALL ON PIE.',
+    'ONE MORE THING, IF YOU\'RE FLYING ANYWAY: THERE\'S A LITTLE PARCEL FOR ' + M.name + ' ON THE BOARD OUT BY THE STRIP. SHORT HOP, KIND SKY, BIG YELLOW PAD. EASY MONEY, AND IT\'S YOUR FIRST REAL JOB.']); }
+function tutTick3(dt, s) {
+  if (s === 'return' && TUTA.rel > 0 && (TUTA.rel -= dt) <= 0) tutAnimals(false);
+  if ((TUT.t3 = (TUT.t3 || 0) + dt) < 0.25) return; const st = TUT.t3; TUT.t3 = 0; const T = STORY.said.tut, h = T.h; camera.getWorldPosition(TUT._p); const px = TUT._p.x, py = TUT._p.y, pz = TUT._p.z;
+  if (s === 'return') { const K = TUTA.irma.f.g; if (!TUT._v3) TUT._v3 = new THREE.Vector3(); K.getWorldPosition(TUT._v3); if (mode === 'foot' && !TRK.in && hyp(px - TUT._v3.x, pz - TUT._v3.z) < 5.5) { tutReward(); tutSet('package', true); } }
+  else if (s === 'package') { const j = tutJobFind();
+    if (!j) { if (h.pj && DLV.done > T.d0) { sfx('ping'); tutCue('Paid. That is the business: accept, load, strap, fly, land.', 9); say('FIRST DELIVERY DONE - THAT\'S HOW EVERY JOB GOES'); tutSet('radio'); return; } h.pj = 0; tutJobMake(); return; }
+    if (j.st !== 'offer') h.pj = 1;
+    const l = tutPkgLine(); TUT.pk = (TUT.pk || 0) - st; if (l !== TUT.pl || TUT.pk <= 0) { if (l !== TUT.pl) sfx('tick'); TUT.pl = l; TUT.pk = 24; tutCue(l, 8); } }
+  else if (s === 'radio') { TUT.msg = true; TUT.pk = (TUT.pk || 0) - st;
+    if (RAD.ring && !TUT.rg) { TUT.rg = 1; TUT.pk = 0; } if (!RAD.ring) TUT.rg = 0; if (!RAD.ring && !RAD.cur && !RAD.miss) RAD.gap = Math.min(RAD.gap, 2);
+    if (TUT.pk <= 0) { TUT.pk = 22; const v = renderer.xr.isPresenting;
+      tutCue(RAD.ring ? (v ? 'Pete is calling: grab the hand mic and squeeze the trigger to answer.' : 'Pete is calling: hold \' (quote) to talk and answer.') : mode !== 'plane' ? 'The radio lamp in the Cub is blinking: someone left a message.' : !ENG.master ? 'The radio lamp is blinking. Master switch on, and it will ring through.' : 'The radio lamp is blinking: a call is coming in.', 9); } }
+  else if (s === 'home') { const dH = hyp(px - HANGAR.x, pz - HANGAR.z), onG = mode === 'foot' || (ac.out && ac.out.wow > 0 && acGS() < 3);
+    if (mode === 'plane' && !TUT.wq && dH < 700 && py - groundY(px, pz) < 300 && !onG) { TUT.wq = 1; tutCue('Home is ahead. Glance at the windsock by the strip and land into the wind.', 9); }
+    TUT.pk = (TUT.pk || 0) - st; if (TUT.pk <= 0) { TUT.pk = 30; tutCue('Home, to the hangar west of the cabin strip. Walt left something there.', 8); }
+    if (dH < 130 && onG) { sfx('ping'); tutCue('Home, and in one piece. That is a landing. Have a look round the place.', 9); TUT.wq = 0; tutSet('tour'); } }
+  else if (s === 'tour') { const tr = h.tr || (h.tr = {}), th = TUT.th; let ch = '';
+    const hold = (k, c, need) => { if (tr[k]) return; th[k] = c ? (th[k] || 0) + st : 0; if (th[k] >= need) { tr[k] = 1; ch = k; } }, near = (x, z, r) => hyp(px - x, pz - z) < r, kb = n => (KB.desk || KB.g) && KB_PAGES[KB.page] === n;
+    const B = dlvS('HOME').board; hold('pre', kb('CHECK'), 1.5); hold('note', kb('NOTE'), 1.5); hold('cat', CAT.st === 'desk' || CAT.st === 'hand', 1.2); hold('fuel', near(FUELP.p.x, FUELP.p.z, 4), 1.5); hold('board', near(B[0], B[1], 3.6), 1.2); hold('bed', near(35.55, -13.65, 3.5), 1.2);
+    if (!tr.wx) { const dx = 19 - px, dy = 4.9 - py, dz = -40 - pz, L = hyp(dx, dy, dz); camera.getWorldDirection(_sbD); hold('wx', mode !== 'plane' && L < 220 && (dx * _sbD.x + dy * _sbD.y + dz * _sbD.z) / L > 0.97, 1.0); }
+    if (ch) { saveSoon(); sfx('tick'); STORY.key = ''; tutCue(TUT_TOURS[ch], 9); if (TUT_TOUR[ch] && !Object.keys(TUT_TOUR).some(k => !tr[k])) { say('SOMETHING HAS BEEN LEFT ON WALT\'S DESK'); tutSet('close', true); } else if (TUT_TOUR[ch]) TUT.pk = 12; }
+    else { TUT.pk = (TUT.pk || 0) - st; if (TUT.pk <= 0) { TUT.pk = 30; tutCue(tutTourLine(), 8); } } }
+  else if (s === 'close') { if (STORY.held === TUT.cl && STORY.page === TUT.cl.pages - 1) { TUT.hold += st; if (TUT.hold > 2.5) { sfx('ping'); tutSet('done'); say('TUTORIAL COMPLETE - FLY THE BOARDS, READ THE NOTE, FIND WHAT WALT NEVER FINISHED'); msgT = Math.max(msgT, 9); } } else TUT.hold = 0; } }
+function tutEnter3(s) {
+  if (s === 'package') { tutJobMake(); STORY.said.tut.h.pj = 0; TUT.pl = ''; TUT.pk = 0; }
+  if (s === 'radio') { TUT.msg = true; TUT.pk = 0; TUT.rg = 0; RAD.gap = 1; }
+  if (s === 'home') { TUT.msg = false; TUT.pk = 30; TUT.wq = 0; }
+  if (s === 'tour') { TUT.pk = 14; TUT.th = {}; } if (s === 'close') TUT.hold = 0;
+  if (s !== 'radio') TUT.msg = false; }
+tutSet = (o => function (s, quiet) { o(s, quiet); tutEnter3(s); })(tutSet);
+tutApply = (o => function () { o(); const s = tutS(); TUT.cl.off = s !== 'close'; if (!TUT.cl.off) { TUT.cl.m.position.set(TUT_DESK[0], TUT_DESK[1], TUT_DESK[2]); TUT.cl.m.rotation.set(0, TUT_DESK[3], 0); TUT.cl.rest = TUT_DESK.slice(); if (s !== 'close') TUT.hl.off = true; } })(tutApply);
+shkLine = (o => function (K) { if (K.k === 'tutirma') { const s = tutS();
+    if (s === 'package') return 'THE PARCEL\'S ON THE BOARD OUT BY THE STRIP. ACCEPT IT, LOAD THE CUB, STRAP IT DOWN, FLY IT, LAND ON THE YELLOW PAD. THEY PAY ON THE SPOT.';
+    if (s === 'radio' || s === 'home' || s === 'tour' || s === 'close') return 'GO ON HOME, {P}. YOU\'VE DONE IRMA AND THE VALLEY A GOOD TURN TODAY.'; } return o(K); })(shkLine);
+function tutSkipStep() { const s = tutS(), i = TUT_SEQ.indexOf(s); if (i < 0) { say(tutOn() ? 'NOTHING MORE TO SKIP HERE - SKIP TUTORIAL ENDS IT' : 'NO TUTORIAL RUNNING'); return; } if (s === 'supplies') tutGiveAll();
+  if (s === 'return') tutReward(true);
+  if (s === 'package') { const j = tutJobFind(); if (j) { for (const it of DLV.items.filter(o => o.job === j.id)) dlvRemove(it); const L = DLV.offers.DRYFORK, k = L.indexOf(j); if (k >= 0) L[k] = dlvGen('DRYFORK', false); } }
+  if (s === 'radio') { STORY.said.r_tuthome = 1; RAD.ring = null; TUT.msg = false; }
+  if (s === 'close') { tutSet('done'); say('TUTORIAL COMPLETE'); return; }
+  tutSet(TUT_SEQ[i + 1]); }
 storyKey = (o => function (e) {   // desktop: E at the supply table takes the pack, knife and lunch
   if (e.code === 'KeyE' && tutS() === 'supplies' && !renderer.xr.isPresenting) { camera.getWorldPosition(TUT._p); camera.getWorldDirection(TUT._q2 || (TUT._q2 = new THREE.Vector3())); const dx = TUT_TB.wx - TUT._p.x, dy = TUT_TB.wy - TUT._p.y, dz = TUT_TB.wz - TUT._p.z, L = hyp(dx, dy, dz);
     if (L < 2.6 && (dx * TUT._q2.x + dy * TUT._q2.y + dz * TUT._q2.z) / L > 0.85) { tutGiveTable(); sfx('pick'); say('PACK, KNIFE AND LUNCH ARE YOURS - THE COMPANY PAID'); return true; } }

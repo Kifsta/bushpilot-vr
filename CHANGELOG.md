@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.34 – The tutorial, build three: Irma's reward, the first parcel, the radio call, home, the tour, Walt's last note
+
+Neil (pt390u steps 7 to 11). Same `STORY.said.tut` (steps `return, package, radio, home, tour, close`, then `done`; `h.rw` reward paid, `h.pj` parcel accepted, `h.tr` tour items seen, `d0` deliveries at the start). No new save key; old saves never see the tutorial.
+
+- **return**: walk up to Irma after the fox. She gives you the old flashlight (the game's own FLASHLIGHT pack item, same grip, same trigger; a new story now starts without one so this is where it comes from) and $120. Warm lines, then she hands you the first job.
+- **package**: a real job, "IRMA'S PARCEL" (one 12 lb parcel, Dry Fork to Table Mesa, 1.3 km, $110, no deadline) put on the Dry Fork board. One soft line per stage, read live from the job system: accept, load on the rear seat, strap it, fly (distance and left/right), land on the yellow pad. Pay is the normal delivery pay. SKIP THIS PART drops the job and moves on.
+- **radio**: the lamp blinks while the message waits; the call rings when the master is on, and "KEY THE MIC" is the lesson (hand mic trigger in VR, ' on desktop). Pete: "come home, there's something in the hangar". The ordinary radio calls (the 60 m hello, the first-payment line) are held back while the tutorial runs.
+- **home**: fly home. A windsock hint on approach, and "that is a landing" on touchdown near the hangar (first landing check).
+- **tour** (5 required, 2 bonus): pre-flight checklist (clipboard CHECK page), the hangar catalog (pick it up: service and repairs, parts and upgrades), the fuel drums, the job board, the bank note (clipboard NOTE page); bonus: the cot (sleep and save), the windsock (weather). Each gets one explanatory line.
+- **close**: Walt's last short note lies on his desk; read to the end and the tutorial is `done`: story continues.
+- SKIP THIS PART now steps through every new step; SKIP TUTORIAL ends it.
+
 ## v1.31.33 – The tutorial, build two: fly to Dry Fork, collect the company's order, the journal, spotting the eagle, sneaking up on the fox, the rifle
 
 Neil (pt390u steps 4 to 6). Same framework; progress is still `STORY.said.tut` (now `{ s, h, f }`: `f` the flight sub-step, `h.sup` the supplies collected). No new save key; old saves never get the tutorial.
