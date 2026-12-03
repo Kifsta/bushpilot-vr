@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.54 – Tutorial round 3, stage 2c: Pete talks you round the circuit (chapter I)
+
+Neil (brief tut-brief/round3.md, I). No restart, no new save keys (the circuit progress is in memory only).
+
+- **Climb:** a glow marker 320 m ahead at circuit height (100 m above the ground), "Circuit height 100 m".
+- **Coming in to Dry Fork:** Pete's calls in order, each once: **reduce speed** (until under about 31 m/s, ~70 mph), **flaps down** (one notch), **line up with the runway**. Each comes as the context line and over the COM radio (the message screen, now full height).
+- **Glows:** a gate 650 m out on the strip's centreline at 60 m ("Line up here") and the runway's near end; once lined up, a "Touch down here" glow 30 m in from the near end. The old fine-tuning hints (high, fast, sinking) follow as before.
+- q40 (A–O) checks the calls, their order, the glows and the radio line (84 checks).
+
 ## v1.31.53 – Tutorial round 3, stage 2b: chapter K (the fox) by pointing, the sneak glow, the aim glow, B loads
 
 Neil (brief tut-brief/round3.md, K). No restart, no new save keys.
