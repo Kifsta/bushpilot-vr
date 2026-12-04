@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.74';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.75';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -15160,6 +15160,9 @@ function tutWoods() { if (TUTW.g) return TUTW; const S = tutSite(), H = DFSTORE.
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); tg.setIndex(idx); tg.computeVertexNormals();
   const trail = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ color: 0x7a6142, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })); trail.receiveShadow = true; trail.userData.noBatch = true; g.add(trail);
   scene.add(g); TUTW.g = g; TUTW.n = P.length; return TUTW; }
+function tutWoodsKeep() {   // v1.31.75 (r5 T8) Neil: the fox's wood is always there - built once the world is up (any game, any tutorial state, any distance) and never hidden again
+  if (TUTW.g) { if (!TUTW.g.visible) TUTW.g.visible = true; return; }
+  if (!DFSTORE.o || (TUTW.tr = (TUTW.tr || 0) + 1) % 30 !== 1) return; try { const W = tutWoods(); if (W && W.g) W.g.visible = true; } catch (e) { TUTW.err = String(e); } }
 function tutAnimals(on) {
   const fox = LAWN.items.find(r => r.id === 'red_fox'), eag = LAWN.items.find(r => r.id === 'golden_eagle'); if (!fox || !eag) return false; TUTA.fox = fox; TUTA.eag = eag;
   const S = tutSite(), R = eag.rap, W = fox.W; if (!R || !W || !fox.mesh || !R.fly || !R.fly.isObject3D || !R.perch || !R.perch.isObject3D) return false;
@@ -15171,7 +15174,7 @@ function tutAnimals(on) {
     const g = TUTA.goat; g.position.set(S.x, groundY(S.x, S.z) + 0.02, S.z); g.rotation.y = 0.5; g.scale.setScalar(1.35); g.visible = true; TUTA.on = true; const Wd = tutWoods(); if (Wd) Wd.g.visible = true; }   // v1.31.60 + the fox's wood
   else if (!on && TUTA.on) {
     const O = TUTA.orig; R.cx = O.cx; R.cz = O.cz; R.R = O.R; R.H = O.H; R.yc = O.yc; R.spd = O.spd; R.circS = O.circS; R.bank = O.bank; R.st = 'perch'; R.t = 0; eag.A.position.set(R.px, R.py, R.pz); eag.A.rotation.set(0, R.yaw, 0); R.fly.visible = false; R.perch.visible = true;
-    W.hx = O.hx; W.hz = O.hz; W.B = O.B; fox.mesh.position.set(O.fx, groundY(O.fx, O.fz), O.fz); W.st = 'idle'; W.t = 0; W.v = 0; TUTA.goat.visible = false; TUTA.on = false; if (TUTW.g) TUTW.g.visible = false; }
+    W.hx = O.hx; W.hz = O.hz; W.B = O.B; fox.mesh.position.set(O.fx, groundY(O.fx, O.fz), O.fz); W.st = 'idle'; W.t = 0; W.v = 0; TUTA.goat.visible = false; TUTA.on = false; }   // v1.31.75 (r5 T8) the fox's wood is permanent: it is no longer hidden when the tutorial animals go home
   return true; }
 lawnStep = (o => function (rec, dt, px, pz, pgy) {
   if (rec !== TUTA.fox || !TUTA.on) return o(rec, dt, px, pz, pgy);
@@ -21449,7 +21452,7 @@ renderer.setAnimationLoop(() => {
   plane.position.fromArray(ac.pos); plane.quaternion.fromArray(ac.q);
   dlvTick(dt); wbWarn(dt); huntTick(dt, xr || HANDS.force); h2Tick(dt, xr || HANDS.force); fishTick(dt, xr || HANDS.force); htagTick(dt, xr || HANDS.force); storyTick(dt); cbTick(dt); glintTick(dt); act2Tick(dt); act3Tick(dt); discTick(dt); radTick(dt); golTick(dt); fogTick(dt); musTick(dt); trustTick(dt); mhTick(dt); dropTick(dt); ecoTick(dt); crxTick(dt); upgTick(dt); emgTick(dt);   // v0.53 rifle, deer, binoculars; v0.54 bundles in the air, the signal smoke   // v0.50 delivery: game clock, falling / loose cargo, job boards
   GV.update(dt); kitTick(dt); flxTick(dt);   // v0.20 gear legs / tyres / tail wheel (v0.90 + the gear kits)
-  updateMap(); updateCockpitV19(dt); ckGuard();   // v1.31.67 (r5 G1)
+  updateMap(); updateCockpitV19(dt); ckGuard(); tutWoodsKeep();   // v1.31.67 (r5 G1)
   propTick(dt, ENG.rpm);
   stick.rotation.set(ctl.elev * STICK_MAX, 0, -ctl.ail * STICK_MAX);
   throttleKnob.position.z = THR_Z0 + CK.z - ctl.throttle * THR_ZT;

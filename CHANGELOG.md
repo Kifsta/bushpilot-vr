@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.75 – Round 5 T8: the fox's wood is permanent
+
+Neil (round 5, tutorial T8). No restart; no new save keys (nothing is saved).
+
+- **Cause:** the spruce wood round Clover's clearing east of Dry Fork was built and shown only while the tutorial's animals were out, and hidden again when they went home or the tutorial ended. Games that skipped the tutorial or were past it never had it.
+- **Fix:** it is now built once the world is up, in any game and any tutorial state, and **never hidden**: not when the animals go home, not at the end of the tutorial, not by distance (only the normal fog fades it). 280 spruce, the rocks and the trail are one instanced mesh and two meshes, so the cost is small.
+
 ## v1.31.74 – Round 5 T5: right stick click toggles crouch
 
 Neil (round 5, tutorial T5). No restart; no new save keys (the toggle lives in memory only).
