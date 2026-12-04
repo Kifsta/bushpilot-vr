@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.74 – Round 5 T5: right stick click toggles crouch
+
+Neil (round 5, tutorial T5). No restart; no new save keys (the toggle lives in memory only).
+
+- **Bindings checked first:** on foot, the right stick click (Quest button 3) did only one thing: with the **rifle in your right hand** it fed the grip-angle adjust (click held + stick up/down). Otherwise it was unbound. The left stick click is run. A and B are re-centre and the grab ray. In the Cub the right click isn't used.
+- **Change:** with no rifle in the right hand, **clicking the right stick toggles crouch** (full crouch, a tick of haptics, a "CROUCH ON / STANDING" line). Click again to stand. Pushing the stick down still gives analog crouch, and the toggle clears when you board the Cub. With the rifle in the right hand the click still adjusts the grip angle, as before.
+
 ## v1.31.73 – Round 5 T4: Dry Fork approach on the reciprocal runway
 
 Neil (round 5, tutorial T4). No restart; no new save keys.
