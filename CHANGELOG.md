@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.59 – Tutorial round 4, items 2, 6, 8: panels at the top of the view, no lag, OK by trigger
+
+Neil (round 4, items 2, 6 and 8). No restart; no new save keys.
+
+- The goal / context / OK panel now rides on your head at the **top of the view** (1.5 m ahead, ~17° up). It is a child of the camera, so it **never lags**, whatever the speed or turn. Before, it followed in world space with a lag and fell out of view when the Cub accelerated.
+- **OK needs a deliberate press.** VR: put the UI pointer (orange dot) on OK and pull the trigger. The 0.6 s hover-to-confirm is gone. Desktop: Enter, or a click (mouse free: on the OK; mouse locked for looking: any left click).
+- **Irma's replies** use the same orange UI-pointer dot + trigger (a UI-pointer surface, as the menus are). The pointing finger and the 0.8 s dwell no longer pick a reply. Desktop: the number keys as before.
+- New q43 (10 checks): the panel's parent and place, no dwell, the talk surface, the desktop click hit test, Enter, and the panel holding its place at 60 m/s.
+
 ## v1.31.58 – B1: the cockpit no longer vanishes in rain cloud
 
 Neil (round 4 B1): gauges, switches and levers disappeared or faded when flying into rain.

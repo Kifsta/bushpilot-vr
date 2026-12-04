@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.58';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.59';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14537,13 +14537,20 @@ function tutAck() { if (!TUT.ack) return false; TUT.ack = false; (TUT.acked || (
   if (TUT.gp) { const h = STORY.said.tut && STORY.said.tut.h; if (h && !(h.ga || '').includes(TUT.gp)) h.ga = (h.ga || '') + TUT.gp; TUT.gp = ''; TUTO.ot = '~'; saveSoon(); const l = tutLine(); if (l) tutCue(l, 7); }   // v1.31.51 a goal OK'd: remembered (STORY.said.tut.h.ga), then the first thing to do
   return true; }   // the line fades out (the objective stays on the clipboard's OBJECTIVES tab)
 const TUTK = { tr: [0, 0], _a: new THREE.Vector3(), _b: new THREE.Vector3() };
-function tutAckTick(dt) {   // VR: the UI pointer on the OK button, the trigger (or a 0.6 s hold) presses it
+function tutOkHitXY(nx, ny) {   // v1.31.59 desktop: is the screen point (NDC) on the OK button?
+  const m = TUT.cue; if (!TUT.ack || !m.visible) return false; m.updateMatrixWorld(true); const rc = TUTK._rc || (TUTK._rc = new THREE.Raycaster()); rc.setFromCamera(TUTK._v2 || (TUTK._v2 = new THREE.Vector2()), camera); rc.ray.origin.setFromMatrixPosition(camera.matrixWorld); rc.ray.direction.set(nx, ny, 0.5).unproject(camera).sub(rc.ray.origin).normalize();
+  const a = m.worldToLocal(TUTK._a.copy(rc.ray.origin)), e = m.worldToLocal(TUTK._b.copy(rc.ray.origin).add(rc.ray.direction)), vz = e.z - a.z; if (Math.abs(vz) < 1e-6) return false; const t = -a.z / vz; if (t < 0) return false;
+  const W = 0.8, H = 0.8 * 200 / 1024, px = ((a.x + (e.x - a.x) * t) / W + 0.5) * 1024, py = (0.5 - (a.y + (e.y - a.y) * t) / H) * 200, [bx, by, bw, bh] = TUT_OK; return px >= bx - 12 && px <= bx + bw + 12 && py >= by - 10 && py <= by + bh + 10; }
+addEventListener('mousedown', e => { if (renderer.xr.isPresenting || e.button !== 0 || !TUT.ack || !TUT.cue.visible) return; const lk = document.pointerLockElement === renderer.domElement, nx = lk ? 0 : e.clientX / innerWidth * 2 - 1, ny = lk ? 0 : 1 - e.clientY / innerHeight * 2;
+  if ((lk || tutOkHitXY(nx, ny)) && tutAck()) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);   // v1.31.59 desktop: a click confirms (mouse free: on the OK; looking round with the mouse locked the panel rides with the view, so any left click); Enter still does
+const TUT_CUE_Y = 0.45;   // v1.31.59 the goal / line panel's height in the view (m up at 1.5 m: ~17 degrees above centre)
+function tutAckTick(dt) {   // VR: the UI pointer on the OK button, the trigger presses it (v1.31.59 no hold)
   const m = TUT.cue; if (!TUT.ack || !m.visible) return; m.updateMatrixWorld(true); let hov = -1, prs = false; const W = 0.8, H = 0.8 * 200 / 1024, [bx, by, bw, bh] = TUT_OK;
   for (let h = 0; h < 2; h++) { const g = grips[h], src = g && g.userData.src, b = src && src.gamepad && src.gamepad.buttons, v = b && b[0] ? (b[0].value !== undefined ? b[0].value : b[0].pressed ? 1 : 0) : 0, was = TUTK.tr[h]; TUTK.tr[h] = v; const edge = v > 0.6 && was <= 0.6;
     const st = HANDS.st[h]; if (!st || !st.vis || !uipRay(h, st, TUTK._o || (TUTK._o = new THREE.Vector3()), TUTK._d || (TUTK._d = new THREE.Vector3()))) continue;   // v1.31.51 the UI pointer's own ray (the orange dot), as the menus use
     const a = m.worldToLocal(TUTK._a.copy(TUTK._o)), e = m.worldToLocal(TUTK._b.copy(TUTK._o).add(TUTK._d)), vz = e.z - a.z; if (Math.abs(vz) < 1e-6) continue; const t = -a.z / vz; if (t < 0) continue;
     const px = ((a.x + (e.x - a.x) * t) / W + 0.5) * 1024, py = (0.5 - (a.y + (e.y - a.y) * t) / H) * 200; if (px >= bx - 12 && px <= bx + bw + 12 && py >= by - 10 && py <= by + bh + 10) { hov = h; if (edge) prs = true; } }
-  if ((hov >= 0) !== (TUT.ackH >= 0)) { TUT.ackH = hov; TUT.ackDw = 0; tutCueDraw(); } if (hov >= 0) { TUT.ackDw += dt; if (prs || TUT.ackDw > 0.6) tutAck(); } }
+  if ((hov >= 0) !== (TUT.ackH >= 0)) { TUT.ackH = hov; TUT.ackDw = 0; tutCueDraw(); } if (hov >= 0 && prs) tutAck(); }   // v1.31.59 (round 4) the trigger on OK only: no dwell
 const TUT_GOAL = { A: 'Read Pete\'s letter, then drive to the airstrip cabin.', B: 'Go through the cabin and see what Dad left behind.', C: 'Answer the radio.', D: 'Find Dad\'s old Field Guide on the bookshelf.',
   E: 'Check the Cub over and fix anything that\'s damaged.', F: 'Refuel the Cub.', G: 'Fit the radio to the Cub.', H: 'Start the engine using the clipboard checklist.', I: 'Fly to Dry Fork and land.',
   J: 'Get your pack from Irma.', K: 'Deal with the fox on Irma\'s property.', L: 'Report back to Irma.', M: 'Take Dad\'s box to the cabin and open it.', N: 'Pick your first job from the job board.' };   // v1.31.51 one goal a chapter (Neil's round 3 list); O (Pete's last call) has none
@@ -15250,7 +15257,7 @@ for (let i = 0; i < 8; i++) TUTO.T.push({ p: new THREE.Vector3(), r: 0.4, lab: '
   for (let i = 0; i < 4; i++) { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 96 / 512), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false }));
     m.visible = false; m.renderOrder = 998; m.frustumCulled = false; m.userData.noBatch = true; scene.add(m); TUTO.L.push({ m, x: c.getContext('2d'), t, txt: '' }); }
-  camera.remove(TUT.cue); scene.add(TUT.cue); TUT.cue.scale.set(1.6, 1.6, 1); TUT.cue.renderOrder = 998;   // the fallback panel: world space, follows the head with a lag
+  TUT.cue.position.set(0, TUT_CUE_Y, -1.5); TUT.cue.scale.set(1.4, 1.4, 1); TUT.cue.renderOrder = 998;   // v1.31.59 (round 4) the panel rides on the head at the top of the view: no lag at any speed or turn (was world space, following with a lag)
 })();
 function tutLabDraw(L, txt) { if (L.txt === txt) return; L.txt = txt; const x = L.x; x.clearRect(0, 0, 512, 96); x.font = 'bold 54px sans-serif'; let w = x.measureText(txt).width, fs = 54; while (w > 476 && fs > 26) { fs -= 2; x.font = 'bold ' + fs + 'px sans-serif'; w = x.measureText(txt).width; }
   const bw = Math.min(508, w + 40); x.fillStyle = 'rgba(20,16,10,0.72)'; x.beginPath(); x.roundRect(256 - bw / 2, 8, bw, 80, 24); x.fill(); x.strokeStyle = 'rgba(255,214,120,0.85)'; x.lineWidth = 3; x.stroke();
@@ -15376,10 +15383,7 @@ function tutShow(dt) {   // glows + labels on the targets; the fallback panel wh
   TUTO.anch = li > 0;
   // the objective line to the clipboard (OBJECTIVES tab) once a second
   if ((TUTO.otT -= dt) <= 0 || TUTO.ot === '~') { TUTO.otT = 1; const l = s ? tutLine() : '', g = s ? tutGoal() : '', o = g ? g + '\n' + l : l; if (o !== TUTO.ot) { TUTO.ot = o; tutApi('setObjectiveText', o); } }   // v1.31.51 the chapter goal over what to do now
-  // the fallback panel: 1.7 m ahead, follows with a lag; only for a line with no label in the world
-  const cue = TUT.cue; if (!cue.visible) return; camera.getWorldDirection(TUTO._d); TUTO._d.y = Math.max(-0.5, Math.min(0.3, TUTO._d.y)) - 0.18; TUTO._d.normalize();
-  const tx = TUTO._c.x + TUTO._d.x * 1.7, ty = TUTO._c.y + TUTO._d.y * 1.7, tz = TUTO._c.z + TUTO._d.z * 1.7, k = TUTO.fbOn ? Math.min(1, dt * 2.5) : 1;
-  TUTO.fbOn = true; cue.position.x += (tx - cue.position.x) * k; cue.position.y += (ty - cue.position.y) * k; cue.position.z += (tz - cue.position.z) * k; cue.lookAt(TUTO._c); tutAckTick(dt); }
+  const cue = TUT.cue; if (!cue.visible) return; tutAckTick(dt); }   // v1.31.59 the panel is a child of the camera (top of the view): nothing to follow
 // the clipboard build's API (OBJECTIVES / CHECK / RFM tabs): looked up by name so this works before and after it lands; returns false when it is not there
 function tutApi(n, a, b) { let f = null; try { f = eval(n); } catch (e) { f = null; } if (typeof f !== 'function') return false; try { f(a, b); } catch (e) { return false; } return true; }
 // ---- the new steps ----
@@ -15491,11 +15495,11 @@ function talkTick(dt) { const K = TUT2.talk, I = TUTA.irma.f.g; I.getWorldPositi
   const dx = TUTO._c.x - TUT2._v.x, dz = TUTO._c.z - TUT2._v.z, L = Math.max(0.3, hyp(dx, dz)); if (L > 7) { talkClose(); if (K.mode !== 'pack') talkEnd(); return; }
   const w = clamp(L * 0.45, 0.6, 2.0), so = 0.32 + w * 0.5;   // beside her (her face stays clear), at chest height, sized to the distance
   K.m.position.set(TUT2._v.x + (-dz / L) * so + dx / L * 0.3, TUT2._v.y + 1.2, TUT2._v.z + (dx / L) * so + dz / L * 0.3); K.m.scale.set(w, w, 1); K.m.lookAt(TUTO._c); K.m.updateMatrixWorld(true);
-  let hov = -1, trig = false; for (let h = 0; h < 2; h++) { const tg = tutTrigEdge(h); if (!CMP.PT.on[h] && !tg) continue; const o = CMP.PT.o[h], dd = CMP.PT.d[h];
+  let hov = -1, trig = false; for (let h = 0; h < 2; h++) { const tg = tutTrigEdge(h), st = HANDS.st[h], o = TUT2._o || (TUT2._o = new THREE.Vector3()), dd = TUT2._d || (TUT2._d = new THREE.Vector3()); if (!st || !st.vis || !uipRay(h, st, o, dd)) continue;   // v1.31.59 (round 4) the UI pointer's ray (the orange dot), not the pointing finger
     const a = K.m.worldToLocal(TUT2._w.copy(o)), b = K.m.worldToLocal(TUT2._v.copy(o).add(dd)), vz = b.z - a.z; if (Math.abs(vz) < 1e-6) continue; const t = -a.z / vz; if (t < 0) continue;
     const u = a.x + (b.x - a.x) * t, v = a.y + (b.y - a.y) * t, py = (600 / 1024 / 2 - v) / (600 / 1024) * 600; if (Math.abs(u) > 0.5) continue;
     K.rows.forEach((r, i) => { if (py >= r[0] && py <= r[1]) hov = i; }); if (tg) trig = true; }
-  if (hov !== K.hov) { K.hov = hov; K.dw = 0; talkDraw(); } if (hov >= 0) { K.dw += dt; if (K.dw > 0.8 || trig) talkPick(hov); } }
+  if (hov !== K.hov) { K.hov = hov; K.dw = 0; talkDraw(); } if (hov >= 0 && trig && !renderer.xr.isPresenting) talkPick(hov); }   // v1.31.59 no dwell: in VR the 'talk' UI-pointer surface picks on the trigger (uipTick); this only lights the row
 // v1.31.43 a wave: a hand at shoulder height or above, swept side to side (two turns of at least 6 cm, under 1.2 s apart), with her in front of you
 const TWAV = { ex: [0, 0], dir: [0, 0], n: [0, 0], t: [0, 0], on: [0, 0], cnt: 0 };
 function tutWave(P, dmax, dt) { camera.getWorldPosition(TUTO._c); camera.getWorldDirection(TUTO._d); const W = TWAV;
@@ -16712,6 +16716,8 @@ UIP.SF = [
     act(i, u, v) { if (v > 444 && v < 520) { const b = Math.floor((u - 44) / 290); if (b >= 0 && b < 3 && (u - 44) % 290 < 260) { storyPay(b); return true; } } return false; } },
   { n: 'tutok', max: 4, hw: 0.4, hh: 0.4 * 200 / 1024, cw: 1024, ch: 200, m: null, on(i) { if (!TUT.ack || !TUT.cue.visible || !renderer.xr.isPresenting) return false; this.m = TUT.cue; return true; },   // v1.31.51 the tutorial's OK: the UI pointer's dot + trigger, like the menus
     act(i, u, v) { const [bx, by, bw, bh] = TUT_OK; if (u >= bx - 16 && u <= bx + bw + 16 && v >= by - 14 && v <= by + bh + 14) return tutAck(); return false; } },
+  { n: 'talk', max: 8, hw: 0.5, hh: 0.5 * 600 / 1024, cw: 1024, ch: 600, m: null, on(i) { const K = TUT2.talk; if (!K || !K.on || !K.m.visible || !renderer.xr.isPresenting) return false; this.m = K.m; return true; },   // v1.31.59 (round 4) Irma's replies: the orange dot + trigger, like the menus (no dwell)
+    act(i, u, v) { const K = TUT2.talk; for (let r = 0; r < K.rows.length; r++) if (v >= K.rows[r][0] && v <= K.rows[r][1]) { talkPick(r); return true; } return false; } },
   { n: 'clip', max: 2, hw: 0.075, hh: 0.103, cw: KB_W, ch: KB_H, m: null, on(i) { if (!KB.g || !KB.m.visible || !KB.paper || grips[i] === KB.g || !renderer.xr.isPresenting || (mode === 'plane' && (ac.out.V || 0) > 3)) return false; this.m = KB.paper; return true; },
     act(i, u, v) { return kbTapAt(u, v); } }];
 function uipTick() {
