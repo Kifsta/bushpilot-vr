@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.92 – Story: Walt's last camp, his final notes, the charter cash, and Dad comes home to the corkboard
+
+Neil (t416u Story, the Gordon-free storyboard, ending A). No story restart; no new save keys (`STORY.said.wcamp`, `wcampD`, `wfin`, `wcashg`, `wfound`, `wfoundD`).
+
+- **Walt's last camp** stands 0.95 km NNE of the Skywagon, down the drainage, once Bill has called: a blue tarp lean-to, a cold fire ring, his pack, an orange flag on a pole, and a log table with his last notes and a brown envelope on it. Walking up to it on foot (25 m) finds it: journal, music, map pin.
+- **His last notes** (two pages; VR grip, trigger turns the page; desktop E, `,` `.` pages): he turned his ankle on the scree, camped, and went on at first light. Reading to the last page ("I'm proud of you. I nearly made it, kid.") puts them in your pack. The papers stay on the table, so you can always read them again.
+- **The charter cash**: the envelope is $2,500, the prospector's half up front, meant for the note. Taken once (`wcashg`), no double pay.
+- **The corkboard completes**: walking up to Walt's corkboard in the hangar with his notes pins them, turns the middle card to "FOUND. HE NEARLY MADE IT.", adds the pinned sheet, the footer reads "Dad came home.", the map note and journal update, and the goal list finishes.
+- **Both orders work**: pay the note first (Voss at the board, "the search for Dad goes on") then find him, or find him first and settle the note after (Voss then says "and you brought Walt home"). Nothing blocks the other, and the goal ladder follows whichever is next.
+- The goal ladder's step 19 now asks you to read his notes at the camp, then to bring them home.
+
 ## v1.31.91 – Story: Walt's trail, $40,000 – Bill's sighting, the Skywagon, and Dad's note
 
 Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (`STORY.said.r_w40`, `wsky`, `wskyD`, `wnote`).
