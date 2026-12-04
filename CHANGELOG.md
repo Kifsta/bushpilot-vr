@@ -3,6 +3,10 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.79 – After Dad's box, Pete calls on the cabin radio and points you at the job board
+- **Job-board call (t415u 3):** once the torch and knife from Dad's box are holstered, the cabin radio rings. Pick up the mic (same as the first cabin call: grip it, or E on desktop) and Pete talks: the bank letter, start making money if you want to keep the business, and the job board on the hangar wall. When he signs off, chapter N (the job board) continues as before.
+- No new save keys. A save already past M (on the job board or later) never rings this call. A mid-box-open save gets it when the box is finished. No story restart needed.
+
 ## v1.31.78 – Round 6: tree changes from v1.31.67 reverted
 - Neil (round 6): the far-tree and LOD changes of v1.31.67 are reverted (wildlife/tree3d.js is exactly as it was at v1.31.66): far coverage edges and fades, un-swayed dither, the incoming LOD drawn deeper, the single head point. The cockpit guard from v1.31.67 stays. The close-tree flicker (0-100 m) is handled next.
 - No new save keys. No story restart needed.
