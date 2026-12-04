@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.83 – Story: the Walt trail begins (a radio call every $5,000 chalked), and the logbook's last line is back
+
+Neil (t416u Story 1, storyboard approved). No story restart; no new save keys (a heard call is the radio's own `STORY.said.r_<id>` flag).
+
+- **The trigger:** each time the payments chalked on Walt's board (the note) cross another $5,000, the next Walt-trail call comes in. Strictly in order: a save already past several steps gets the next call only, then the next. Nothing until the tutorial is over.
+- **The radio rules:** a call rings. In the Cub with the radio on it comes over the aircraft radio (hand mic / '). On foot within 12 m of the cabin set it rings there: pick up the mic (grip it, or a trigger with your hand on it / E by the set). Otherwise it waits for whichever radio you get to first. Cabin-first calls hold for the cabin through 4 minutes of flying, then the Cub takes them. Missed calls ring again as before.
+- **$5,000 - Pete (cabin first):** he pulled Walt's fuel book. On 28 August the Skywagon was filled to the brim with two extra cans, and there was no job in the log. "He took a cash job off the books, somewhere a long way out."
+- **Walt's logbook** ends with "Still looking. North ice." again (after "Should call the kid."), so the cork board and the read-line quote what the book says.
+
 ## v1.31.82 – Round 6: auto quality no longer dissolves the trees close to you
 - Neil (round 6): close 3D trees (inside 100 m) flickered, mesh and colours, in a screen recording. The v1.31.67 tree changes were reverted first (v1.31.78); this is the cause I could measure.
 - **Cause.** Auto quality (on by default in VR) steps the forest density down when the frame runs over budget (and back up about 10 s later; the wait doubles if it bounces). The density step thinned trees at EVERY distance, so each step dissolved trees 5-70 m from you out and back in. Measured on a still view with the step at 45 %: near-tree pixels −27 % at 15 m (a tree 15 m away vanished, screenshots r6-trees-*), and −9 % at 80 m. Ruled out by measurement: depth z-fighting inside the trees (0 pixels differ between near plane 0.1 and 0.3 at 20 and 100 m), the sway (no effect on flicker), instance repacks (a few tens of pixels in 500 k), buffer overflow (never full).
