@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.86 – Story: Walt's trail, $10,000 to $20,000 – Mae, Dawson, Kowalski, and the Goat Bench dead end
+
+Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (the calls' own `STORY.said.r_w10` / `r_w15` / `r_w20`, and `wbench` for Goat Bench).
+
+- **$10,000 chalked: Mae, Dry Fork.** The week before he went, Walt took the north survey sheet out of her dad's drawer. A prospector wanted a drop past the ice, for cash and off the boards.
+- **$15,000: Dawson, Ridge camp.** Late on 28 August, with the ceiling on the deck, a cream-and-red 185 crossed the ridge low and heavy, heading north-north-west. "That's the heading for the ice."
+- **$20,000: Ranger Kowalski.** The search ran nine days over the valleys, the river bars and the passes, and nobody flew the north ice. Folks asked about the old wreck at Goat Bench.
+- **Goat Bench** is a dead end you can visit. After Kowalski's call, walk up to the old white-and-blue wreck (or stop the Cub by it): it's logged, pinned on Walt's corkboard as the dead end, and marked "checked - not him" on the map.
+- **Walt's map** picks up the trail in pencil: "last out 28 Aug" at Home, the north sheet at Dry Fork, Dawson's line from the Ridge towards the north ice, and the Goat Bench check.
+- These calls come over the Cub's radio, or the cabin radio rings if you're in the cabin. They play in order: chalk $20,000 at once and they come one after another.
+
 ## v1.31.85 – Story: Gordon and the Norseman are gone – the search is for Walt alone
 
 Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (one new flag under `STORY.said`: `wmig`, the one-time migration mark).
