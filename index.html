@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.112';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.113';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -7813,7 +7813,7 @@ function cargoUpdate(dt) {
   if (DLV.moved) cgStraps();
 }
 // ---- carrying: VR grip (either hand) / desktop E ----
-const _dg = new THREE.Vector3(), _dl = new THREE.Vector3(), _dp = new THREE.Vector3();
+const _dg = new THREE.Vector3(), _dl = new THREE.Vector3(), _dp = new THREE.Vector3(), _dw = new THREE.Vector3(), _dt2 = new THREE.Vector3();
 function dlvDist(it, w) { it.mesh.worldToLocal(_dl.copy(w)); const s = it.sz; return hyp(Math.max(0, Math.abs(_dl.x) - s[0] / 2), Math.max(0, Math.abs(_dl.y) - s[1] / 2), Math.max(0, Math.abs(_dl.z) - s[2] / 2)); }
 function dlvTake(it, quiet) {   // out of the Cub / off the ground into a hand: false if it's strapped in
   if ((it.k === 'patient' || it.k === 'pax') && it.st === 'cargo') { if (!quiet) say(it.k === 'pax' ? 'YOUR PASSENGER STAYS SEATED UNTIL YOU LAND' : 'THE PATIENT STAYS PUT - THE CLINIC NURSE HELPS THEM OUT'); return false; }   // v0.58; v1.27.0 load from the pad, then they stay seated
@@ -7863,14 +7863,48 @@ function dlvGrab(g, a) {   // VR on foot: strap anchor first, then the nearest p
   g.attach(bi.mesh); bi.g = g; DLV.held.set(g, bi); cargoSfx(bi, 'lift'); HX.pulse(g, 0.3 + Math.min(0.4, bi.lb / 150), 30, 'cargo'); say(CARGO_K[bi.k].n + ' ' + bi.lb + ' LB - ' + dlvJob(bi.job)?.title); return true;
 }
 function dlvDrop(it, w, quiet) {   // let go at world point w: into the Cub or the truck if it's over a load zone, else it falls to the ground
+  w = _dw.copy(w);   // v1.31.113 r11 (Neil bug 4): the callers pass _dg, which the truck test below turned into truck-local coordinates, so a piece let go anywhere but a load zone was moved to that point (kilometres away at the lodge) and fell there: gone, and never on the pad
   plane.updateMatrixWorld(); const pb = plane.worldToLocal(_dp.copy(w)), zn = cgZoneAt(pb);
-  let zt = null, pt = null; if (typeof TRKG !== 'undefined' && TRKG) { TRKG.updateMatrixWorld(true); pt = TRKG.worldToLocal(_dg.copy(w)); zt = cgZoneAtTrk(pt); }
+  let zt = null, pt = null; if (typeof TRKG !== 'undefined' && TRKG) { TRKG.updateMatrixWorld(true); pt = TRKG.worldToLocal(_dt2.copy(w)); zt = cgZoneAtTrk(pt); }
   if (zt && loadCargo(it, zt, pt.x, pt.z, quiet)) return 'cargo';
   if (zn && loadCargo(it, zn, pb.x, pb.z, quiet)) return 'cargo';
-  if (mode === 'plane' || zn) { if (cgLoadAny(it, quiet)) return 'cargo'; }   // v0.77.9 in the cabin but that spot is full: the next zone with room, never through the floor
+  if (mode === 'plane' || zn) { if (cgLoadAny(it, quiet)) return 'cargo'; if (cgFull(it, w, quiet)) return 'cargo'; }   // v0.77.9 in the cabin but that spot is full: the next zone with room, never through the floor (v1.31.113: and with no room anywhere it never falls through the floor either - cgFull)
   if (zt || (typeof TRK !== 'undefined' && TRK.in) || (typeof trkCargoDist === 'function' && trkCargoDist() < 3.4)) { if (cgLoadTrk(it, quiet, zt || trkZonePref())) return 'cargo'; }
   dlvUnhold(it); const e = new THREE.Euler().setFromQuaternion(it.mesh.getWorldQuaternion(_cgq), 'YXZ');
-  scene.attach(it.mesh); it.mesh.position.copy(w); it.mesh.rotation.set(0, e.y, 0); it.st = 'fall'; it.vy = 0; return 'fall';
+  scene.attach(it.mesh); it.mesh.position.copy(w); it.mesh.rotation.set(0, e.y, 0); it.st = 'fall'; it.vy = 0; it.vx = it.vz = 0;
+  if (it.hv) { const h = it.hv, k = Math.min(1, 5 / Math.max(1e-6, h.length())); it.vx = h.x * k; it.vy = Math.min(3, h.y * k); it.vz = h.z * k; }   // v1.31.113 r11 (Neil bug 5) it leaves the hand with the hand's speed (capped at 5 m/s): a toss carries
+  return 'fall';
+}
+// v1.31.113 r11 (Neil bug 5) the cargo is physical round the Cub: a falling piece flies with its speed, collides with the parked Cub's solid boxes (the same ones that stop you on foot,
+// CUBC.B: cowl + cabin, aft fuselage, tail, stabiliser, wings, prop disc) - it slides off the wing or roof, bounces off the sides and never passes through - and one that comes in at the
+// open door (or is let go in the cabin) settles in the nearest cargo zone (floor, rear seat, baggage: walls, seats and the strap physics there as before). No room anywhere: never through the floor.
+const CGF = { m: new THREE.Matrix4(), inv: new THREE.Matrix4(), q: new THREE.Vector3(), q0: new THREE.Vector3(), a: new THREE.Vector3(), n: new THREE.Vector3(), l: new THREE.Vector3(), n0: 0 };
+function cgfFrame() { plane.updateMatrixWorld(); CGF.m.multiplyMatrices(plane.matrixWorld, CUB_M); CGF.inv.copy(CGF.m).invert(); }
+function cgFull(it, w, quiet) {   // let go inside the cabin with every zone full: on the ground it goes out through the door beside you; in the air it rides on the rear floor (over the stack limit)
+  const gnd = mode !== 'plane' || (ac.out && ac.out.wow > 0 && acGS() < 1);
+  if (gnd) { cgfFrame(); w.set(0.95, -0.1, -0.2).applyMatrix4(CGF.m); if (!quiet) say('NO ROOM IN THE CUB'); return false; }   // (w is dlvDrop's own copy: the fall starts outside the door)
+  const Z = CZ.foot, x = 0, z = (Z.z0 + Z.z1) / 2; dlvUnhold(it); plane.add(it.mesh); it.cz = 'foot'; it.mesh.position.set(x, cgSupport('foot', it, x, z) + it.h / 2, z); it.mesh.rotation.set(0, 0, 0);
+  it.st = 'cargo'; it.cv.set(0, 0, 0); wbUpdate(); cgStraps(); saveSoon(); if (!quiet) say('NO ROOM - ' + CARGO_K[it.k].n + ' ON THE REAR FLOOR, OVER THE STACK'); return true; }
+function cgfCabin(it, p, x0, y0, z0) {   // inside the cabin (behind the cowl, under the roof): it came in through an open right door or was let go in there. Into the zone below it, else any zone; no room: back out of the door
+  const B = CUBC.B, q = CGF.q.copy(p).applyMatrix4(CGF.inv); if (Math.abs(q.x) >= 0.42 || q.z <= -0.67 || q.z >= B[5] || q.y <= B[2] || q.y >= B[3]) return false;
+  const q0 = CGF.q0.set(x0, y0, z0).applyMatrix4(CGF.inv); if (Math.abs(q0.x) >= 0.42 && !(q0.x > 0 && cubOpen(q.z, q.y, 0))) return false;   // not through a closed side
+  const pb = plane.worldToLocal(CGF.l.copy(p)), zn = cgZoneAt(pb) || 'foot';
+  if (loadCargo(it, zn, pb.x, pb.z, true) || ['rear', 'bag', 'foot'].some(z => z !== zn && loadCargo(it, z, undefined, undefined, true))) { if (it.st === 'cargo') loadCargoSay(it); return true; }
+  p.set(0.95, -0.1, -0.2).applyMatrix4(CGF.m); it.vx = it.vz = 0; say('NO ROOM IN THE CUB'); return false; }
+function cgfCollide(it, p, y0) {   // p: the piece's new world position (moved in place), y0: its world y before this step. True while it rests on top of the Cub (it is sliding off)
+  const B = CUBC.B, q = CGF.q.copy(p).applyMatrix4(CGF.inv), q0 = CGF.q0.set(p.x, y0, p.z).applyMatrix4(CGF.inv), r = 0.4 * Math.max(it.sz[0], it.sz[2]), hh = it.h / 2; let top = false;
+  for (let i = 0; i < B.length; i += 6) {
+    if (q.y - hh >= B[i + 3] || q.y + hh <= B[i + 2]) continue;
+    const a = q.x - (B[i] - r), b = B[i + 1] + r - q.x, c = q.z - (B[i + 4] - r), d = B[i + 5] + r - q.z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) continue;
+    if (i === 0 && q.x > 0.1 && q.y < 0.9 && cubOpen(q.z, q.y, 0.02)) continue;   // in at an open door: the cargo zones take it below
+    const nx = a < b ? -1 : 1, nz = c < d ? -1 : 1, mx = Math.min(a, b), mz = Math.min(c, d);
+    if (q0.y - hh >= B[i + 3] - 0.03) { q.y = B[i + 3] + hh; top = true; CGF.n.set(mx < mz ? nx : 0, 0, mx < mz ? 0 : nz); }   // came down on it: sits on top and slides off the nearer edge
+    else if (mx < mz) { q.x += nx * mx; CGF.n.set(nx, 0, 0); } else { q.z += nz * mz; CGF.n.set(0, 0, nz); }   // beside it: out of the side
+    const N = CGF.a.copy(CGF.n).transformDirection(CGF.m), vn = it.vx * N.x + it.vz * N.z;
+    if (top) { it.vy = 0; if (vn < 1.2) { it.vx += (1.2 - vn) * N.x; it.vz += (1.2 - vn) * N.z; } }
+    else if (vn < 0) { it.vx -= 1.3 * vn * N.x; it.vz -= 1.3 * vn * N.z; }   // a soft bounce off the skin
+  }
+  p.copy(q.applyMatrix4(CGF.m)); return top;
 }
 const _t2a = new THREE.Vector3(), _t2b = new THREE.Vector3();
 function dlvTwoTick() {   // v0.52: a two-hand piece sits between the hands, turned along the line between them; a pending one-hand hold lapses if the hand moves off
@@ -7888,9 +7922,14 @@ function dlvRelease(g) { if (DLV.lift && DLV.lift.g === g) { DLV.lift = null; re
   if (L.length && n) { wbUpdate(); const B = WBS.plan; say('LOADED ' + n + ' OF ' + (L.length + 1) + ' PIECES | ' + B.lb.toFixed(0) + ' LB CG +' + B.arm.toFixed(1) + (B.over ? ' OVER GROSS' : B.inEnv ? '' : ' OUT OF LIMITS')); }
   HX.pulse(g, 0.15, 12, 'release'); }
 function dlvFallTick(dt) {
-  for (const it of DLV.items) { if (it.st !== 'fall') continue; const p = it.mesh.position, rest = dlvRestY(it, p.x, p.z, p.y - it.h / 2);   // v0.88.1 onto a piece under it
-    it.vy -= 9.81 * dt; p.y += it.vy * dt;
-    if (p.y <= rest) { p.y = rest; const v = -it.vy; it.vy = 0; it.st = 'ground'; if (v > 1) cargoSfx(it, v > 2.5 ? 'drop' : 'set', p); if (v > 1.2) dlvKnock(it, (v - 1.2) * 0.12, 'DROPPED'); dlvCheck(it); saveSoon(); } }
+  let fr = false; for (const it of DLV.items) { if (it.st !== 'fall') continue; const p = it.mesh.position, x0 = p.x, y0 = p.y, z0 = p.z;
+    it.vx = it.vx || 0; it.vz = it.vz || 0; it.vy -= 9.81 * dt; p.x += it.vx * dt; p.z += it.vz * dt; p.y += it.vy * dt;   // v1.31.113 r11 (Neil bug 5) it flies with its speed
+    let onCub = false; if (hyp(p.x - ac.pos[0], p.z - ac.pos[2]) < 9 && mode !== 'plane') { if (!fr) { fr = true; cgfFrame(); }
+      if (cgfCabin(it, p, x0, y0, z0)) continue;   // in through the open door (or let go in the cabin): into a cargo zone, never through the floor
+      onCub = cgfCollide(it, p, y0); }   // the parked Cub is solid: off the wing / roof, off the sides
+    const rest = dlvRestY(it, p.x, p.z, p.y - it.h / 2);   // v0.88.1 onto a piece under it
+    if (onCub) { if (p.y < rest) p.y = rest; continue; }
+    if (p.y <= rest) { it.vx = it.vz = 0; p.y = rest; const v = -it.vy; it.vy = 0; it.st = 'ground'; if (v > 1) cargoSfx(it, v > 2.5 ? 'drop' : 'set', p); if (v > 1.2) dlvKnock(it, (v - 1.2) * 0.12, 'DROPPED'); dlvCheck(it); saveSoon(); } }
 }
 function dlvCheck(it) {   // a piece came to rest on the ground: is its whole job on the destination pad?
   const j = dlvJob(it.job); if (!j || j.st !== 'active' || j.drop || j.emg) return;   // (v0.58 an emergency ends its own way) (v0.54 airdrop bundles are scored where they land from the air)
@@ -7965,9 +8004,13 @@ function dlvPet(it, j, dt) {   // the dog looks about and jumps when it barks; t
   else { p.rotation.y = Math.sin(it.ph * 1.3) * (0.15 + 0.5 * e); p.position.y = -it.sz[1] / 2 + 0.02 + Math.abs(Math.sin(it.ph * 5)) * 0.01 * (0.3 + e); p.position.x = Math.sin(it.ph * 2.1) * 0.01 * e; }
 }
 // ---- every frame (after the physics step): game clock, falling pieces, loose cargo, the nearest board ----
+function dlvHeldV(dt) {   // v1.31.113 r11 (Neil bug 5) each carried piece's world speed (smoothed over ~50 ms), so a piece let go flies on with it
+  if (dt <= 0) return; for (const it of DLV.items) { if (it.st !== 'held') { it.hk = 0; continue; } if (!it.hv) { it.hv = new THREE.Vector3(); it.hp = new THREE.Vector3(); }
+    it.mesh.getWorldPosition(CGF.l); if (it.hk) { const k = Math.min(1, dt / 0.05); it.hv.x += ((CGF.l.x - it.hp.x) / dt - it.hv.x) * k; it.hv.y += ((CGF.l.y - it.hp.y) / dt - it.hv.y) * k; it.hv.z += ((CGF.l.z - it.hp.z) / dt - it.hv.z) * k; } else it.hv.set(0, 0, 0);
+    it.hp.copy(CGF.l); it.hk = 1; } }
 function dlvTick(dt) {
   const t0 = performance.now();
-  DLV.gt += dt / 60; dlvFallTick(dt); cargoUpdate(dt); dlvSpecTick(dt); msTick(dt); dlvTwoTick(); tzGhostTick();   // v1.27.0; v1.31.42 truck-zone ghosts while carrying
+  DLV.gt += dt / 60; dlvHeldV(dt); dlvFallTick(dt); cargoUpdate(dt); dlvSpecTick(dt); msTick(dt); dlvTwoTick(); tzGhostTick();   // v1.27.0; v1.31.42 truck-zone ghosts while carrying
   playerPos(); let nb = null, nd = 1e9; for (const S of DLV_STRIPS) { const d = hyp(PP.x - S.board[0], PP.z - S.board[1]); if (d < nd) { nd = d; nb = S; } }
   DLV.nearS = nd < 60 ? nb : null; DLV.nearD = nd;
   if ((DLV.jbT -= dt) <= 0) { DLV.jbT = 0.5; bushTick(); mapJobs(); if (mode === 'plane' || KB.desk || KB.g) kbDraw();   // v1.18.0 + held on foot (its header has the watch's old lines)   // v0.51.1 job marks on the paper map, the kneeboard
@@ -13553,7 +13596,7 @@ const RAD_CALLS = [
   { id: 'paid', ask: 1, k: () => storyOwed() <= 0, L: () => [['VOSS', 'VALLEY CREDIT FOR ' + PILOT + ' MACRAE. NOTE 1147 IS PAID IN FULL. THE HANGAR IS YOURS.'], ['YOU', 'THANK YOU, MS VOSS.'], ['VOSS', 'DON\'T THANK ME. WALT WOULD HAVE... WELL. I\'LL BE UP ON THE MAIL PLANE - MEET ME AT WALT\'S BOARD IN THE HANGAR.']], then: () => storyLog('Eleanor Voss, on the radio: note 1147 is paid in full. The hangar is ours. She will meet me at Walt\'s board.') }];
 // ---- the radio voice: a band-passed buzz that talks in syllables, plus hiss ----
 function radVoice(who, dur) { SND.n.voice = (SND.n.voice || 0) + 1; if (!SND.ok) return; const A = actx, t = A.currentTime, [f0, sp] = RAD_VOX[who] || RAD_VOX.PETE;
-  const o = A.createOscillator(), b = A.createBiquadFilter(), b2 = A.createBiquadFilter(), g = A.createGain(), out = A.createGain(); o.type = 'sawtooth'; b.type = 'bandpass'; b.frequency.value = 1300; b.Q.value = 1.6; b2.type = 'highpass'; b2.frequency.value = 380; out.gain.value = 0.16;
+  const o = A.createOscillator(), b = A.createBiquadFilter(), b2 = A.createBiquadFilter(), g = A.createGain(), out = A.createGain(); o.type = 'sawtooth'; b.type = 'bandpass'; b.frequency.value = 1300; b.Q.value = 1.6; b2.type = 'highpass'; b2.frequency.value = 380; out.gain.value = 0.112;
   o.connect(b).connect(b2).connect(g).connect(out).connect(SND.fx); g.gain.setValueAtTime(0, t);
   let at = 0.05; while (at < dur - 0.1) { const len = (0.07 + Math.random() * 0.13) / sp, f = f0 * (0.85 + Math.random() * 0.4) * (1 - 0.12 * at / dur);
     o.frequency.setValueAtTime(f, t + at); o.frequency.linearRampToValueAtTime(f * (0.9 + Math.random() * 0.2), t + at + len); b.frequency.setValueAtTime(900 + Math.random() * 1200, t + at);
@@ -13566,7 +13609,7 @@ const radDur = t => Math.max(clamp(1.6 + t.length * 0.055, 2.6, 8), Math.ceil(wr
 // A subtitle is matched to its clip by its text (the pilot's name and $ amounts folded out; lines with a $ or a day count have a spoken version without it). No clip / no audio: the old burble.
 // In memory only: no save keys. Clips go through the Effects bus (Master x Effects volume).
 const VO_BASE = 'assets/vo/pete/';
-const VO_GAIN = 1.07;   // v1.31.103 the radio chain's output level (Neil: Pete a little too loud; about 38 % quieter than v1.31.101)
+const VO_GAIN = 0.75;   // v1.31.103 the radio chain's output level (Neil: Pete a little too loud; about 38 % quieter than v1.31.101); v1.31.113 r11 every voice 30 % quieter again (1.07 x 0.7)
 const VO_PETE = [
   ["c1a", ["cabin, this is pete. that you, {p}? welcome back. i'm sorry it's for this. your dad would have been glad you came."], 0, 5],
   ["c1b", ["the cub is on the pad, and she's yours now. fix her up, fit the radio, then refuel her and fly over to dry fork: i've put your gear together at irma's store."], 0, 2],
@@ -13687,7 +13730,7 @@ function voGraph() {   // v1.31.103 r9 (1.5) a hand-held radio: 500-2,800 Hz, gr
   inp.connect(f('highpass', 500, 0.75)).connect(f('highpass', 500, 0.6)).connect(f('lowpass', 2800, 0.75)).connect(f('lowpass', 2800, 0.6)).connect(f('peaking', 1500, 1.0, 5)).connect(ws).connect(f('lowpass', 3200, 0.7)).connect(mix); mix.connect(cm); cm.connect(out);
   const pan = mkPanner(2.5, 0.8); out.connect(pan); pan.connect(SND.fx); VO.g = { inp, pan, out, mix }; }
 function voSquelch(t, up) {   // key-down: a sharp click and a short carrier burst; key-up: a click, then a short hiss tail that dies (the squelch)
-  const A = actx, k = 0.62, click = (at, fr, lv) => { const o = A.createOscillator(), og = A.createGain(); o.type = 'square'; o.frequency.value = fr; og.gain.setValueAtTime(0.0001, at); og.gain.linearRampToValueAtTime(lv * k, at + 0.002); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.022); o.connect(f2(A, 'bandpass', fr * 1.4, 0.7)).connect(og).connect(VO.g.pan); o.start(at); o.stop(at + 0.03); };
+  const A = actx, k = 0.43, click = (at, fr, lv) => { const o = A.createOscillator(), og = A.createGain(); o.type = 'square'; o.frequency.value = fr; og.gain.setValueAtTime(0.0001, at); og.gain.linearRampToValueAtTime(lv * k, at + 0.002); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.022); o.connect(f2(A, 'bandpass', fr * 1.4, 0.7)).connect(og).connect(VO.g.pan); o.start(at); o.stop(at + 0.03); };
   const burst = (at, len, fr, lv, q) => { const n = A.createBufferSource(), g = A.createGain(); n.buffer = SND.noise; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lv * k, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, at + len); n.connect(f2(A, 'bandpass', fr, q)).connect(g).connect(VO.g.pan); n.start(at, Math.random() * 1.5, len + 0.02); };
   if (up) { click(t, 1500, 0.34); burst(t + 0.004, 0.05, 2400, 0.4, 0.9); } else { click(t, 950, 0.3); burst(t + 0.012, 0.15, 1800, 0.34, 0.8); } }
 const f2 = (A, type, fr, q) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = fr; b.Q.value = q; return b; };
@@ -13796,9 +13839,9 @@ function vxWarm() {   // every clip, one at a time, in the background once the a
 VX.iv = setInterval(vxWarm, 3000);
 function vxGraph() {
   if (VX.g) return VX.g; const A = actx, f = (type, fr, q, g) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = fr; b.Q.value = q; if (g) b.gain.value = g; return b; };
-  const irma = A.createGain(), pan = mkPanner(1.8, 1.0); irma.gain.value = 0.9; irma.connect(pan); pan.connect(SND.fx);   // her: from her mouth
-  const dry = A.createGain(); dry.gain.value = 0.9; dry.connect(SND.fx);   // you, face to face: in your head
-  const rin = A.createGain(), cm = A.createDynamicsCompressor(), rout = A.createGain(); cm.threshold.value = -24; cm.knee.value = 12; cm.ratio.value = 3; cm.attack.value = 0.005; cm.release.value = 0.2; rout.gain.value = 0.9;
+  const irma = A.createGain(), pan = mkPanner(1.8, 1.0); irma.gain.value = 0.63; irma.connect(pan); pan.connect(SND.fx);   // her: from her mouth
+  const dry = A.createGain(); dry.gain.value = 0.63; dry.connect(SND.fx);   // you, face to face: in your head
+  const rin = A.createGain(), cm = A.createDynamicsCompressor(), rout = A.createGain(); cm.threshold.value = -24; cm.knee.value = 12; cm.ratio.value = 3; cm.attack.value = 0.005; cm.release.value = 0.2; rout.gain.value = 0.63;   // v1.31.113 r11 Irma, you and your radio side 30 % quieter again (0.9 x 0.7)
   rin.connect(f('highpass', 260, 0.7)).connect(f('lowpass', 4200, 0.7)).connect(f('peaking', 1800, 0.8, 3)).connect(cm).connect(rout).connect(SND.fx);   // you on the radio: your side of the call
   return (VX.g = { irma, pan, dry, rin }); }
 const vxReady = (w, R) => { if (R.every(o => VX.buf[w + o.id])) return true; for (const o of R) vxLoad(w, o.id); return false; };
