@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.80 – Round 6: the sky now shows the weather (cloud cover, storm cells, lightning from them)
+
+Neil (round 6, item 2): "there was a thunderstorm but on only a few clouds about and mostly clear skies." No story restart; no new save keys (the cover rides in the existing weather `P` array; a save from before it loads at the state's own cover).
+
+- **What was wrong:** the cloud layer was the same 46 scattered cumulus (and 12 peak caps) in every weather. Weather only greyed the sky and lowered those clouds, so a thunderstorm was a grey wash over a few clouds. A storm could also build out of a clear sky, and the lightning struck at random bearings, not from anywhere.
+- **Sky cover (new `cov` channel, 0..1, eased like the rest over the same ~2 min time constant):** clear = 1-2 oktas (~15 cumulus), few cloud (new state), scattered cloud (new), broken cloud (new), light overcast, low cloud + mist, rain and storm = a full deck. Each cloud has its own threshold and grows from nothing as the cover passes it, so a change is a slow build, not pops. 220 flat deck clouds (a shade greyer than the white cumulus) fill in broken to overcast; the high layer (Settings > clouds HIGH) thins with the cover too. Weather effects OFF keeps a fair scattered sky.
+- **Per state:** the cover, sky grey, light dimming, cloud-deck height, fog and rain follow each state (the METAR cloud groups match). Sun/sky dimming and the night-sky star/moon cut now follow the cover too.
+- **Storms:** a thunderstorm now only builds out of a sky that is already mostly covered (broken, overcast, low cloud or rain), never out of clear. Six tall dark cumulonimbus cells grow with the storm, appear round you (one within ~1.4 km), drift with the cloud and are replaced if they drift away. **Every lightning strike now comes out of one of those cells** (nearer cells more often), under the cell, from its base to the ground; thunder still follows at 343 m/s. The rain, fog, thunder and distant rain showers are unchanged.
+- **Kept:** the v1.31.58 rain-cloud cockpit fix, the cockpit guard, and no wind. The deck stays above a Cub flying low (it comes down 55 % as far as the cumulus).
+- **Cost:** +~60 k cloud triangles in one instanced draw (all clouds were already one draw); the cloud update (twice a second) is ~0.2 ms; nothing is allocated per frame. Test: `r6/wxcheck.cjs` (cover per state, storms only from covered sky, strikes under cells, smooth transition, save compatibility).
+
 ## v1.31.79 – After Dad's box, Pete calls on the cabin radio and points you at the job board
 - **Job-board call (t415u 3):** once the torch and knife from Dad's box are holstered, the cabin radio rings. Pick up the mic (same as the first cabin call: grip it, or E on desktop) and Pete talks: the bank letter, start making money if you want to keep the business, and the job board on the hangar wall. When he signs off, chapter N (the job board) continues as before.
 - No new save keys. A save already past M (on the job board or later) never rings this call. A mid-box-open save gets it when the box is finished. No story restart needed.

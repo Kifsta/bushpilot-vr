@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.79';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.80';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -4467,18 +4467,30 @@ const CLOUDS = (() => {
     const x = (r() - 0.5) * 2 * (T_OUT - 300), z = (r() - 0.5) * 2 * (T_OUT - 300), h = groundY(x, z);
     if (h < 900) continue; const w = 180 + r() * 160; list.push({ x, y: h + 60 + r() * 80, z, sx: w, sy: w * 0.3, sz: w * 0.7, ry: r() * 6.3, cap: true }); n++;
   }
+  // v1.31.78 sky cover follows the weather: every cloud has a cover threshold (th) and shows, grown from nothing, once the state's cover (st.cov 0..1) passes it. The valley cumulus (and the peak caps) use the low thresholds,
+  // 220 flat grey deck clouds fill in broken / overcast, and 6 tall dark cumulonimbus cells (cb) grow with the storm channel and are where the lightning comes from. Own seed: the layout above is unchanged.
+  { let s2 = 31337; const q = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
+    for (const c of list) c.th = c.cap ? 0.3 + 0.2 * q() : 0.45 * q();
+    for (let i = 0; i < 220; i++) { const w = 700 + q() * 800; list.push({ x: (q() - 0.5) * 9600, y: 690 + q() * 120, z: (q() - 0.5) * 9600, sx: w, sy: w * (0.12 + q() * 0.1), sz: w * (0.6 + q() * 0.3), ry: q() * 6.3, th: 0.4 + 0.5 * q(), deck: true }); }
+    for (let i = 0; i < 6; i++) list.push({ x: 0, y: 640, z: 0, sx: 520 + q() * 260, sy: 430 + q() * 140, sz: 480 + q() * 240, ry: q() * 6.3, th: 9, cb: true, on: 0, k: 0, wx: 0, wy: 0, wz: 0 }); }
   const im = new THREE.InstancedMesh(geo, m, list.length); im.frustumCulled = false; im.renderOrder = 2; im.userData.noCast = true; scene.add(im);   // v0.89 noCast: 1 km up, never inside the 400 m shadow camera (the shadow pass drew all 58 anyway)
   const W = { x: 2.2, z: -1.1 }, HALF = 4800;          // gentle drift (m/s); valley clouds wrap round the map, caps stay on their peaks
   const upd = (t) => list.forEach((c, i) => {
+    const ST = st; let k = c.cb ? (c.on ? (ST.storm - 0.12) / 0.5 : 0) : (ST.cov - c.th) / 0.18; k = k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k); c.k = k;
     let x = c.x, z = c.z; if (!c.cap) { x = ((c.x + W.x * t + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF; z = ((c.z + W.z * t + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF; }
     else x += Math.sin(t * 0.01 + i) * 30;
-    let y = c.y - (c.cap ? 0 : st.dy);
-    if (!c.cap) { const R = 1.5 * Math.max(c.sx, c.sz); const h = cldMax(x, z, R), fl = h + 0.28 * c.sy + 50;   // v1.06.1 the cloud's floor (v1.06.2: exact, from the ground mesh's own vertices, no per-frame height lookups)
+    if (k <= 0) { _m4.compose(_v.set(x, -400, z), _q.setFromAxisAngle(_up, 0), _s.set(0.01, 0.01, 0.01)); im.setMatrixAt(i, _m4); if (c.cb) { c.wx = x; c.wy = -400; c.wz = z; } return; }   // not (yet) in the sky: a speck under the ground
+    const sx = c.sx * k, sy = c.sy * k, sz = c.sz * k;
+    let y = c.y - (c.cap ? 0 : c.cb ? 0.5 * st.dy : c.deck ? 0.55 * st.dy : st.dy);   // (the deck comes down less than the cumulus: it stays clear of a Cub flying low)
+    if (!c.cap) { const R = (c.deck || c.cb ? 0.7 : 1.5) * Math.max(sx, sz); const h = cldMax(x, z, R), fl = h + 0.28 * sy + 50;   // v1.06.1 the cloud's floor (v1.06.2: exact, from the ground mesh's own vertices, no per-frame height lookups)
       c.fy = c.fy === undefined || fl > c.fy ? fl : c.fy + (fl - c.fy) * 0.1; y = Math.max(y, c.fy); }   // up at once, down slowly (no bobbing)
-    _m4.compose(_v.set(x, y, z), _q.setFromAxisAngle(_up, c.ry), _s.set(c.sx, c.sy, c.sz)); im.setMatrixAt(i, _m4); });
-  const st = { dy: 0 };   // v0.75 the weather lowers the valley cloud deck
+    if (c.cb) { c.wx = x; c.wy = y; c.wz = z; }
+    _m4.compose(_v.set(x, y, z), _q.setFromAxisAngle(_up, c.ry), _s.set(sx, sy, sz)); im.setMatrixAt(i, _m4); });
+  const st = { dy: 0, cov: 0.16, storm: 0, cellOn: false, ct: 0 };   // v0.75 the weather lowers the valley cloud deck
+  { const g = new THREE.Color(); list.forEach((c, i) => im.setColorAt(i, g.setScalar(c.cb ? 0.5 : c.deck ? 0.82 : 1))); }   // the deck is a shade greyer than the white cumulus, the storm towers dark
+  const cells = list.filter(c => c.cb);
   upd(0); let T = 0, acc = 1;
-  return { im, list, st, tick(dt) { T += dt; if ((acc += dt) > 0.5) { acc = 0; upd(T); im.instanceMatrix.needsUpdate = true; } } };
+  return { im, list, st, cells, place(c, x, z) { c.x = x - W.x * T; c.z = z - W.z * T; c.fy = undefined; c.on = 1; }, tick(dt) { T += dt; if ((acc += dt) > 0.5) { acc = 0; upd(T); im.instanceMatrix.needsUpdate = true; } } };
 })();
 
 // player position (the Cub while you fly)
@@ -13793,13 +13805,16 @@ function footVista() { let V; try { V = VISTA; } catch (e) { return; } if (!V ||
 const SAVE_KEY = 'bushpilot-vr-blank-v1', NOSAVE = /[?&]nosave\b/.test(location.search);
 // ---- v0.75 weather, no wind: slow states that only change what you see and hear (fog distance + colour, cloud deck, light, valley mist, rain).
 // The flight model never reads any of it. Own random stream (Math.random), so the world rand() is untouched. GFX.wx = 0 turns the effects off.
-const WX_S = {   // vis = fog distance x, grey = sky/fog greyed, dim = sun/sky light cut, low = cloud deck lowered (m), rain / mist 0..1, w = how often it comes up
-  clear: { n: 'CLEAR', vis: 1, grey: 0, dim: 0, low: 0, rain: 0, mist: 0, w: 46, go: ['clear', 'haze', 'over'], cl: 'FEW050' },
-  haze: { n: 'HAZE', vis: 0.6, grey: 0.22, dim: 0.06, low: 0, rain: 0, mist: 0, w: 20, go: ['clear', 'over', 'mist'], cl: 'SCT060', wx: 'HZ' },
-  over: { n: 'LIGHT OVERCAST', vis: 0.78, grey: 0.45, dim: 0.24, low: 140, rain: 0, mist: 0, w: 16, go: ['clear', 'haze', 'mist', 'drizzle'], cl: 'BKN035 OVC045' },
-  mist: { n: 'LOW CLOUD + MIST', vis: 0.52, grey: 0.5, dim: 0.18, low: 230, rain: 0, mist: 1, w: 8, go: ['over', 'haze', 'drizzle'], cl: 'SCT008 BKN025', wx: 'BR' },
-  drizzle: { n: 'LIGHT RAIN', vis: 0.4, grey: 0.62, dim: 0.3, low: 260, rain: 1, mist: 0.45, w: 8, go: ['over', 'mist'], cl: 'BKN012 OVC020', wx: '-RA' },
-  fog: { n: 'FOG BANKS', vis: 0.3, grey: 0.72, dim: 0.2, low: 200, rain: 0, mist: 1, w: 0, go: ['mist', 'haze'], cl: 'SCT003 BKN015', wx: 'BCFG BR' },   // dawn only (EARLY time of day)
+const WX_S = {   // vis = fog distance x, grey = sky/fog greyed, dim = sun/sky light cut, low = cloud deck lowered (m), rain / mist 0..1, w = how often it comes up, cov = sky cloud cover 0..1 (v1.31.78: 0.16 ~ 1-2 oktas ... 1 = overcast; the CLOUDS layer and the METAR follow it)
+  clear: { n: 'CLEAR', vis: 1, grey: 0, dim: 0, low: 0, rain: 0, mist: 0, w: 46, go: ['clear', 'few', 'haze'], cl: 'FEW050', cov: 0.16 },
+  few: { n: 'FEW CLOUD', vis: 0.95, grey: 0.03, dim: 0.01, low: 0, rain: 0, mist: 0, w: 22, go: ['clear', 'sct', 'haze'], cl: 'FEW040 SCT060', cov: 0.3 },
+  sct: { n: 'SCATTERED CLOUD', vis: 0.9, grey: 0.1, dim: 0.04, low: 20, rain: 0, mist: 0, w: 18, go: ['few', 'bkn', 'haze'], cl: 'SCT035', cov: 0.46 },
+  bkn: { n: 'BROKEN CLOUD', vis: 0.82, grey: 0.3, dim: 0.14, low: 70, rain: 0, mist: 0, w: 14, go: ['sct', 'over', 'drizzle'], cl: 'BKN030', cov: 0.72 },
+  haze: { n: 'HAZE', vis: 0.6, grey: 0.22, dim: 0.06, low: 0, rain: 0, mist: 0, w: 20, go: ['clear', 'few', 'over', 'mist'], cl: 'SCT060', wx: 'HZ', cov: 0.22 },
+  over: { n: 'LIGHT OVERCAST', vis: 0.78, grey: 0.45, dim: 0.24, low: 140, rain: 0, mist: 0, w: 16, go: ['bkn', 'haze', 'mist', 'drizzle'], cl: 'BKN035 OVC045', cov: 0.92 },
+  mist: { n: 'LOW CLOUD + MIST', vis: 0.52, grey: 0.5, dim: 0.18, low: 230, rain: 0, mist: 1, w: 8, go: ['over', 'haze', 'drizzle'], cl: 'SCT008 BKN025', wx: 'BR', cov: 0.8 },
+  drizzle: { n: 'LIGHT RAIN', vis: 0.4, grey: 0.62, dim: 0.3, low: 260, rain: 1, mist: 0.45, w: 8, go: ['over', 'mist'], cl: 'BKN012 OVC020', wx: '-RA', cov: 1 },
+  fog: { n: 'FOG BANKS', vis: 0.3, grey: 0.72, dim: 0.2, low: 200, rain: 0, mist: 1, w: 0, go: ['mist', 'haze'], cl: 'SCT003 BKN015', wx: 'BCFG BR', cov: 0.85 },   // dawn only (EARLY time of day)
 };
 const WX_K = ['vis', 'grey', 'dim', 'low', 'rain', 'mist'], WX_TAU = 110;   // transitions: ~2 min time constant, so a change takes 4-6 minutes
 const WX = { s: 'clear', nx: 'clear', t: 600, P: { vis: 1, grey: 0, dim: 0, low: 0, rain: 0, mist: 0 }, E: { vis: 1, grey: 0, dim: 0, low: 0, rain: 0, mist: 0 }, vis: 1, mistK: -1, rainT: 0, key: '' };
@@ -16294,14 +16309,14 @@ let CLOUDS2 = null;
 function gfxClouds() {
   CLOUDS.im.visible = GFX.clouds > 0;
   if (GFX.clouds > 1 && !CLOUDS2) { let sd = 4242; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const L = [];
-    for (let i = 0; i < 40; i++) { const w = 90 + r() * 170; L.push({ x: (r() - 0.5) * 9000, y: 1150 + r() * 600, z: (r() - 0.5) * 9000, sx: w, sy: w * (0.3 + r() * 0.2), sz: w * (0.5 + r() * 0.4), ry: r() * 6.3 }); }
+    for (let i = 0; i < 40; i++) { const w = 90 + r() * 170; L.push({ x: (r() - 0.5) * 9000, y: 1150 + r() * 600, z: (r() - 0.5) * 9000, sx: w, sy: w * (0.3 + r() * 0.2), sz: w * (0.5 + r() * 0.4), ry: r() * 6.3, th: ((i * 0.6180339) % 1) * 0.6 }); }   // v1.31.78 th: the high layer thins with the sky cover too
     const im = new THREE.InstancedMesh(CLOUDS.im.geometry, CLOUDS.im.material, L.length); im.frustumCulled = false; im.renderOrder = 2; im.userData.noCast = true; scene.add(im); CLOUDS2 = { im, L, T: 0, acc: 1 }; }
   if (CLOUDS2) CLOUDS2.im.visible = GFX.clouds > 1;
 }
 function clouds2Tick(dt) {
   const C = CLOUDS2; if (!C || !C.im.visible) return; C.T += dt; if ((C.acc += dt) < 0.5) return; C.acc = 0; const H = 4800;
   C.L.forEach((c, i) => { const x = ((c.x + 3.0 * C.T + H) % (2 * H) + 2 * H) % (2 * H) - H, z = ((c.z - 1.6 * C.T + H) % (2 * H) + 2 * H) % (2 * H) - H;
-    _m4.compose(_v.set(x, c.y, z), _q.setFromAxisAngle(_up, c.ry), _s.set(c.sx, c.sy, c.sz)); C.im.setMatrixAt(i, _m4); }); C.im.instanceMatrix.needsUpdate = true;
+    let k = (CLOUDS.st.cov - c.th) / 0.18; k = k <= 0 ? 0.01 : k >= 1 ? 1 : k * k * (3 - 2 * k); _m4.compose(_v.set(x, k < 0.02 ? -400 : c.y, z), _q.setFromAxisAngle(_up, c.ry), _s.set(c.sx * k, c.sy * k, c.sz * k)); C.im.setMatrixAt(i, _m4); }); C.im.instanceMatrix.needsUpdate = true;
 }
 // ---- refresh rate (WebXR updateTargetFrameRate where the headset supports it) ----
 function gfxRate() {
@@ -16437,21 +16452,31 @@ function wxMist(k) {   // grow / shrink the patches with the mist amount (only w
   if (!MIST.im.visible || Math.abs(k - WX.mistK) < 0.02) return; WX.mistK = k; const f = 0.5 + 0.5 * k; MIST.im.material.opacity = 0.45 * k;
   MIST.L.forEach((c, i) => { _m4.compose(_v.set(c.x, c.y, c.z), _q.setFromAxisAngle(_up, c.ry), _s.set(c.sx * f, c.sy * f, c.sz * f)); MIST.im.setMatrixAt(i, _m4); }); MIST.im.instanceMatrix.needsUpdate = true;
 }
-const WXN = { COV: 1 / 0.45, SKY: 0.18, HEMI: 0.8, MOON: 0.9, STARS: 1.25, MOONV: 0.97, CLD: 0.7, STORM_P: 0.09 };   // v1.14.0 overcast nights: how far full cover cuts each (x night); a storm's chance at any weather change
+const WXN = { COV: 1 / 0.45, SKY: 0.18, HEMI: 0.8, MOON: 0.9, STARS: 1.25, MOONV: 0.97, CLD: 0.7, STORM_P: 0.12 };   // v1.14.0 overcast nights: how far full cover cuts each (x night); a storm's chance at any weather change
 let _wxR = (Date.now() ^ 0x5bd1e995) >>> 0 || 1; function wxRnd() { _wxR ^= _wxR << 13; _wxR >>>= 0; _wxR ^= _wxR >>> 17; _wxR ^= _wxR << 5; _wxR >>>= 0; return _wxR / 4294967296; }   // its own stream: Math.random's sequence (seeded tests, replays) is unchanged
+const _wxcp = new THREE.Vector3();
+function wxCells(dt) {   // v1.31.78 the storm's cumulonimbus cells: they appear round you as the thunderstorm builds (they grow from nothing with the storm channel), drift with the other cloud, and the lightning comes from them
+  const C = CLOUDS, S = C.st, cs = C.cells; if (S.storm < 0.03) { if (S.cellOn) { S.cellOn = false; for (const c of cs) c.on = 0; } return; }
+  camera.getWorldPosition(_wxcp); const px = _wxcp.x, pz = _wxcp.z;
+  const put = (c, lo, hi) => { const a = wxRnd() * 6.2832, d = lo + wxRnd() * (hi - lo); C.place(c, px + Math.cos(a) * d, pz + Math.sin(a) * d); };
+  if (!S.cellOn) { S.cellOn = true; S.ct = 0; put(cs[0], 500, 1400); put(cs[1], 1800, 3000); for (let i = 2; i < cs.length; i++) put(cs[i], 2800, 5600); return; }
+  if ((S.ct -= dt) > 0) return; S.ct = 2;
+  for (const c of cs) if (c.on && Math.hypot(c.wx - px, c.wz - pz) > 6500) put(c, 2500, 5000);   // one that has drifted out of range is replaced by another on the far side
+}
 function wxTick(dt) {   // after updateDay (it sets the clear-sky colours and lights every frame), before gfxTick (fog distance)
   if (!WX.forced && (WX.t -= dt) <= 0) wxSet(WX.nx);
   const T = WX_S[WX.s], a = 1 - Math.exp(-dt / WX_TAU), wP = WX.P, wE = WX.E;   // v1.14.3 the WX_K keys written out (vis grey dim low rain mist): named in-place stores, no boxing
   wP.vis += (T.vis - wP.vis) * a; wP.grey += (T.grey - wP.grey) * a; wP.dim += (T.dim - wP.dim) * a; wP.low += (T.low - wP.low) * a; wP.rain += (T.rain - wP.rain) * a; wP.mist += (T.mist - wP.mist) * a;
   const on = GFX.wx > 0; wE.vis = on ? wP.vis : 1; wE.grey = on ? wP.grey : 0; wE.dim = on ? wP.dim : 0; wE.low = on ? wP.low : 0; wE.rain = on ? wP.rain : 0; wE.mist = on ? wP.mist : 0;
   for (let i = 6; i < WX_K.length; i++) { const k = WX_K[i]; if (k === 'storm') { wP.storm += (T.storm - wP.storm) * a; wE.storm = on ? wP.storm : 0; } else { wP[k] += (T[k] - wP[k]) * a; wE[k] = on ? wP[k] : 0; } }   // keys added later (v1.14.0 storm)
+  if (!on) wE.cov = 0.4;   // v1.31.78 weather effects off: a fair sky of scattered cloud (what every day looked like before)
   const E = WX.E; frTick(dt, on && (!WX.forced || FR.force)); WX.vis = E.vis;   // v0.79 the rain fronts add their rain where they are
   if (E.grey > 0.002) { _wxc.copy(WX_GREY).multiplyScalar(0.2 - WXN.SKY * TOD.night + 0.8 * Math.max(TOD.day, 0.3 * (1 - TOD.night)));   /* v1.14.0 an overcast night sky is near black, not a grey glow */ scene.background.lerp(_wxc, E.grey); scene.fog.color.copy(scene.background); SKYD.z.lerp(_wxc, E.grey); SKYD.k *= 1 - E.grey; }
-  { const cv = E.grey * WXN.COV, oc = cv > 1 ? 1 : cv, n = TOD.night, cn = oc > 0.002 && n > 0.002 ? oc * n : 0, dm = E.dim > 0.002 ? E.dim : 0;   /* v1.14.0 cloud cover 0..1 at night cuts sky light / moonlight / cloud glow, folded into the dim factors: one store per light, no per-frame garbage */
+  { const cr = on ? (E.cov - 0.2) / 0.7 : 0, cv = Math.max(E.grey * WXN.COV, cr), oc = cv > 1 ? 1 : cv, n = TOD.night, cn = oc > 0.002 && n > 0.002 ? oc * n : 0, dm = E.dim > 0.002 ? E.dim : 0;   /* v1.14.0 cloud cover 0..1 at night cuts sky light / moonlight / cloud glow, folded into the dim factors: one store per light, no per-frame garbage */
     if (dm > 0 || cn > 0) { const kc = 1 - WXN.CLD * cn; hemi.intensity *= (1 - dm * 0.7) * (1 - WXN.HEMI * cn); sun.intensity *= (1 - dm) * (sunDir.y <= 0 ? 1 - WXN.MOON * cn : 1);
       { const C = cldC(); C.c.multiplyScalar((dm > 0 ? 1 - 0.35 * E.grey : 1) * kc); C.e.multiplyScalar((dm > 0 ? 1 - 0.3 * E.grey : 1) * kc); } }
     if (cn > 0 && stars.visible) { const so = 1 - WXN.STARS * oc; stars.material.opacity *= so > 0 ? so : 0; moon.material.opacity *= 1 - WXN.MOONV * oc; } }
-  CLOUDS.st.dy = E.low; wxMist(E.mist);
+  { const S = CLOUDS.st; S.dy = E.low; S.cov = E.cov; S.storm = E.storm || 0; } wxCells(dt); wxMist(E.mist);
   RAIN.visible = E.rain > 0.03;
   if (RAIN.visible) { const u = RAIN.material.uniforms; WX.rainT += dt; u.uT.value = WX.rainT % 1000; camera.getWorldPosition(u.uC.value); u.uO.value = E.rain; u.uL.value = 0.3 + 0.7 * TOD.day; }
   if (SND.ok && SND.rainG) { const T = actx.currentTime, inP = mode === 'plane', V = ac.out.V || 0; SND.rainG.gain.setTargetAtTime(0.05 * E.rain * (inP ? 0.6 + 0.4 * WIN.open : 1), T, 1.2);   // v0.83 E.rain carries the fronts: drumming on the Cub's fabric, faster with speed
@@ -19632,18 +19657,19 @@ const WX3 = (() => {
     STRIKE_MIN: 5, STRIKE_MAX: 23, STRIKE_R: 7000, SOUND: 343 };
   // ---- weather: one more state on the v0.75 machine, and a 'storm' channel every state carries ----
   for (const s in WX_S) if (!('storm' in WX_S[s])) WX_S[s].storm = 0;
-  WX_S.storm = { n: 'THUNDERSTORM', vis: 0.24, grey: 0.86, dim: 0.52, low: 330, rain: 1, mist: 0.55, storm: 1, w: 5, go: ['drizzle', 'over'], cl: 'BKN018CB OVC035', wx: '+TSRA' };
-  for (const s of ['over', 'drizzle']) if (!WX_S[s].go.includes('storm')) WX_S[s].go.push('storm');
+  WX_S.storm = { n: 'THUNDERSTORM', vis: 0.24, grey: 0.86, dim: 0.52, low: 330, rain: 1, mist: 0.55, storm: 1, w: 5, go: ['drizzle', 'over'], cl: 'BKN018CB OVC035', wx: '+TSRA', cov: 1 };
+  for (const s of ['bkn', 'over', 'drizzle']) if (!WX_S[s].go.includes('storm')) WX_S[s].go.push('storm');
   if (!WX_K.includes('storm')) WX_K.push('storm');
-  WX.P.storm = WX.P.storm || 0; WX.E.storm = WX.E.storm || 0;
+  if (!WX_K.includes('cov')) WX_K.push('cov');   // v1.31.78 sky cover rides in the saved P array after 'storm' (older saves have 7 entries: cover then starts at the state's own value, see wxLoad)
+  WX.P.storm = WX.P.storm || 0; WX.E.storm = WX.E.storm || 0; WX.P.cov = WX_S[WX.s].cov; WX.E.cov = WX.P.cov;
   { const q = new URLSearchParams(location.search).get('wx'); if (q === 'storm') { wxSet('storm', true); WX.forced = true; } }
   wxPick = (orig => function (from) { const r = orig(from);   // fog banks can also roll in after dark (they were dawn-only)
     return r !== 'fog' && DAY.h >= 20.5 && from !== 'drizzle' && from !== 'storm' && Math.random() < 0.12 ? 'fog' : r; })(wxPick);
-  wxPick = (orig => function (from) { const r = orig(from);   // v1.14.0 a thunderstorm can build out of any weather (not only overcast / rain), day or night
-    return r !== 'storm' && from !== 'storm' && from !== 'fog' && wxRnd() < WXN.STORM_P ? 'storm' : r; })(wxPick);
+  wxPick = (orig => function (from) { const r = orig(from);   // v1.14.0 a thunderstorm can build out of any weather; v1.31.78 only out of a sky that is already mostly covered (a storm under a few clouds looked wrong)
+    return r !== 'storm' && WX_S[from].cov >= 0.7 && from !== 'storm' && from !== 'fog' && wxRnd() < WXN.STORM_P ? 'storm' : r; })(wxPick);
   wxSave = (orig => function () { const o = orig(); o.x3 = { b: Math.round(F[SOC] * 1000) / 1000, i: Math.round(F[ICE] * 100) / 100 }; return o; })(wxSave);
   const x3Load = d => { if (d && d.x3 && isFinite(d.x3.b)) F[SOC] = clamp(+d.x3.b, 0, 1); if (d && d.x3 && isFinite(d.x3.i)) F[ICE] = clamp(+d.x3.i, 0, 1); };
-  wxLoad = (orig => function (d) { x3Load(d); return orig(d); })(wxLoad);
+  wxLoad = (orig => function (d) { x3Load(d); const r = orig(d); if (d && WX_S[d.s] && !(Array.isArray(d.P) && isFinite(d.P[WX_K.indexOf('cov')]))) { WX.P.cov = WX_S[d.s].cov; WX.E.cov = WX.P.cov; } return r; })(wxLoad);   // v1.31.78 a save from before sky cover: start at this state's cover
   try { if (!NOSAVE) { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.wx) x3Load(d.wx); } } catch (e) { /* no storage */ }
   // ---- electrical (everything inline: no number-returning helpers per frame) ----
   const crankCalc = () => { const s = F[SOC], r = K.R0 + K.R1 * (1 - s) * (1 - s); F[CRV] = K.OCV0 + (K.OCV1 - K.OCV0) * s - K.A_START * r; };
@@ -19749,14 +19775,20 @@ const WX3 = (() => {
       z.r += (FLASHC.r - z.r) * a5; z.g += (FLASHC.g - z.g) * a5; z.b += (FLASHC.b - z.b) * a5; hemi.intensity += 2.4 * a; }
   })(gfxTick);
   // ---- storm: heavier rain, darker clouds, lightning (flash + a bolt), thunder after the light (343 m/s) ----
-  const NB = 14, NR = 7, BP = new Float64Array((NB + NR) * 3), FLT = new Float64Array(4);
+  const _CW = new Float64Array(8), NB = 14, NR = 7, BP = new Float64Array((NB + NR) * 3), FLT = new Float64Array(4);
   const BG = new THREE.BufferGeometry(); BG.setAttribute('position', new THREE.BufferAttribute(new Float32Array((NB + NR) * 6), 3).setUsage(THREE.DynamicDrawUsage));
   { const ix = []; for (const [a, n] of [[0, NB], [NB, NR]]) for (let i = 0; i < n - 1; i++) { const v = (a + i) * 2; ix.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); } BG.setIndex(ix); }
   const BOLT = new THREE.Mesh(BG, new THREE.MeshBasicMaterial({ color: 0xf0f2ff, fog: false, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   BOLT.frustumCulled = false; BOLT.visible = false; BOLT.renderOrder = 3; BOLT.userData.noBatch = true; BOLT.userData.noCast = true; scene.add(BOLT); X.bolt = BOLT;
   X.strike = (dist, ang, bolt) => {   // tests call it with a distance / bearing; the storm with random ones (an event: it may allocate)
-    camera.getWorldPosition(_x3c); const d = dist ?? 400 + Math.pow(Math.random(), 0.7) * K.STRIKE_R, a = ang ?? Math.random() * 6.283, x = _x3c.x + Math.cos(a) * d, z = _x3c.z + Math.sin(a) * d;
-    const g = groundY(x, z), top = Math.max(g + 450, 640 - CLOUDS.st.dy * 0.4 + Math.random() * 400); F[NSTRIKE]++; F[LASTD] = d; F[FTT] = 0;
+    camera.getWorldPosition(_x3c); let d = dist, a = ang, x, z, ct = 0;
+    if (d === undefined && a === undefined && CLOUDS.st.cellOn) {   // v1.31.78 the storm's own strikes come out of its cumulonimbus cells (nearer cells more often), anywhere under the cell
+      const cs = CLOUDS.cells; let tot = 0; for (let i = 0; i < cs.length; i++) { const c = cs[i], w = c.k > 0.35 ? 1 / Math.pow(1 + Math.hypot(c.wx - _x3c.x, c.wz - _x3c.z) / 1500, 2) : 0; _CW[i] = w; tot += w; }
+      if (tot > 0) { let r = Math.random() * tot, j = 0; while (j < cs.length - 1 && (r -= _CW[j]) > 0) j++; const c = cs[j], rr = Math.sqrt(Math.random()) * 0.55 * c.sx * c.k, aa = Math.random() * 6.283;
+        x = c.wx + Math.cos(aa) * rr; z = c.wz + Math.sin(aa) * rr; d = Math.max(250, Math.hypot(x - _x3c.x, z - _x3c.z)); ct = c.wy - 0.2 * c.sy * c.k; } }
+    if (x === undefined) { d = dist ?? 400 + Math.pow(Math.random(), 0.7) * K.STRIKE_R; a = ang ?? Math.random() * 6.283; x = _x3c.x + Math.cos(a) * d; z = _x3c.z + Math.sin(a) * d; }
+    X.lx = x; X.lz = z; X.lc = ct > 0;   // (where the last strike was, and whether it came out of a cell: tests)
+    const g = groundY(x, z), top = ct > 0 ? Math.max(g + 300, ct) : Math.max(g + 450, 640 - CLOUDS.st.dy * 0.4 + Math.random() * 400); F[NSTRIKE]++; F[LASTD] = d; F[FTT] = 0;
     FLT[0] = (0.45 + 0.55 * Math.random()) / (1 + d / 2600); FLT[1] = 0.06 + Math.random() * 0.06; FLT[2] = FLT[1] + 0.09 + Math.random() * 0.12; FLT[3] = Math.random() < 0.5 ? 1 : 0;
     const show = (bolt ?? Math.random() < 0.65) && d < Math.max(1800, scene.fog.far * 1.6);
     if (show) { let px = x, pz = z; for (let i = 0; i < NB; i++) { const t = i / (NB - 1); BP[i * 3] = px; BP[i * 3 + 1] = top + (g - top) * t; BP[i * 3 + 2] = pz; px += (Math.random() - 0.5) * 70; pz += (Math.random() - 0.5) * 70; }
