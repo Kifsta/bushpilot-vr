@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.99';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.100';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -8776,34 +8776,28 @@ function rflBuild44() {   // v0.84.4 the v0.44-full carbine (Neil's reference pr
   RFL.feed = rndMesh(); RFL.feed.visible = false; g.add(RFL.feed);
   HUNT.rifleOk = true; HUNT.ms = Math.round(performance.now() - HUNT.t0); rflPut(RFL.place);
 }
-// v0.85 (Neil) the Synty-style model (assets/lever-rifle.glb) back on the v0.44 mechanics - visuals only, the v0.44 groups, points and numbers drive it.
-// Each GLB part is mapped into v0.44 rifle space: the rear notch and front bead onto the v0.44 sight line (uniform scale k), the buttstock behind the wrist stretched to the v0.44 butt
-// (same length of pull), the lever's arm lengthened so it pivots on the v0.44 axis with its loop where the v0.44 loop was, the hammer on its own pin (cut under the sight line),
-// the trigger blade and the loading gate moved onto the v0.44 trigger and gate. The v0.44 bolt stays (the GLB has none). If the file fails to load the v0.44 model stays as it is.
-const GLBM = { k: 0.967, y: 0.012, n: -0.266, w: 0.12, b: 0.314, a0: 0.03, loopZ: 0.19 };
+// v1.31.100 (Neil) the rifle is a new low-poly 1892 carbine (assets/winchester.glb: Prism 3.1 from a reference image, Smart Low Poly, 4,273 tris, one 1K colour map) in three parts:
+// Body, Lever (the guard + finger loop, cut free of the receiver) and Trigger (the blade). Each GLB vertex is mapped into v0.44 rifle space (piecewise along the length, so the muzzle / bead,
+// the receiver, the trigger and the buttplate land on the v0.44 points: muzzle -0.705, butt +0.33; the barrel section is stretched, the stock slimmed). The lever hangs off the v0.44 lever
+// group (same pivot, same grab, same hand ride: the hand stays on the loop through the whole swing), the blade off the v0.44 trigger pin. The v0.44 bolt, gate and round stay. If the file fails to load the v0.44 model stays.
+const GLBM = { y: -0.052, yl: 0.012, zk: [[-0.5, -0.705], [-0.03, -0.15], [0.155, 0], [0.5, 0.33]], xk: [[-0.5, 0.75], [-0.03, 0.75], [0, 0.7], [0.155, 0.7], [0.3, 0.68]], sk: [0.2, 0.42, 0.65], yc: -0.03 };
+function glbK(K, x) { if (x <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (x <= K[i][0]) return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * (x - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); return K[K.length - 1][1]; }
 function glbP(v) {   // GLB rifle space -> v0.44 rifle space
-  const K = GLBM.k, zw = RF.notch.z + (GLBM.w - GLBM.n) * K;
-  v.z = v.z <= GLBM.w ? RF.notch.z + (v.z - GLBM.n) * K : zw + (v.z - GLBM.w) * (RF.butt - zw) / (GLBM.b - GLBM.w); v.x *= K; v.y = v.y * K + GLBM.y; return v;
+  const zm = v.z, q = GLBM.sk, s = zm <= q[0] ? 1 : zm >= q[1] ? q[2] : 1 + (q[2] - 1) * (zm - q[0]) / (q[1] - q[0]);   // the stock's depth slims toward the butt
+  v.z = glbK(GLBM.zk, zm); v.x *= glbK(GLBM.xk, zm); const y = v.y + GLBM.y; v.y = zm > q[0] ? GLBM.yc + (y - GLBM.yc) * s : y; return v;
 }
-function glbGeo(o, f) { const g = o.geometry.clone(), P = g.attributes.position, v = GV3(0, 0, 0); for (let i = 0; i < P.count; i++) { f(v.fromBufferAttribute(P, i), o); P.setXYZ(i, v.x, v.y, v.z); } g.deleteAttribute('normal'); g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
-function glbMesh(geo, par) { const m = new THREE.Mesh(geo, ITEM_VM); m.castShadow = true; m.userData.noBatch = true; m.userData.glb = true; par.add(m); return m; }
+function glbGeo(o, f) { const g = o.geometry.clone(), P = g.attributes.position, v = GV3(0, 0, 0); for (let i = 0; i < P.count; i++) { f(v.fromBufferAttribute(P, i)); P.setXYZ(i, v.x, v.y, v.z); } g.deleteAttribute('normal'); g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
+function glbMesh(geo, par, mt) { const m = new THREE.Mesh(geo, mt); m.castShadow = true; m.userData.noBatch = true; m.userData.glb = true; par.add(m); return m; }
 function rflSkin(root) {
-  const R0 = root.getObjectByName('LeverRifle') || root, N = n => R0.getObjectByName(n), g = RFL.g, K = GLBM.k;
+  const R0 = root.getObjectByName('Winchester1892') || root, N = n => R0.getObjectByName(n), g = RFL.g, B = N('Body'), Lv = N('Lever'), Tg = N('Trigger');
+  const mt = new THREE.MeshLambertMaterial({ map: B.material.map, flatShading: true }); if (mt.map) mt.map.anisotropy = 4;
   for (const o of [...g.children, ...RFL.lever.children, ...RFL.hammer.children, ...RFL.trig.children]) if (o.isMesh && o !== RFL.feed && o !== RFL.gateM) o.visible = false;
-  RFL.gateM.material = new THREE.MeshBasicMaterial({ visible: false });
-  glbMesh(glbGeo(N('Body'), v => glbP(v)), g);
-  const Lv = N('Lever'), P = Lv.geometry.attributes.position, lo = GV3(9, 9, 9), hi = GV3(-9, -9, -9), t = GV3(0, 0, 0);   // the loop: the lever behind a0
-  for (let i = 0; i < P.count; i++) { t.fromBufferAttribute(P, i); if (t.z > GLBM.a0) { lo.min(t); hi.max(t); } }
-  const A = GLBM.a0 * K, st = (GLBM.loopZ - (lo.z + hi.z) / 2 * K + A) / A;   // arm stretch: loop centre onto the v0.44 loop
-  glbMesh(glbGeo(Lv, v => { const z = v.z * K; v.x *= K; v.y *= K; v.z = z < 0 ? z : z <= A ? z * st : A * st + z - A; }), RFL.lever);
-  const Hm = N('Hammer'), hp = glbP(Hm.position.clone()), HH = new THREE.Group(); HH.position.copy(hp); g.add(HH); RFL.hamV = HH;
-  const hg = glbGeo(Hm, (v, o) => glbP(v.add(o.position)).sub(hp)), HP = hg.attributes.position; let top = 0; for (let i = 0; i < HP.count; i++) top = Math.max(top, HP.getY(i));
-  const hk = Math.min(1, (RF.notch.y - 0.005 - hp.y) / top); for (let i = 0; i < HP.count; i++) if (HP.getY(i) > 0) HP.setY(i, HP.getY(i) * hk); hg.computeVertexNormals(); hg.computeBoundingSphere(); glbMesh(hg, HH);   // top 5 mm under the sight line
-  const Tg = N('Trigger'), tp = glbP(Tg.position.clone()), tg = glbGeo(Tg, (v, o) => { glbP(v.add(o.position)).sub(tp); v.z = -v.z; }), ix = tg.index;   // blade mirrored fore-aft about its pin (v0.67), on the v0.44 pin
-  if (ix) for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); }
-  tg.computeVertexNormals(); glbMesh(tg, RFL.trig);
-  const Gt = N('LoadingGate'); Gt.geometry.computeBoundingBox(); const gc = glbP(Gt.geometry.boundingBox.getCenter(GV3(0, 0, 0)).add(Gt.position)), go = GV3(0, 0, 0).subVectors(RF.gate, RFL.gateM.position);
-  glbMesh(glbGeo(Gt, (v, o) => glbP(v.add(o.position)).sub(gc).add(go)), RFL.gateM);
+  glbMesh(glbGeo(B, v => glbP(v)), g, mt);
+  const piv = glbP(GV3(0, 0.036, 0.078)); piv.y += GLBM.yl; RFL.lever.position.set(0, piv.y, piv.z);   // the lever pivots on its own front (the top of the guard's front arm, in the receiver floor), same swing (GUN.leverMax)
+  const lg = glbGeo(Lv, v => { glbP(v); v.y += GLBM.yl; v.sub(piv); }), LP = lg.attributes.position, rc = GV3(0, 0, 0), t = GV3(0, 0, 0); let rn = 0;
+  for (let i = 0; i < LP.count; i++) { t.fromBufferAttribute(LP, i); if (t.z > 0.07) { rc.add(t); rn++; } } rc.divideScalar(rn || 1);   // the finger loop's centre (lever space)
+  glbMesh(lg, RFL.lever, mt).name = 'LEVER_GLB'; RFL.levC = rc; RFL.levC.x = 0; GDEF.rlev.c.copy(rc); GDEF.rlev.pc.copy(rc).y -= 0.03;
+  const tp = RFL.trig.position; glbMesh(glbGeo(Tg, v => { glbP(v); v.y += 0.01; v.sub(tp); }), RFL.trig, mt);   // the blade, on its pin (tucked 1 cm into the receiver floor)
   HUNT.skin = true;
 }
 const RND_G = (() => { const gs = [['c', 0.0058, 0.026, 8, 0, 0, 0.004, 0xc9a040, Math.PI / 2], ['c', 0.0062, 0.0015, 8, 0, 0, 0.0175, 0xb08a30, Math.PI / 2], ['c', 0.0052, 0.009, 8, 0, 0, -0.0135, 0x8a8a8e, Math.PI / 2]].map(partGeo);
@@ -9285,6 +9279,7 @@ function rflBackHint(vrOn) {   // a tick in the hand when it reaches the slung r
     if ((vrOn || HANDS.force) && g.userData.src && mode === 'foot' && RFL.place === 'back' && !huntHold(g) && RFL.hand !== g) { g.updateWorldMatrix(true, false); on = rflBackReach(g.getWorldPosition(_rp2)); }
     if (on && !was) HX.pulse(g, 0.3, 18, 'ui'); g.userData.backIn = on; }
 }
+const _lv0 = GV3(0, -0.032, 0.188);   // the v0.44 loop in lever space (until the model's own loop centre is known: RFL.levC)
 function rflGrab(g, p) {
   if (!OWN.r) return false;   // v1.18.0
   if (!RFL.g || mode !== 'foot') return false;
@@ -9292,7 +9287,7 @@ function rflGrab(g, p) {
   if (!RFL.round.has(g) && RFL.place === 'vr' && p.distanceTo(rflPouch(_rp2)) < GUN.pouchR) return rflTakeRound(g);   // v0.77.1 the pouch first: loading, the rifle is often held low across the belt
   if (RFL.place === 'vr' && RFL.free) { if (RFL.g.worldToLocal(_rp2.copy(p)).distanceTo(RIFLE_POSES.primary.c) < GUN.stockR) { RFL.sup = RFL.hand; RFL.hand = g; RFL.free = false; RFL.prev.copy(p); tick(g); return true; } return false; }   // v0.77.6 held by the forend alone: a hand that grabs the stock zone takes the stock
   if (RFL.place === 'vr') { RFL.g.updateMatrixWorld(true);   // v0.84.4 (v0.44) the other hand: on the lever loop it works the lever, near the forend it steadies the rifle
-    if (!RFL.levHand && RFL.lever.localToWorld(_rp2.set(0, -0.032, 0.188)).distanceTo(p) < 0.07) { RFL.levHand = g; RFL.levFree = false; RFL.levGrab0 = rflHandAngle(p) - RFL.levA * GUN.leverMax; tick(g); return true; }
+    if (!RFL.levHand && RFL.lever.localToWorld(_rp2.copy(RFL.levC || _lv0)).distanceTo(p) < 0.07) { RFL.levHand = g; RFL.levFree = false; RFL.levGrab0 = rflHandAngle(p) - RFL.levA * GUN.leverMax; tick(g); return true; }
     if (RFL.g.localToWorld(_rp2.copy(RF.fore)).distanceTo(p) < 0.3) { RFL.sup = g; RFL.free = false; tick(g); return true; } return false; }   // v0.77.1 the other hand anywhere on it: always the one forend grip (the lever is B / Y or a flick)
   if (RFL.place !== 'vr' && RFL.place !== 'desk' && (RFL.place === 'back' ? rflBackReach(p) : rflDistTo(p) < GUN.grabR + (RFL.place === 'cub' && mode === 'foot' ? GUN.cubR : 0))) {   // pick it up (rack, ground, your back; any part): this hand takes the wrist
     const was = RFL.place; RFL.g.updateWorldMatrix(true, false); RFL.g.matrixWorld.decompose(RFL.baseP, RFL.baseQ, _hbV); RFL.free = false; rflPut('vr'); RFL.hand = g; RFL.prev.copy(p); RFL.stockF = RFL.stockW = RFL.stockFv = 0; sfx('pick'); HX.pulse(g, 0.5, 30, 'rifle');   // v0.67: it flies into the hand from where it was
@@ -10860,7 +10855,7 @@ setTimeout(function huntAssets(tries = 3) {   // the rifle + deer models: after 
     try { rflBuild44(); } catch (e) { HUNT.err.push('rifle: ' + e); console.warn('rifle model', e); }   // v0.84.4 the v0.44 model, built here (no file)
     if (GEAR.shopRifle) GEAR.shopRifle();   // v1.31.84 the store rack uses this model
     if (location.protocol === 'file:') { HUNT.err.push('file:// - models skipped'); HUNT.deerFail = true; return; }   // v1.09.1 the v0.44 rifle (built above) stays; no deer
-    L.load('assets/lever-rifle.glb', g => { try { if (RFL.g) rflSkin(g.scene); if (GEAR.shopRifle) GEAR.shopRifle(); } catch (e) { HUNT.err.push('rifle skin: ' + e); console.warn('rifle skin', e); } }, undefined, e => HUNT.err.push('rifle skin: ' + (e?.message || e)));   // v0.85 its look on top
+    L.load('assets/winchester.glb', g => { try { if (RFL.g) rflSkin(g.scene); if (GEAR.shopRifle) GEAR.shopRifle(); } catch (e) { HUNT.err.push('rifle skin: ' + e); console.warn('rifle skin', e); } }, undefined, e => HUNT.err.push('rifle skin: ' + (e?.message || e)));   // v0.85 its look on top
     for (const sp of ['deer', 'stag']) L.load('assets/animals/' + DSP[sp].file + '.glb', g => { try { deerSrc(sp, g); } catch (e) { HUNT.err.push(sp + ': ' + e); console.warn(sp + ' model', e); } }, undefined, e => { HUNT.err.push(sp + ': ' + (e?.message || e)); if (!HUNT.deerFail) { HUNT.deerFail = true; console.warn('deer models did not load - no deer this session'); } });
   }).catch(e => { if (--tries > 0) return setTimeout(() => huntAssets(tries), 1000); HUNT.err.push(String(e)); });
 }, 400);

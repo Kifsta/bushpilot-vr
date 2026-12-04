@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.100 – Round 9: a new low-poly 1892 carbine replaces the Winchester
+
+Neil: "Do you think we can replace the new Winchester model?" (and "very stubby": long barrel, slim stock). No story restart; no new save keys.
+
+- **Model:** `assets/winchester.glb` (4,273 triangles, one 1K colour map, 228 KB), generated from Neil's liked low-poly reference (Prism 3.1 image-to-3D, then Smart Low Poly), replaces `assets/lever-rifle.glb` everywhere: the store shelf, slung on your back, Irma's table, in the hand and on the cabin / Cub racks all clone the one in-game rifle.
+- **Proportions:** mapped into the existing rifle space piece by piece, so every v0.44 point stays put: muzzle -0.705 m, butt +0.33 m (1.035 m overall), the trigger and loop where they were, the support hand under the forend. The barrel and tube section is stretched (about 1.18x) so the barrel runs about 60 % of the length, the receiver is tightened, and the stock is slimmed (about 30 % narrower, 35 % shallower at the butt).
+- **Lever:** the guard and finger loop are cut free of the receiver as their own part, pivoting on the top of the guard's front arm (the lever's front), through the existing 0.9 rad lever stroke. B / Y (the existing lever cycle) works it; the trigger hand rides the loop down and back, attached the whole way. The trigger blade is its own part on the existing trigger pin. The loop's grab zone moves to the new loop centre. The hammer is not animated (it is part of the body).
+- **Unchanged:** the hand holds and Pose Lab poses (handsexact hash identical), the wrist curl box, bolt / gate / round, sights zero, aiming, recoil, save keys.
+- The old `lever-rifle.glb` is removed; CREDITS updated.
+
 ## v1.31.99 – Round 8: close trees no longer flicker or pop as you move
 
 Neil (r8 tutorial item 2): "Trees are still flickering up close." No story restart; no new save keys.
