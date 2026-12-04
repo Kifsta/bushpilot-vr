@@ -3,6 +3,19 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.89 – Round 7: the pack is a 3D grid (10 x 15 x 4 cubes); items go in over your shoulder
+
+Neil (round 7): "Should we make it a 3d grid based system ... each item takes up a certain amount of cubes ... The player can place an item over their shoulder and if there's space in the bag, it will be added." No story restart; no new save keys (the same `pack.it` / `pack.ip` / `pk2`). Old saves migrate on load.
+
+- **The grid (`PKG`):** 3.3 cm cubes, 10 wide x 15 tall x 4 deep = 600, filling the pack's inner box (0.35 x 0.51 x 0.13 m). Neil's 4 x 10 x 20 suggestion was the right shape. 20 long at this cube size would be 0.66 m, taller than the bag, and bigger cubes would round small things (a jerky packet, a bar) up to far more room than they take. The 4-deep axis is the bag's real 13 cm depth.
+- **Footprints:** each side of an item = whole cubes, rounded up (a side up to a quarter cube over still rounds down), e.g. beans 3x3x3, tarp 8x3x3, first aid 5x4x3, canteen 3x6x3, rope laid on its side 5x5x2, jerky 3x5x1, scope 9x2x2. Turns are quarter turns (ry 0 / 90) and upright or on its side, so the box test, the auto-place and the drawing are all on the cubes (`pkxExtS`, `pkxAtC`, `pkxPlaceP`, `pkxAuto`, rewritten in place).
+- **Placing by hand (open pack):** the item snaps to the cubes nearest your hand. Clipping another item, it moves to the nearest free block within 1 cube, else NO ROOM THERE and it stays in your hand (as before). The green fits tint uses the same test.
+- **Over the shoulder (new, VR, pack worn):** let go of a pack item behind your shoulder (the same zones you reach for the pack) and it goes into the first free cubes (lowest, then back, then left; upright first, else on its side). No room: a strong buzz, "NO ROOM IN THE PACK FOR THE ... (n % FULL)", and it stays in your hand. Belt and chest slots still come first.
+- **Auto-place order:** when several items are placed at once (a load, a repack) the biggest go first.
+- **% FULL** is cubes in use / 600.
+- **Migration:** a saved layout that is already on the cubes loads exactly. An older free-form layout is repacked onto the grid (biggest first). Anything that no longer fits is taken out of the pack and dropped by the cot in the cabin (on load) or at your feet (in play), with a line saying what and where (also in the boot log). Nothing is lost.
+- The open-pack black bars stay gone (v1.31.84).
+
 ## v1.31.88 – Round 7: the Dry Fork store on shelves (food, hunting, fishing, outfitting); Irma is the postmaster
 
 Neil (round 7): "Shelves for food, hunting gear, fishing gear and other items ... price tag and label ... grip to pick up with a description, trigger to buy ... move Irma to the other side of the store, she's the postmaster." No story restart; no new save keys (pack items bought go through the existing pack save, gear and tackle through their own flags).
