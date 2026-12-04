@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.81 – Round 6: sky cover polish (overcast greyer, only visible clouds drawn)
+
+- The overcast deck is a darker grey and the storm towers darker still, so the bright sun-lit slivers that showed in light overcast are gone.
+- Only the clouds that are showing are drawn: the 220 deck clouds are ordered by cover threshold and the mesh draws just the prefix that is up (`im.count`). A clear or scattered sky draws 64-89 clouds (as many triangles as before v1.31.80); overcast and storm draw all 284.
+- Measured (swiftshader, 960x540, same view): triangles clear 397 k before / 399 k after, scattered 402 k / 409 k, overcast 416 k / 501 k, rain 418 k / 505 k, storm 420 k / 506 k; draw calls identical (all clouds stay one instanced draw). The cloud update (twice a second) costs 0.07 - 0.47 ms, nothing per frame.
+- No story restart; no new save keys.
+
 ## v1.31.80 – Round 6: the sky now shows the weather (cloud cover, storm cells, lightning from them)
 
 Neil (round 6, item 2): "there was a thunderstorm but on only a few clouds about and mostly clear skies." No story restart; no new save keys (the cover rides in the existing weather `P` array; a save from before it loads at the state's own cover).

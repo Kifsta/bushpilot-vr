@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.80';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.81';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -4471,11 +4471,13 @@ const CLOUDS = (() => {
   // 220 flat grey deck clouds fill in broken / overcast, and 6 tall dark cumulonimbus cells (cb) grow with the storm channel and are where the lightning comes from. Own seed: the layout above is unchanged.
   { let s2 = 31337; const q = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
     for (const c of list) c.th = c.cap ? 0.3 + 0.2 * q() : 0.45 * q();
-    for (let i = 0; i < 220; i++) { const w = 700 + q() * 800; list.push({ x: (q() - 0.5) * 9600, y: 690 + q() * 120, z: (q() - 0.5) * 9600, sx: w, sy: w * (0.12 + q() * 0.1), sz: w * (0.6 + q() * 0.3), ry: q() * 6.3, th: 0.4 + 0.5 * q(), deck: true }); }
-    for (let i = 0; i < 6; i++) list.push({ x: 0, y: 640, z: 0, sx: 520 + q() * 260, sy: 430 + q() * 140, sz: 480 + q() * 240, ry: q() * 6.3, th: 9, cb: true, on: 0, k: 0, wx: 0, wy: 0, wz: 0 }); }
+    const D = []; for (let i = 0; i < 220; i++) { const w = 700 + q() * 800; D.push({ x: (q() - 0.5) * 9600, y: 690 + q() * 120, z: (q() - 0.5) * 9600, sx: w, sy: w * (0.12 + q() * 0.1), sz: w * (0.6 + q() * 0.3), ry: q() * 6.3, th: 0.4 + 0.5 * q(), deck: true }); }
+    for (let i = 0; i < 6; i++) list.push({ x: 0, y: 640, z: 0, sx: 520 + q() * 260, sy: 430 + q() * 140, sz: 480 + q() * 240, ry: q() * 6.3, th: 9, cb: true, on: 0, k: 0, wx: 0, wy: 0, wz: 0 });
+    D.sort((a, b) => a.th - b.th); for (const c of D) list.push(c); }   // order: cumulus + caps, the 6 storm cells, then the deck lowest threshold first (so the ones showing are always a prefix: only those are drawn, im.count)
   const im = new THREE.InstancedMesh(geo, m, list.length); im.frustumCulled = false; im.renderOrder = 2; im.userData.noCast = true; scene.add(im);   // v0.89 noCast: 1 km up, never inside the 400 m shadow camera (the shadow pass drew all 58 anyway)
   const W = { x: 2.2, z: -1.1 }, HALF = 4800;          // gentle drift (m/s); valley clouds wrap round the map, caps stay on their peaks
-  const upd = (t) => list.forEach((c, i) => {
+  const nBase = list.findIndex(c => c.deck);
+  const upd = (t) => { list.forEach((c, i) => {
     const ST = st; let k = c.cb ? (c.on ? (ST.storm - 0.12) / 0.5 : 0) : (ST.cov - c.th) / 0.18; k = k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k); c.k = k;
     let x = c.x, z = c.z; if (!c.cap) { x = ((c.x + W.x * t + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF; z = ((c.z + W.z * t + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF; }
     else x += Math.sin(t * 0.01 + i) * 30;
@@ -4486,8 +4488,9 @@ const CLOUDS = (() => {
       c.fy = c.fy === undefined || fl > c.fy ? fl : c.fy + (fl - c.fy) * 0.1; y = Math.max(y, c.fy); }   // up at once, down slowly (no bobbing)
     if (c.cb) { c.wx = x; c.wy = y; c.wz = z; }
     _m4.compose(_v.set(x, y, z), _q.setFromAxisAngle(_up, c.ry), _s.set(sx, sy, sz)); im.setMatrixAt(i, _m4); });
+    let n = nBase; for (let i = nBase; i < list.length; i++) if (list[i].k > 0) n = i + 1; im.count = n; };   // only the deck clouds that are showing are drawn
   const st = { dy: 0, cov: 0.16, storm: 0, cellOn: false, ct: 0 };   // v0.75 the weather lowers the valley cloud deck
-  { const g = new THREE.Color(); list.forEach((c, i) => im.setColorAt(i, g.setScalar(c.cb ? 0.5 : c.deck ? 0.82 : 1))); }   // the deck is a shade greyer than the white cumulus, the storm towers dark
+  { const g = new THREE.Color(); list.forEach((c, i) => im.setColorAt(i, g.setScalar(c.cb ? 0.45 : c.deck ? 0.66 : 1))); }   // the deck is a shade greyer than the white cumulus, the storm towers dark
   const cells = list.filter(c => c.cb);
   upd(0); let T = 0, acc = 1;
   return { im, list, st, cells, place(c, x, z) { c.x = x - W.x * T; c.z = z - W.z * T; c.fy = undefined; c.on = 1; }, tick(dt) { T += dt; if ((acc += dt) > 0.5) { acc = 0; upd(T); im.instanceMatrix.needsUpdate = true; } } };
