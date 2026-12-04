@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.68 – Round 5 G4: foveated rendering now applies on Quest
+
+Neil (round 5, G4). No restart; no new save keys.
+
+- **What was wrong:** on Quest Browser, three.js r160 draws through a WebXR projection layer. Because it gives that layer its own depth texture, three switches off the render-to-texture (multisampled_render_to_texture) path, renders into its own 4x MSAA buffer and then copies the result into the layer's texture. The Foveation setting was passed on (`fixedFoveation` was set on the layer), but nothing was ever drawn into the foveated texture directly, so it had no effect.
+- **Fix:** Quest now uses the classic `XRWebGLLayer`, as PC Link already did since v1.10.6. three draws straight into it (the browser's own MSAA), and its `fixedFoveation` is the one the Foveation setting and auto quality drive. It also drops a full-screen copy each frame. `?xrlayers` brings the projection layer back.
+- At VR start the boot log now says which layer was granted, its size and the foveation it reports (for example "XR layer: GL layer 3664x1920, fixed foveation 1.00 (asked 1)"). The Settings perf line already shows the same.
+
 ## v1.31.67 – Round 5 G1 + G5: cockpit guard for the knobs; tree flicker (far forest edges, sub-pixel fade dither, LOD overlap, per-eye fades)
 
 Neil (round 5, G1 and G5). No restart; no new save keys.
