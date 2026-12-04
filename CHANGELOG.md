@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.97 – Round 8: no more falling through the Cub's wheel when you look around
+
+Neil (r8 bug): "Standing on the wheel while refuelling and looking around, I fall through it, then pop back on when I look at the fuel port." No story restart; no new save keys.
+
+- **Cause:** the "what am I standing on" test used the point under your EYES, and the tyre top is only a 20 cm circle. Your eyes sit about 9 cm in front of your neck, so turning your head swung the test point across the circle (and leaning a little did the rest): the support was lost, you dropped to the step 33 cm lower, and looking back at the port brought it back.
+- **Fix:** the test point is now your neck (the eye point 9 cm back along the way you face), so it does not move when you only turn your head, and once you are on a step or the tyre you keep it out to 24 cm beyond the edge (leaning for a cap). Walking or leaning well off still steps you down. Same for the steps. The ground and the float deck are untouched.
+- New QA `q47` (a full head turn on the tyre, a lean, a step-off; fails on v1.31.96).
+
 ## v1.31.96 – Round 8: an eased crouch in the headset, and the shoulder stow zones follow you down
 
 Neil (r8 tutorial 5, 6). No story restart; no new save keys.
