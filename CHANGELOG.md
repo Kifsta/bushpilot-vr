@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.108 – The rifle is rebuilt from Neil's 1892 carbine photo
+
+Neil picked the reference image for the Winchester (the three-quarter, walnut and blued steel 1892 carbine): the old blocky model is replaced. No story restart; no new save keys; the hold frames (`rifle`, `rifleSup`, `rlev`) are unchanged.
+
+- **New model** (`assets/winchester.glb`, 318 KB): one 3D AI Studio Meshy 7.1 low-poly image-to-3D generation from the reference (20 credits, one try), decimated locally to **5,114 triangles** (body 3,662, lever 1,248, trigger 204) with one 1K colour map; split into Body, Lever and Trigger. About 1.0 m overall: slim round barrel over the tube magazine, barrel band, buckhorn rear sight and front blade, side loading gate, hammer, straight walnut stock with a crescent buttplate, the guard ring and the long finger loop.
+- **Fitted to the old rifle frame:** 1.05x, so the muzzle sits at 0.68 m, the front bead on `RF.bead`, the rear sight on `RF.notch`, the receiver and trigger where the v0.44 ones were, the loop under the grip and the buttplate on `RF.butt`. Holds, grabs and the Pose Lab frames are untouched.
+- **Lever:** pivots at the front of the guard ring (was the receiver front); the stroke at the loop is 9 cm (`GUN.leverMax` 0.9 -> 0.74 rad); the trigger hand still rides the loop through the whole swing. The trigger blade pivots on the top of its hook.
+- **Gate:** the old brass gate box is gone (the mesh has its own gate); `RF.gate` moved onto it (y 0.002 -> 0.022, x 0.019 -> 0.0145) so rounds go in where the gate is. The muzzle point and sight line follow the mesh (`RF.muz`, `RF.notch`).
+- The code-side slimming from v1.31.104 is dropped (the mesh has real proportions). The rifle clones (Irma's table, the store rack, the back sling, the shop shelf) follow automatically; the one by Irma's pack is re-centred on its length.
+- Not refreshed: the Pose Lab viewer mesh (`posetool/items.glb`) still shows the old rifle; the frames match.
+- QA: standalone side / three-quarter / lever open, two-hand hold, lever hand at 0 / 50 / 100%, back sling, store rack, Irma's table and a side-by-side with the reference (`r10-gun-*`); the physics, W&B, lint (139), hands-exact and tutorial (q40) checks pass.
+
 ## v1.31.107 – The hunting knife's edge faces down in the hand
 
 Neil: the new knife sat upside down in the saved hold (the edge faced the thumb). No story restart; no new save keys.
