@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.61 – Tutorial round 4, items 1 + 3: the cabin radio on the desk, the guide on the right hip, the Cub's radio from the hangar, a flush com box
+
+Neil (round 4, items 1 and 3). No restart; no new save keys (tutorial state stays in STORY.said.tut).
+
+- **Cabin radio.** Now built like the Cub's set: a com box (amber dial, two knobs, mic jack) and a hand mic with a red press-to-talk. A coiled cord joins the two. It sits on the **desk** under the west window, not the shelf. Its subtitles float just above it.
+- **Guide holstered.** Chapter D now ends when the Field Guide is closed and put in its holder on the **right hip** (VR: close it, hold it at your right hip and let go; desktop: L). A glow marks the holder. Two pages read is no longer the end.
+- **Pete and the Cub's radio.** Pete's cabin call adds: "There's a COM radio for the Cub on the hangar bench, too. Bolt it into her panel so I can talk to you in the air - I'll help you down when you land." The part to fit now always waits on the **hangar bench**. The cabin set stays on the desk.
+- **Flush com box.** The Cub's COM radio sits 7.9 cm further back, so its faceplate is flush with the panel face.
+
 ## v1.31.60 – Tutorial round 4, item 9: the eagle by binoculars, the fox's spruce wood, shoot to scare
 
 Neil (round 4, item 9). No restart; no new save keys (tutorial state stays in STORY.said.tut).
