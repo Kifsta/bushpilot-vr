@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.110';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.111';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -9977,7 +9977,7 @@ const SHF_PK = [   // the new pack things: kind, $, unit, shelf, along the unit 
   ['firstaid', 25, 'gen', 2, 0, 'First aid kit. Hurt? Pull the trigger with it in your hand: +40 health over 5 s. One use.'],
   ['flare', 15, 'gen', 2, 0.6, 'Signal flare. After a crash, pull the trigger to fire it so a rancher sees you. One use.'],
   ['torch', 12, 'gen', 1, -0.45, 'Flashlight. The trigger turns it on and off. Fits a chest holder.'],
-  ['cigs', 6, 'gen', 1, 0.4, 'Cigarettes + a lighter. Raise the pack to your mouth for a smoke: a little less tired. Ten a pack.'],
+  ['cigs', 6, 'gen', 1, 0.4, 'Cigarettes + a lighter. Raise the pack to your mouth to light one, then raise your hand to draw: the tip glows, a little smoke, and it burns down in about a minute. A little less tired. Ten a pack.'],
   ['tarp', 20, 'gen', 0, 0, 'Tarp. Pull the trigger to string it up and rest under it anywhere (up to 4 h).']];
 const SHF_AT = { r: ['hunt', 1, 0], b: ['hunt', 2, -0.5], a: ['hunt', 2, 0.42], rodL: ['fish', 2, 0], reel: ['fish', 1, -0.65], l8: ['fish', 1, -0.28], spoon: ['fish', 1, 0.08], spinner: ['fish', 1, 0.36], bait: ['fish', 1, 0.66], bobber: ['fish', 0, -0.45], creel: ['fish', 0, 0.35] };
 const SHF_TXT = { r: ['WINCHESTER .44-40', 'Lever-action rifle in .44-40: six in the tube, one in the chamber. Once it is yours it is slung on your back (reach over your right shoulder).'],
@@ -19655,7 +19655,7 @@ function survMouthK(k) { return k === 'beans' || k === 'bar' || k === 'cigs'; } 
 function survMouth(i, k) { return survReady ? SURV.mouth(i, k) : false; }
 const SURV = (() => {
   const R = { water: 3.6, foodGame: 5, foodNet: 3.6, fatDay: 3.2, fatNight: 4.6, regen: 3, starve: 3, floor: 10, lethal: false, outH: 8,
-    sleepFat: 12.5, sleepFood: 1.5, sleepWater: 1.8, sleepHp: 4, tarpQ: 0.6, tarpMax: 4, cotMax: 10, drink: 25, sip: 0.25, cant: 1.0, kitHp: 40, kitS: 5, cigFat: 6, cigN: 10 };
+    sleepFat: 12.5, sleepFood: 1.5, sleepWater: 1.8, sleepHp: 4, tarpQ: 0.6, tarpMax: 4, cotMax: 10, drink: 25, sip: 0.25, cant: 1.0, kitHp: 40, kitS: 5, cigFat: 6, cigN: 10, cigT: 60 };
   const CRIT = { food: 10, water: 10, fatigue: 90, health: 25 };
   const FOOD = { jerky: 15, beans: 30, bar: 12 };
   const S = new Float64Array(40);   // 0 water, 1 fatigue, 2 health, 3 canteen L, 4 clock prev (h, -1 none), 5 heal left, 6 heal rate/s, 7 smoke t, 8 puff t, 9 sleep phase,
@@ -19666,6 +19666,7 @@ const SURV = (() => {
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
   const TQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), TP = new THREE.Vector3(0, -0.018, -0.035);   // the flashlight in the fist, lens forward (grip -z)
   const SMK = { a0: 0.32, life: 3.2, s0: 0.06, s1: 0.4, out: 1.3, up: 0.12, rnd: 0.08, drag: 1.3 };   // a breath of smoke (the game's puff() sprites; they fade in from 0.3 m off your eyes)
+  const CIG = { F: null, D: null, L: null, em: null, gl: null, st: 0, pf: 0, mt: 0, wt: 0, was: false, o: { a0: 0.16, life: 2.6, s0: 0.01, s1: 0.1, out: 0, up: 0.1, rnd: 0.02, drag: 1.5 } };   // v1.31.110 the lit cigarette (not saved)
   const SPK = { v: new THREE.Vector3(0, 0.25, 0), rnd: 0.25, s0: 0.006, s1: 0.003, life: 0.35, drag: 1, grav: -0.3, spin: 10 };
   const clampv = (x, a, b) => (x < a ? a : x > b ? b : x);
   const KQ = [null]; for (let j = 0; j <= 300; j++) KQ.push(j / 100);   // vignette strengths 0..3 by 0.01, boxed once (a generic array: a read hands out the same number, no new one per frame)
@@ -19724,10 +19725,16 @@ const SURV = (() => {
     const cy = groundY(CRATE.x, CRATE.z), D = 0x7a5a32, K = 0x5a4024, Q = [['b', 0.62, 0.42, 0.44, 0, 0.21, 0, D], ['b', 0.64, 0.04, 0.46, 0, 0.1, 0, K], ['b', 0.64, 0.04, 0.46, 0, 0.32, 0, K]];   // v1.31.84 empty crate: food, first aid and flares used to sit on top
     // v1.31.84 nothing sits on the crate (food is at Irma's; jerky is on the cabin bench)
     const cr = new THREE.Mesh(mk(Q), ITEM_VM); cr.position.set(CRATE.x, cy, CRATE.z); cr.rotation.y = CRATE.ry; cr.name = 'SURV_CRATE'; cr.castShadow = cr.receiveShadow = true; scene.add(cr); CRATE.y = cy; CRATE.m = cr;
-    // a lit cigarette (between the fingers, in front of the pack in that hand) for the hand batch while smoking
-    const ca = -(Math.PI / 2 - 0.2), cz = -0.078, cgy = 0.03;   // out of the front of the fist, tipped up a little
-    const g = mk([['c', 0.0045, 0.075, 6, 0, cgy, cz, 0xf0eee6, ca, 0, 0], ['c', 0.0048, 0.007, 6, 0, cgy + 0.0405 * Math.sin(0.2), cz - 0.0405 * Math.cos(0.2), 0xff6a1a, ca, 0, 0]]);
-    PK.KG._cig = { p: g.attributes.position.array.slice(), n: g.attributes.normal.array.slice(), c: g.attributes.color.array.slice(), cnt: g.attributes.position.count }; g.dispose(); }
+    // a lit cigarette (between the fingers, in front of the pack in that hand) for the hand batch while smoking: six lengths (v1.31.110), it burns down; the filter end stays put
+    const ca = -(Math.PI / 2 - 0.2), cz = -0.078, cgy = 0.03, CD = [0, Math.sin(0.2), -Math.cos(0.2)];   // out of the front of the fist, tipped up a little; CD = the cigarette's axis, filter to tip
+    const CF = [0, cgy - 0.0375 * CD[1], cz - 0.0375 * CD[2]];   // the filter end (fixed)
+    CIG.F = CF; CIG.D = CD; CIG.L = [];
+    for (let st = 0; st < 6; st++) { const L = 0.075 * (1 - st * 0.14), at = d => [CF[0], CF[1] + CD[1] * d, CF[2] + CD[2] * d];
+      const seg = (a, b, r, col) => { const m = at((a + b) / 2); return ['c', r, b - a, 6, m[0], m[1], m[2], col, ca, 0, 0]; };
+      const g = mk([seg(0, 0.016, 0.0046, 0xd8a458), seg(0.016, L - 0.004, 0.0045, 0xf0eee6), seg(L - 0.004, L, 0.0044, 0x8a847a)]);
+      PK.KG['_cig' + st] = { p: g.attributes.position.array.slice(), n: g.attributes.normal.array.slice(), c: g.attributes.color.array.slice(), cnt: g.attributes.position.count }; g.dispose(); CIG.L.push(L); }
+    const em = new THREE.MeshBasicMaterial({ color: 0xff5a14, toneMapped: false }), gl = new THREE.MeshBasicMaterial({ color: 0xff7a20, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false });
+    CIG.em = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 6, 4), em); CIG.gl = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 10, 6), gl); CIG.em.name = 'SURV_EMBER'; CIG.gl.name = 'SURV_EMBERGLOW'; CIG.em.frustumCulled = CIG.gl.frustumCulled = false; CIG.em.visible = CIG.gl.visible = false; CIG.gl.renderOrder = 5; }
   // ---------------- the wrist gauges: a canvas plate under the watch's MENU button ----------------
   const GC = document.createElement('canvas'); GC.width = 192; GC.height = 80; const gx = GC.getContext('2d');
   const GT = new THREE.CanvasTexture(GC); GT.colorSpace = THREE.SRGBColorSpace; GT.generateMipmaps = false; GT.minFilter = THREE.LinearFilter;
@@ -19784,11 +19791,26 @@ const SURV = (() => {
     if (k === 'cigs') {
       if (S[7] > 0) return true;
       if (S[13] < 1) S[13] = R.cigN;
-      S[13]--; S[7] = 10; S[8] = 1.4; S[21] = i; sfx('click'); PK.hm[i].getWorldPosition(v1); emit(5, v1, 0xffb030, SPK); HX.pulse(grips[i], 0.15, 12, 'ui');
+      S[13]--; S[7] = R.cigT; S[8] = 1.4; S[21] = i; CIG.st = 0; CIG.pf = 0; CIG.mt = 0; CIG.wt = 0.5; CIG.was = true; sfx('click'); PK.hm[i].getWorldPosition(v1); emit(5, v1, 0xffb030, SPK); HX.pulse(grips[i], 0.15, 12, 'ui');
       S[1] = clampv(S[1] - R.cigFat, 0, 100); cigDraw(i, true);
       say('A SMOKE - ' + (S[13] > 0 ? S[13] + ' LEFT IN THE PACK' : 'THE LAST ONE: THE PACK\'S EMPTY')); checks(); return true; }
     return false; }
-  function cigDraw(i, on) { const m = PK.hm[i], g = m.geometry; let n = pkWrite(g, 0, 'cigs', 0, 0, 0, 0); if (on) n = pkWrite(g, n, '_cig', 0, 0, 0, 0); pkDone(g, n); }
+  function cigDraw(i, on) { const m = PK.hm[i], g = m.geometry; let n = pkWrite(g, 0, 'cigs', 0, 0, 0, 0); if (on) n = pkWrite(g, n, '_cig' + CIG.st, 0, 0, 0, 0); pkDone(g, n);
+    for (const o of [CIG.em, CIG.gl]) { if (o.parent && o.parent !== m) o.parent.remove(o); if (on) { if (o.parent !== m) m.add(o); o.visible = true; } else o.visible = false; }
+    if (on) { const d = CIG.L[CIG.st]; for (const o of [CIG.em, CIG.gl]) o.position.set(CIG.F[0], CIG.F[1] + CIG.D[1] * (d + 0.001), CIG.F[2] + CIG.D[2] * (d + 0.001)); } }
+  function cigTick(dt, i) {   // the lit cigarette: dim ember + a thread of smoke; raise it to your mouth to draw (ember flares, a breath of smoke on the way out); it burns down
+    const m = PK.hm[i]; m.updateWorldMatrix(true, false); v1.set(CIG.F[0], CIG.F[1], CIG.F[2]).applyMatrix4(m.matrixWorld);   // the filter end
+    const inM = mouthAt(v1);
+    if (inM) { CIG.mt += dt; if (CIG.mt > 0.25) CIG.pf = Math.min(1, CIG.pf + dt * 2.5); if (!CIG.was) { CIG.was = true; HX.pulse(grips[i], 0.1, 15, 'ui'); } }
+    else { if (CIG.mt > 0.6) { camera.getWorldPosition(v2); camera.getWorldDirection(v3); v2.addScaledVector(v3, 0.28); v2.y -= 0.07; puff(3, v2, v3, SMK); }   // breathed out
+      CIG.mt = 0; CIG.was = false; CIG.pf = Math.max(0, CIG.pf - dt * 1.2); }
+    S[7] -= inM && CIG.pf > 0.5 ? dt * 1.8 : 0;   // a draw burns it faster
+    const burnt = 1 - S[7] / R.cigT, st = Math.min(5, Math.max(0, (burnt * 6) | 0));
+    if (st !== CIG.st) { CIG.st = st; cigDraw(i, true); }
+    const tw = 0.55 + 0.25 * Math.sin(S[23] * 7) + 0.2 * CIG.pf;   // S[23]: the gauge flash clock
+    CIG.em.material.color.setRGB(0.5 + 0.5 * Math.min(1, tw + CIG.pf * 0.4), 0.12 + 0.4 * CIG.pf, 0.03 + 0.12 * CIG.pf); CIG.gl.material.opacity = 0.14 + 0.5 * CIG.pf; CIG.gl.scale.setScalar(1 + 1.2 * CIG.pf); CIG.em.scale.setScalar(1 + 0.4 * CIG.pf);
+    if ((CIG.wt -= dt) <= 0) { CIG.wt = 0.9 + Math.random() * 0.6; CIG.em.getWorldPosition(v2); puff(1, v2, null, CIG.o); } }
+  function cigOut(i) { for (const o of [CIG.em, CIG.gl]) { if (o.parent) o.parent.remove(o); o.visible = false; } CIG.pf = CIG.mt = 0; }
   function trigger(i, k) {
     if (k === 'torch') { SP[4 + i] = SP[4 + i] ? 0 : 1; sfx('click'); HX.pulse(grips[i], 0.15, 10, 'ui'); return; }
     if (k === 'firstaid') { const h = getHp();
@@ -19798,7 +19820,7 @@ const SURV = (() => {
     if (k === 'flare') { const X = typeof CRX !== 'undefined' ? CRX : null;   // eslint-disable-line no-undef -- the V3 CRASH module's flare (optional): only answers during a minor crash
       if (X && typeof X.flareUse === 'function' && X.flareUse()) { consume(i); HX.pulse(grips[i], 0.5, 40, 'cargo'); } else { sfx('click'); say('SIGNAL FLARE - FOR AFTER A CRASH: FIRE IT SO A RANCHER SEES YOU'); } } }
   const HINT = { torch: 'FLASHLIGHT - TRIGGER: ON / OFF', firstaid: 'FIRST AID KIT - PULL THE TRIGGER TO USE IT', tarp: 'TARP - TRIGGER: REST UNDER IT (UP TO 4 H)',
-    beans: 'TIN OF BEANS - RAISE IT TO EAT', flare: 'SIGNAL FLARE - TRIGGER: FIRE IT (ONLY AFTER A CRASH)', bar: 'CHOCOLATE BAR - RAISE IT TO EAT', cigs: 'CIGARETTES - RAISE THE PACK TO YOUR MOUTH TO LIGHT ONE' };
+    beans: 'TIN OF BEANS - RAISE IT TO EAT', flare: 'SIGNAL FLARE - TRIGGER: FIRE IT (ONLY AFTER A CRASH)', bar: 'CHOCOLATE BAR - RAISE IT TO EAT', cigs: 'CIGARETTES - RAISE THE PACK TO YOUR MOUTH TO LIGHT ONE, RAISE IT AGAIN TO DRAW' };
   // ---------------- the grab: the cot's blanket, an item off the crate (after the game's own grab found nothing for that hand) ----------------
   function freeHand(i) { const g = grips[i]; return !PK.hk[i] && PK.g !== g && !pkBusy(g); }
   function nearCot(p, m) { const dx = p.x - COT.x, dz = p.z - COT.z; return Math.abs(dx) < COT.W / 2 + m && Math.abs(dz) < COT.L / 2 + m && p.y < COT.y + COT.H + 0.35 + m && p.y > COT.y - 0.1; }
@@ -19831,12 +19853,11 @@ const SURV = (() => {
     LIGHTS.torch = lit >= 0 || (S[16] > 0 && foot);
     if (foot && lit >= 0) { const m = PK.hm[lit]; m.updateWorldMatrix(true, false); v1.set(0, 0.09, 0).applyMatrix4(m.matrixWorld); v2.set(0, 1, 0).transformDirection(m.matrixWorld); torchAt(v1, v2); }
     else if (foot && S[16] > 0) { camera.getWorldPosition(v1); camera.getWorldDirection(v2); v1.y -= 0.25; torchAt(v1, v2); }
-    // a cigarette: smoke from the mouth every couple of seconds
+    // a cigarette (v1.31.110): glowing tip, a thread of smoke, a draw when it is at your mouth, burns down over R.cigT s
     if (S[7] > 0) { S[7] -= dt; const i = S[21] | 0;
-      if (PK.hk[i] !== 'cigs') S[7] = 0;
-      else if ((S[8] -= dt) <= 0) { S[8] = 2.2 + Math.random(); camera.getWorldPosition(v1); camera.getWorldDirection(v2); v1.addScaledVector(v2, 0.26); v1.y -= 0.07; puff(2, v1, v2, SMK);
-        PK.hm[i].getWorldPosition(v3); v3.y += 0.08; puff(1, v3, null, SMK); }
-      if (S[7] <= 0) { S[7] = 0; if (PK.hk[i] === 'cigs') { cigDraw(i, false); if (S[13] < 1) { consume(i); say('PACK EMPTY'); } } } }
+      if (PK.hk[i] !== 'cigs') { S[7] = 0; cigOut(i); }
+      else if (S[7] > 0) cigTick(dt, i);
+      if (S[7] <= 0 && PK.hk[i] === 'cigs') { S[7] = 0; cigDraw(i, false); cigOut(i); if (S[13] < 1) { consume(i); say('PACK EMPTY'); } } }
     // sleep phases + the vignette (the game's comfort ring, VIG: its own value is already applied this frame; ours only on top)
     let k = 0;
     if (S[9] > 0) { S[10] += dt;
@@ -19882,7 +19903,7 @@ const SURV = (() => {
     off(fn) { for (const L of [HOOK.crit, HOOK.dep, HOOK.sleep]) { const i = L.indexOf(fn); if (i >= 0) L.splice(i, 1); } },
     reset(o) { o = o || {}; setFood(o.food ?? 70); S[0] = clampv(o.water ?? 70, 0, 100); S[1] = clampv(o.fatigue ?? 20, 0, 100); if (typeof o.health === 'number') H.set(o.health);   // health is left to HEALTH (the crash module's wake sets it)
       if (o.canteen !== false) S[3] = R.cant; S[5] = S[7] = S[9] = S[12] = 0; SP[6] = SP[7] = 0; SP[8] = SP[9] = 0; S[4] = -1; checks(); saveSoon(); },
-    state() { return { food: food(), water: S[0], fatigue: S[1], health: getHp(), canteen: S[3], sleeping: S[9] > 0, torch: LIGHTS.torch, cigs: S[13] }; },
+    state() { return { food: food(), water: S[0], fatigue: S[1], health: getHp(), canteen: S[3], sleeping: S[9] > 0, torch: LIGHTS.torch, cigs: S[13], lit: S[7], cigStage: CIG.st, draw: CIG.pf, ember: CIG.em, glow: CIG.gl }; },
   };
   // ---------------- warm-up: the gauge plate, the vignette ring, the lit-by-the-flashlight variants of what is near you (PL / SL combinations) ----------------
   function prewarm() { const W = [GM, VIG.m, COT.m, CRATE.m, ...PK.hm, ...RIG.m, ...GLOVE.gm.filter(Boolean)], vis = W.map(o => o.visible), pv = PL.visible, sv = SL.visible;
@@ -20035,7 +20056,7 @@ const pkgQ = ry => { const q = Math.round(ry / (Math.PI / 2)); return q * Math.P
 const PKX_GAP = 0.003, PKX_NUDGE = 0.05, PKX_EPS = 1e-4, PKX_MAX = 64, PKX_TOL = 0.015;   // v1.14.0 TOL: m two items let go by hand may overlap   // m between items, the furthest a let-go item is nudged, tolerance, the most items
 const PKX_ROD = { p: [0.2, -0.49, 0.08], rz: -0.08, len: 0.45, r: 0.08, ext: [0.38, 0.76], tel: 0.35 };   // right side: butt, lean, telescoped length, grab radius, section travel, collapse s
 const PKX_RFL = { p: [-0.19, -0.16, 0.08], rz: 0.1, grab: 0.1, snap: 0.2 }; PKX_ROD.p[0] *= PKS.x; PKX_ROD.p[1] *= PKS.y; PKX_RFL.p[0] *= PKS.x; PKX_RFL.p[1] *= PKS.y;   /* v1.14.1 the side slots on the bigger pack */   // left side: the rifle's wrist, lean (muzzle out), grab radius, snap radius
-const PKX = { tol: 0, tint: new Float64Array(2), tk: new Float64Array(10), tc: new Float64Array(2), TINT: [0.36, 1.0, 0.45, 0.16], ik: [], hint: -1, pend: null, next: null, seed: null, seedK: null, rej: [false, false], rs: 0, rsL: 0, tel: 0, rodWas: '', clash: -1, ver: 0, verL: new Int32Array(2), L: new Float64Array(10),
+const PKX = { tol: 0, tint: new Float64Array(2), gx: new Float64Array(20), gs: new Int32Array(4), gk: ['', ''], gh: [], gg: null, tk: new Float64Array(10), tc: new Float64Array(2), TINT: [0.36, 1.0, 0.45, 0.16], TINR: [1.0, 0.3, 0.25, 0.2], ik: [], hint: -1, pend: null, next: null, seed: null, seedK: null, rej: [false, false], rs: 0, rsL: 0, tel: 0, rodWas: '', clash: -1, ver: 0, verL: new Int32Array(2), L: new Float64Array(10),
   OB: new Float64Array(6 * PKX_MAX), OI: new Int32Array(PKX_MAX), nb: 0, R: new Float64Array(5), E: new Float64Array(3), C: new Float64Array(6), P: new Float64Array(5), T: new Float64Array(5), XS: new Float64Array(2 * PKX_MAX + 2), YS: new Float64Array(2 * PKX_MAX + 2), ZS: new Float64Array(2 * PKX_MAX + 2),
   RM: new THREE.Matrix4(), M: new THREE.Matrix4(), V: GV3(0, 0, 0), W: GV3(0, 0, 0), U: GV3(0, 0, 0), S: GV3(0, 0, 0), Q: new THREE.Quaternion(), Q2: new THREE.Quaternion(), rodG: null, rodS: [] };
 PKX.RM.makeRotationZ(PKX_RFL.rz).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).setPosition(PKX_RFL.p[0], PKX_RFL.p[1], PKX_RFL.p[2]);   // rifle -z (muzzle) -> bag +y, its top -> bag +z
@@ -20144,16 +20165,44 @@ function pkgOverflow() {   // R7 items that did not fit the grid (an old save's 
   for (const [k, ld] of PKG.q.splice(0)) { const p = ld || mode !== 'foot' ? GV3(35.55, 0, -12.75) : playerPos().clone(); p.y = groundY(p.x, p.z) + (ld || mode !== 'foot' ? 1.0 : 0.3); pkDrop(k, p, GV3(0, 0, 0), 0); nm.push(PK_K[k][0]); }
   const t = 'NO ROOM IN THE PACK FOR ' + nm.join(', ') + ' - ' + (cab ? 'LEFT BY THE COT IN THE CABIN' : 'DROPPED AT YOUR FEET'); bootLog('pack grid: ' + t); say(t); saveSoon(); }
 function pkxFits(i) {   // would hand i's item go in where it is held now (same test as letting go there)
-  const g = grips[i], k = PK.hk[i], m = PK.hm[i]; if (!k || !m.visible || !pkOpenFor(g)) return false; m.getWorldPosition(PKX.W); if (slNear(PKX.W, false, k) >= 0 || !pkInOpening(PKX.W, 0.03)) return false;
+  const g = grips[i], k = PK.hk[i], m = PK.hm[i], GX = PKX.gx, go = i * 10; GX[go] = 0; if (!k || !m.visible || !pkOpenFor(g)) return false; m.getWorldPosition(PKX.W); if (slNear(PKX.W, false, k) >= 0 || !pkInOpening(PKX.W, 0.03)) return false;
   pkxPoseOf(m); const ry = PKX.R[3], tip = PKX.R[4], T = PKX.tk, o = i * 5;
-  if (PKX.tc[i] === PKX.ver + 1 && Math.abs(PKX.V.x - T[o]) < 0.005 && Math.abs(PKX.V.y - T[o + 1]) < 0.005 && Math.abs(PKX.V.z - T[o + 2]) < 0.005 && Math.abs(ry - T[o + 3]) < 0.05 && tip === T[o + 4]) return PKX.tint[i] > 0;
+  if (PKX.tc[i] === PKX.ver + 1 && Math.abs(PKX.V.x - T[o]) < 0.005 && Math.abs(PKX.V.y - T[o + 1]) < 0.005 && Math.abs(PKX.V.z - T[o + 2]) < 0.005 && Math.abs(ry - T[o + 3]) < 0.05 && tip === T[o + 4]) { GX[go] = GX[go + 8]; return GX[go + 1] > 0; }
   T[o] = PKX.V.x; T[o + 1] = PKX.V.y; T[o + 2] = PKX.V.z; T[o + 3] = ry; T[o + 4] = tip; PKX.tc[i] = PKX.ver + 1;
   pkxOthers(PK.it, PK.slot, -1); const P = PKX.P;   /* (as pkLetItem does: no pkxSync here) */ P[0] = PKX.V.x; P[1] = PKX.V.y; P[2] = PKX.V.z; P[3] = ry; P[4] = tip; PKX.tol = PKX_TOL; PKX.exact = 1; let fit = pkxPlaceP(k);
-  for (let w = 1; !fit && !PKX.exact && PKX.clash === -2 && w < 4; w++) { P[3] = ry + (w >> 1) * Math.PI / 2; P[4] = w & 1 ? 1 - tip : tip; fit = pkxPlaceP(k); } PKX.tol = 0; PKX.exact = 0; return fit; }
-function pkxTint(i, on) {   // the hand item's colours: its own (pkWrite's) or lerped a little toward green
-  const a = on ? 1 : 0; if (PKX.tint[i] === a) return; PKX.tint[i] = a; const k = PK.hk[i]; if (!k) return; const K = PK.KG[k], C = PK.hm[i].geometry.attributes.color, A = C.array, n = K.cnt * 3, G = PKX.TINT, t = on ? G[3] : 0;
+  for (let w = 1; !fit && !PKX.exact && PKX.clash === -2 && w < 4; w++) { P[3] = ry + (w >> 1) * Math.PI / 2; P[4] = w & 1 ? 1 - tip : tip; fit = pkxPlaceP(k); } PKX.tol = 0; PKX.exact = 0;
+  const E = pkxExtS(k, P), G = PKG, c = G.C, R = PKX.R;   // v1.31.110 the ghost box: where it would sit (snapped to the cubes), or the nearest box inside the grid, red
+  if (fit) { GX[go + 2] = R[0]; GX[go + 3] = R[1]; GX[go + 4] = R[2]; }
+  else { const ci = Math.min(Math.max(Math.round((PKX.V.x - E[0] - G.x0) / c), 0), G.nx - Math.round(2 * E[0] / c)), cj = Math.min(Math.max(Math.round((PKX.V.y - E[1] - G.y0) / c), 0), G.ny - Math.round(2 * E[1] / c)), ck = Math.min(Math.max(Math.round((PKX.V.z - E[2] - G.z0) / c), 0), G.nz - Math.round(2 * E[2] / c));
+    GX[go + 2] = G.x0 + ci * c + E[0]; GX[go + 3] = G.y0 + cj * c + E[1]; GX[go + 4] = G.z0 + ck * c + E[2]; }
+  GX[go + 5] = E[0]; GX[go + 6] = E[1]; GX[go + 7] = E[2]; GX[go + 1] = fit ? 1 : 0; GX[go] = GX[go + 8] = 1; return fit; }
+function pkxTint(i, on) {   // the hand item's colours: its own (pkWrite's), lerped a little toward green (fits) or red (v1.31.110: 2, no room)
+  const a = on === 2 ? 2 : on ? 1 : 0; if (PKX.tint[i] === a) return; PKX.tint[i] = a; const k = PK.hk[i]; if (!k) return; const K = PK.KG[k], C = PK.hm[i].geometry.attributes.color, A = C.array, n = K.cnt * 3, G = a === 2 ? PKX.TINR : PKX.TINT, t = a ? G[3] : 0;
   if (n > A.length) return; for (let j = 0; j < n; j += 3) { A[j] = K.c[j] + (G[0] - K.c[j]) * t; A[j + 1] = K.c[j + 1] + (G[1] - K.c[j + 1]) * t; A[j + 2] = K.c[j + 2] + (G[2] - K.c[j + 2]) * t; } C.needsUpdate = true; }
-function pkxTintTick() { if (PKG.q.length) pkgOverflow(); for (let i = 0; i < 2; i++) { if (!PK.hk[i]) { PKX.tint[i] = 0; continue; } pkxTint(i, mode === 'foot' && pkxFits(i)); } }
+function pkxShFit(i, k) {   // v1.31.110 over your shoulder with the pack on: is there a free spot (the same first-fit search pkPut uses)? cached per pack version + kind
+  const key = PKX.ver * 100 + PK.it.length + 1; if (PKX.gs[i] === key && PKX.gk[i] === k) return PKX.gs[i + 2] > 0; PKX.gs[i] = key; PKX.gk[i] = k; pkxOthers(PK.it, PK.slot, -1); const f = pkxAuto(k); PKX.gs[i + 2] = f ? 1 : 0; return f; }
+function pkxTintTick() { if (PKG.q.length) pkgOverflow(); let any = 0;
+  for (let i = 0; i < 2; i++) { const k = PK.hk[i]; if (!k) { PKX.tint[i] = 0; pkxGhost(i, 0); continue; }
+    if (mode !== 'foot') { pkxTint(i, false); pkxGhost(i, 0); continue; }
+    const fit = pkxFits(i), GX = PKX.gx;
+    if (PK.st === 'worn' && renderer.xr.isPresenting && !fit) { PK.hm[i].getWorldPosition(PKX.W); if (slNear(PKX.W, false, k) < 0 && (pkReach(PKX.W) || pkShoulder(PKX.W))) { pkxTint(i, pkxShFit(i, k) ? true : 2); pkxGhost(i, 0); continue; } }
+    if (fit) { pkxTint(i, true); pkxGhost(i, 1); any++; }
+    else if (GX[i * 10] > 0) { pkxTint(i, 2); pkxGhost(i, 2); any++; }
+    else { pkxTint(i, false); pkxGhost(i, 0); } }
+  if (PKX.gg) PKX.gg.visible = any > 0 && PK.mesh.visible; }
+function pkxGhostInit() {   // the ghost boxes (one per hand) + the faint grid (back wall, floor, left wall), children of the bag: built on first use
+  const G = PKG, c = G.C, W = G.nx * c, H = G.ny * c, D = G.nz * c, P = [], seg = (a, b) => P.push(...a, ...b);
+  for (let i = 0; i <= G.nx; i++) { seg([G.x0 + i * c, G.y0, G.z0], [G.x0 + i * c, G.y0 + H, G.z0]); seg([G.x0 + i * c, G.y0, G.z0], [G.x0 + i * c, G.y0, G.z0 + D]); }
+  for (let j = 0; j <= G.ny; j++) { seg([G.x0, G.y0 + j * c, G.z0], [G.x0 + W, G.y0 + j * c, G.z0]); seg([G.x0, G.y0 + j * c, G.z0], [G.x0, G.y0 + j * c, G.z0 + D]); }
+  for (let k = 0; k <= G.nz; k++) { seg([G.x0, G.y0, G.z0 + k * c], [G.x0 + W, G.y0, G.z0 + k * c]); seg([G.x0, G.y0, G.z0 + k * c], [G.x0, G.y0 + H, G.z0 + k * c]); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  PKX.gg = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x9fe8b0, transparent: true, opacity: 0.35, depthWrite: false })); PKX.gg.name = 'PKX_GRID'; PKX.gg.visible = false; PKX.gg.renderOrder = 4; PK.mesh.add(PKX.gg);
+  for (let i = 0; i < 2; i++) { const bm = new THREE.MeshBasicMaterial({ color: 0x40ff60, transparent: true, opacity: 0.3, depthWrite: false }), lm = new THREE.LineBasicMaterial({ color: 0x80ff98 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), bm), l = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), lm); b.add(l); b.visible = false; b.renderOrder = 5; b.name = 'PKX_GHOST' + i; b.userData.s = 0; PK.mesh.add(b); PKX.gh[i] = b; } }
+function pkxGhost(i, st) {   // st 0 hidden, 1 green (fits), 2 red (no room)
+  if (!PKX.gg) { if (!st) return; pkxGhostInit(); } const b = PKX.gh[i]; if (!st) { b.visible = false; return; }
+  const GX = PKX.gx, o = i * 10; b.visible = PK.mesh.visible; b.position.set(GX[o + 2], GX[o + 3], GX[o + 4]); b.scale.set(2 * GX[o + 5], 2 * GX[o + 6], 2 * GX[o + 7]);
+  if (b.userData.s !== st) { b.userData.s = st; b.material.color.setHex(st === 1 ? 0x40ff60 : 0xff4030); b.children[0].material.color.setHex(st === 1 ? 0x80ff98 : 0xff8070); PKX.gg.material.color.setHex(st === 1 ? 0x9fe8b0 : 0xffa090); } }
 pkTake = (orig => function (i, k) { PKX.tint[i] = 0; PKG.shRej[i] = false; return orig(i, k); })(pkTake);   // (pkTake writes the item's own colours)
 pkHold = (orig => function (g) { orig(g); say('PACK ' + Math.round(PK.lb) + ' LB - ' + PK.it.length + ' ITEMS - PUT THINGS IN ANYWHERE INSIDE, LET GO BY YOUR SHOULDER TO PUT IT ON'); })(pkHold);
 // ---- side slots ----

@@ -2,6 +2,9 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.111 – Cigarettes you can draw on and watch burn down; the pack grid shows where a thing fits (green) or not (red)
+
+Cigarettes: raise the pack to your mouth to light one (as before), then raise the hand with the cigarette to your mouth to draw: the tip flares to a bright glow and a breath of smoke comes out when it comes away. Between draws it glows dim with a thin thread of smoke, and it burns down over about a minute (six lengths; a draw burns it faster), then goes out. The pack's grip is unchanged (the lit cigarette is part of the held mesh; the ember and its glow are two small MeshBasic children of it). Pack grid: with the pack open on the ground, an item held inside the opening shows a translucent box snapped to the cubes where it would go, plus a faint grid on the back, floor and left walls of the bag: green with the item tinted green when it fits, red with a red tint when there is no room. With the pack on your back, an item held over your shoulder tints green (a free spot exists) or red (full). VR-only visuals; no gameplay change. No story restart; no new save keys.
 
 ## v1.31.110 – Tutorial: the eagle's floating text, the passenger door glow, one task on the board, the loading lesson, the outlanding lesson
 
