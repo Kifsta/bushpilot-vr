@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.113';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.114';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -4424,6 +4424,9 @@ function solidPush(c, r) {   // v0.34: on foot, the depot / checkpoint / lab wal
   return hit;
 }
 let _twT = 0;
+const TWS = { n: -1, k: 0, m: null };   // v1.31.114 r12 materials used by more than one mesh (rebuilt when the town list grows, else once a minute)
+function twShared(mat) { const n = TOWN_MESH.length; if (TWS.n !== n || ++TWS.k > 120) { TWS.n = n; TWS.k = 0; const c = new Map(); scene.traverse(o => { if (!o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) c.set(m, (c.get(m) || 0) + 1); });
+  TWS.m = new Set(); for (const [m, k] of c) if (k > 1) TWS.m.add(m); for (const e of CVL.list) { if (TWS.m.has(e.lam)) TWS.m.add(e.vl); if (TWS.m.has(e.vl)) TWS.m.add(e.lam); } } return TWS.m.has(mat); }
 function townTick(dt) {   // v1.25.0: towns/big sites 10 km (past the haze). Smaller dressing keeps its own far and fades in the last stretch so nothing pops.
   if ((_twT -= dt) > 0) return; _twT = 0.5; camera.getWorldPosition(_lcP);
   for (const t of TOWN_MESH) {
@@ -4431,6 +4434,7 @@ function townTick(dt) {   // v1.25.0: towns/big sites 10 km (past the haze). Sma
     if (d >= far) { t.m.visible = false; continue; }
     t.m.visible = true;
     const mat = t.m.material; if (!mat || Array.isArray(mat) || mat.userData.noFade) continue;
+    if (twShared(mat)) { if (mat.userData._tf) { mat.opacity = mat.userData._o0; mat.transparent = mat.userData._t0; mat.depthWrite = mat.userData._d0; mat.userData._tf = 0; } continue; }   // v1.31.114 r12 (Neil: the cockpit knobs, your harness and the folk fade in and out by place) a material other meshes use too (ITEM_VM: the store shelves and interiors share it with the knobs, harness, folk and items) is never faded: it pops at its far instead
     const band = far >= 5000 ? 1500 : Math.min(550, Math.max(250, far * 0.22));
     const a = d > far - band ? Math.max(0, (far - d) / band) : 1;
     if (a >= 0.999) { if (mat.userData._tf) { mat.opacity = mat.userData._o0; mat.transparent = mat.userData._t0; mat.depthWrite = mat.userData._d0; mat.userData._tf = 0; } }
@@ -13596,7 +13600,7 @@ const RAD_CALLS = [
   { id: 'paid', ask: 1, k: () => storyOwed() <= 0, L: () => [['VOSS', 'VALLEY CREDIT FOR ' + PILOT + ' MACRAE. NOTE 1147 IS PAID IN FULL. THE HANGAR IS YOURS.'], ['YOU', 'THANK YOU, MS VOSS.'], ['VOSS', 'DON\'T THANK ME. WALT WOULD HAVE... WELL. I\'LL BE UP ON THE MAIL PLANE - MEET ME AT WALT\'S BOARD IN THE HANGAR.']], then: () => storyLog('Eleanor Voss, on the radio: note 1147 is paid in full. The hangar is ours. She will meet me at Walt\'s board.') }];
 // ---- the radio voice: a band-passed buzz that talks in syllables, plus hiss ----
 function radVoice(who, dur) { SND.n.voice = (SND.n.voice || 0) + 1; if (!SND.ok) return; const A = actx, t = A.currentTime, [f0, sp] = RAD_VOX[who] || RAD_VOX.PETE;
-  const o = A.createOscillator(), b = A.createBiquadFilter(), b2 = A.createBiquadFilter(), g = A.createGain(), out = A.createGain(); o.type = 'sawtooth'; b.type = 'bandpass'; b.frequency.value = 1300; b.Q.value = 1.6; b2.type = 'highpass'; b2.frequency.value = 380; out.gain.value = 0.112;
+  const o = A.createOscillator(), b = A.createBiquadFilter(), b2 = A.createBiquadFilter(), g = A.createGain(), out = A.createGain(); o.type = 'sawtooth'; b.type = 'bandpass'; b.frequency.value = 1300; b.Q.value = 1.6; b2.type = 'highpass'; b2.frequency.value = 380; out.gain.value = 0.084;
   o.connect(b).connect(b2).connect(g).connect(out).connect(SND.fx); g.gain.setValueAtTime(0, t);
   let at = 0.05; while (at < dur - 0.1) { const len = (0.07 + Math.random() * 0.13) / sp, f = f0 * (0.85 + Math.random() * 0.4) * (1 - 0.12 * at / dur);
     o.frequency.setValueAtTime(f, t + at); o.frequency.linearRampToValueAtTime(f * (0.9 + Math.random() * 0.2), t + at + len); b.frequency.setValueAtTime(900 + Math.random() * 1200, t + at);
@@ -13609,7 +13613,7 @@ const radDur = t => Math.max(clamp(1.6 + t.length * 0.055, 2.6, 8), Math.ceil(wr
 // A subtitle is matched to its clip by its text (the pilot's name and $ amounts folded out; lines with a $ or a day count have a spoken version without it). No clip / no audio: the old burble.
 // In memory only: no save keys. Clips go through the Effects bus (Master x Effects volume).
 const VO_BASE = 'assets/vo/pete/';
-const VO_GAIN = 0.75;   // v1.31.103 the radio chain's output level (Neil: Pete a little too loud; about 38 % quieter than v1.31.101); v1.31.113 r11 every voice 30 % quieter again (1.07 x 0.7)
+const VO_GAIN = 0.56;   // v1.31.103 the radio chain's output level (Neil: Pete a little too loud; about 38 % quieter than v1.31.101); v1.31.113 r11 every voice 30 % quieter again (1.07 x 0.7); v1.31.114 r12 another 25 % (0.75 x 0.75)
 const VO_PETE = [
   ["c1a", ["cabin, this is pete. that you, {p}? welcome back. i'm sorry it's for this. your dad would have been glad you came."], 0, 5],
   ["c1b", ["the cub is on the pad, and she's yours now. fix her up, fit the radio, then refuel her and fly over to dry fork: i've put your gear together at irma's store."], 0, 2],
@@ -13730,7 +13734,7 @@ function voGraph() {   // v1.31.103 r9 (1.5) a hand-held radio: 500-2,800 Hz, gr
   inp.connect(f('highpass', 500, 0.75)).connect(f('highpass', 500, 0.6)).connect(f('lowpass', 2800, 0.75)).connect(f('lowpass', 2800, 0.6)).connect(f('peaking', 1500, 1.0, 5)).connect(ws).connect(f('lowpass', 3200, 0.7)).connect(mix); mix.connect(cm); cm.connect(out);
   const pan = mkPanner(2.5, 0.8); out.connect(pan); pan.connect(SND.fx); VO.g = { inp, pan, out, mix }; }
 function voSquelch(t, up) {   // key-down: a sharp click and a short carrier burst; key-up: a click, then a short hiss tail that dies (the squelch)
-  const A = actx, k = 0.43, click = (at, fr, lv) => { const o = A.createOscillator(), og = A.createGain(); o.type = 'square'; o.frequency.value = fr; og.gain.setValueAtTime(0.0001, at); og.gain.linearRampToValueAtTime(lv * k, at + 0.002); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.022); o.connect(f2(A, 'bandpass', fr * 1.4, 0.7)).connect(og).connect(VO.g.pan); o.start(at); o.stop(at + 0.03); };
+  const A = actx, k = 0.32, click = (at, fr, lv) => { const o = A.createOscillator(), og = A.createGain(); o.type = 'square'; o.frequency.value = fr; og.gain.setValueAtTime(0.0001, at); og.gain.linearRampToValueAtTime(lv * k, at + 0.002); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.022); o.connect(f2(A, 'bandpass', fr * 1.4, 0.7)).connect(og).connect(VO.g.pan); o.start(at); o.stop(at + 0.03); };
   const burst = (at, len, fr, lv, q) => { const n = A.createBufferSource(), g = A.createGain(); n.buffer = SND.noise; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lv * k, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, at + len); n.connect(f2(A, 'bandpass', fr, q)).connect(g).connect(VO.g.pan); n.start(at, Math.random() * 1.5, len + 0.02); };
   if (up) { click(t, 1500, 0.34); burst(t + 0.004, 0.05, 2400, 0.4, 0.9); } else { click(t, 950, 0.3); burst(t + 0.012, 0.15, 1800, 0.34, 0.8); } }
 const f2 = (A, type, fr, q) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = fr; b.Q.value = q; return b; };
@@ -13839,9 +13843,9 @@ function vxWarm() {   // every clip, one at a time, in the background once the a
 VX.iv = setInterval(vxWarm, 3000);
 function vxGraph() {
   if (VX.g) return VX.g; const A = actx, f = (type, fr, q, g) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = fr; b.Q.value = q; if (g) b.gain.value = g; return b; };
-  const irma = A.createGain(), pan = mkPanner(1.8, 1.0); irma.gain.value = 0.63; irma.connect(pan); pan.connect(SND.fx);   // her: from her mouth
-  const dry = A.createGain(); dry.gain.value = 0.63; dry.connect(SND.fx);   // you, face to face: in your head
-  const rin = A.createGain(), cm = A.createDynamicsCompressor(), rout = A.createGain(); cm.threshold.value = -24; cm.knee.value = 12; cm.ratio.value = 3; cm.attack.value = 0.005; cm.release.value = 0.2; rout.gain.value = 0.63;   // v1.31.113 r11 Irma, you and your radio side 30 % quieter again (0.9 x 0.7)
+  const irma = A.createGain(), pan = mkPanner(1.8, 1.0); irma.gain.value = 0.47; irma.connect(pan); pan.connect(SND.fx);   // her: from her mouth
+  const dry = A.createGain(); dry.gain.value = 0.47; dry.connect(SND.fx);   // you, face to face: in your head
+  const rin = A.createGain(), cm = A.createDynamicsCompressor(), rout = A.createGain(); cm.threshold.value = -24; cm.knee.value = 12; cm.ratio.value = 3; cm.attack.value = 0.005; cm.release.value = 0.2; rout.gain.value = 0.47;   // v1.31.113 r11 Irma, you and your radio side 30 % quieter again (0.9 x 0.7); v1.31.114 r12 another 25 % (0.63 x 0.75)
   rin.connect(f('highpass', 260, 0.7)).connect(f('lowpass', 4200, 0.7)).connect(f('peaking', 1800, 0.8, 3)).connect(cm).connect(rout).connect(SND.fx);   // you on the radio: your side of the call
   return (VX.g = { irma, pan, dry, rin }); }
 const vxReady = (w, R) => { if (R.every(o => VX.buf[w + o.id])) return true; for (const o of R) vxLoad(w, o.id); return false; };
@@ -16386,8 +16390,12 @@ function tutBoxLetGo() {   // the hand opened: over the Cub's rear seat it loads
   if (tutInCabin() && hyp(P.x - TUT_BENCH[0], P.z - TUT_BENCH[2]) < 0.9) { tutBoxRemember('bench'); sfx('pick'); tutSet('boxopen'); return; }
   if (!TRK.in && tutHome() && trkCargoDist() < 1.3) { tutBoxStowTrk(trkZonePref()); return; }
   if (!tutHome() && hyp(P.x - TUT_TB.wx, P.z - TUT_TB.wz) < 0.9 && P.y > TUT_TB.wy - 0.3) { tutBoxRemember('irma'); sfx('clack'); return; }   // back on Irma's table
+  if (mode === 'foot' && hyp(P.x - ac.pos[0], P.z - ac.pos[2]) < 9) { cgfFrame(); const q = CGF.q.copy(P).applyMatrix4(CGF.inv), C = CUBC.B;   // v1.31.114 r12 (Neil: Dad's box clipped through the Cub) let go inside the cabin: onto the back seat if a door is open
+    if (Math.abs(q.x) < 0.42 && q.z > -0.67 && q.z < C[5] && q.y > C[2] && q.y < C[3]) { if (tutCubOpen() || cubOpen(q.z, q.y, 0)) { tutBoxToCub(); return; } tutCue('The passenger door is shut: open it first (its handle, on the right side of the Cub), then put the box in.', 6); } }
   camera.getWorldPosition(TUT2._w); const fl = hyp(P.x - TUT2._w.x, P.z - TUT2._w.z) < 3 ? footRig.position.y - EYE : groundY(P.x, P.z);   // the floor you stand on (cabin floor or ground)
-  TUT2.dp = [P.x, Math.max(P.y, fl + 0.12), P.z, B.rotation.y, fl, 0]; tutBoxRemember('drop'); sfx('clack'); if (g) HX.pulse(g, 0.3, 20, 'cargo'); }
+  const cf = tutBoxCf(); cf.vx = cf.vz = 0; TUT2.dp = [P.x, Math.max(P.y, fl + 0.12), P.z, B.rotation.y, fl, 0]; tutBoxRemember('drop'); sfx('clack'); if (g) HX.pulse(g, 0.3, 20, 'cargo'); }
+function tutBoxCf() { if (!TUT2.cf) { const B = TUT2.box, q = B.quaternion.clone(); B.quaternion.identity(); B.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(B).getSize(new THREE.Vector3()); B.quaternion.copy(q); B.updateMatrixWorld(true);
+  TUT2.cf = { sz: [Math.max(0.1, s.x), Math.max(0.1, s.y), Math.max(0.1, s.z)], h: 0.24, vx: 0, vy: 0, vz: 0 }; } return TUT2.cf; }   // v1.31.114 r12 Dad's box as a cargo piece for the Cub collision (cgfCollide)
 const tutCubOpen = () => WIN.rbg > 0.5 || WIN.rcg > 0.5;   // v1.31.98 (r8 8) a rear door open (the cargo door is the one to use) before the box goes onto the back seat
 function tutBoxToCub() { tutBoxRemember('cubu'); TUT2.tdw = 0; if (!DLV.items.some(o => o.st === 'cargo' && o.cz === 'rear')) DLV.belt = false; cgStraps(); sfx('pick'); say("DAD'S BOX - ON THE CUB'S BACK SEAT"); saveSoon(); tutCue(renderer.xr.isPresenting ? 'Strap in the box: grab the rear seat belt buckle and pull it across.' : 'Strap in the box: / does the straps.', 9); }   // v1.31.55 Neil: M - strap in the box (the Cub's own rear seat belt)
 function tutBoxStowTrk(zn) {
@@ -16405,7 +16413,11 @@ function tutBoxPlace(dt) { const B = TUT2.box, st = tutBoxState();
   else if (st === 'bench') { if (B.parent !== scene) scene.add(B); B.position.set(TUT_BENCH[0], TUT_BENCH[1], TUT_BENCH[2]); B.rotation.set(0, 0, 0); }
   else if (st === 'tcab' || st === 'ttray') { const Z = TZ[st], x = (TUT2.bp && TUT2.bx === st) ? TUT2.bp[0] : (st === 'tcab' ? 0.42 : 0.30), z = (TUT2.bp && TUT2.bx === st) ? TUT2.bp[2] : (st === 'tcab' ? 0.00 : 2.15), y = Z.y(z);
     if (B.parent !== TRKG) TRKG.add(B); B.position.set(x, y, z); B.rotation.set(0, 0, 0); }
-  else if (st === 'drop') { if (B.parent !== scene) scene.add(B); const D = TUT2.dp; dt = Math.min(0.05, dt || 0.016); if (D[1] > D[4] + 0.125) { D[5] += 9.8 * dt; D[1] = Math.max(D[4] + 0.12, D[1] - D[5] * dt); } else D[5] = 0; B.position.set(D[0], D[1], D[2]); B.rotation.set(0, D[3], 0); }   // v1.31.77 it falls to the floor from where you let go, then stays
+  else if (st === 'drop') { if (B.parent !== scene) scene.add(B); const D = TUT2.dp, cf = tutBoxCf(); dt = Math.min(0.05, dt || 0.016);
+    if (D[1] > D[4] + 0.125 || cf.vx || cf.vz) { const y0 = D[1]; D[5] += 9.8 * dt; D[0] += cf.vx * dt; D[2] += cf.vz * dt; D[1] = Math.max(D[4] + 0.12, D[1] - D[5] * dt); let top = false;
+      if (mode === 'foot' && hyp(D[0] - ac.pos[0], D[2] - ac.pos[2]) < 9) { cgfFrame(); cf.vy = -D[5]; const p = TUT2._v.set(D[0], D[1], D[2]); top = cgfCollide(cf, p, y0); D[0] = p.x; D[1] = p.y; D[2] = p.z; if (top) D[5] = 0; }   // v1.31.114 r12 the parked Cub is solid for Dad's box too (off the wing / roof, out of the sides)
+      if (!top && (cf.vx || cf.vz)) { D[4] = groundY(D[0], D[2]); if (D[1] <= D[4] + 0.125) cf.vx = cf.vz = 0; } }
+    else D[5] = 0; B.position.set(D[0], D[1], D[2]); B.rotation.set(0, D[3], 0); }   // v1.31.77 it falls to the floor from where you let go, then stays
   else if (TUT2.bh) { if (B.parent !== TUT2.bh) TUT2.bh.attach(B); }   // v1.31.77 carried in the hand
   else { if (B.parent !== scene) scene.add(B); camera.getWorldPosition(TUTO._c); camera.getWorldDirection(TUTO._d); TUTO._d.y = 0; TUTO._d.normalize(); B.position.set(TUTO._c.x + TUTO._d.x * 0.42, TUTO._c.y - 0.62, TUTO._c.z + TUTO._d.z * 0.42); B.rotation.set(0, Math.atan2(TUTO._d.x, TUTO._d.z) + Math.PI / 2, 0); }
   const h = STORY.said.tut.h, op = st === 'bench' && h.bo ? 1 : 0; TUT2.open += (op - TUT2.open) * Math.min(1, 0.05 * 6); TUT2.lid.rotation.z = -TUT2.open * 1.95; TUT2.bt.visible = !h.bt; TUT2.bkn.visible = !h.bkn; }
@@ -16809,7 +16821,7 @@ const GFX_OPT = [   // key, label, values, value labels, note (shown small under
   ['ground', 'Ground style', [0, 1, 2, 3, 4], ['VALLEY', 'OUTBACK', 'TROPICAL', 'FACETED', 'GOLDEN'], 'look of the land - same cost'],   // v0.86
   ['gtex', 'Ground texture', [0, 1, 2, 3, 4, 5], ['GRAIN', 'MEADOW', 'RED GRAVEL', 'LUSH', 'PAINTERLY', 'DRY GRASS'], 'surface detail (FAST+GRAIN / FULL)'],   // v0.87
   ['trees', 'Tree density', [0, 0.4, 0.7, 1], ['OFF', 'SPARSE', 'MEDIUM', 'FULL'], 'tree density'],
-  ['forest', 'Trees', [0, 1, 2], ['3D ONLY', 'MIXED', '2D ONLY'], 'MIXED: 3D near, 2D far; 2D ONLY: all 2D'],   // v0.88 (v0.78 Forest NORMAL / DENSE = 3D ONLY / MIXED)
+  ['forest', 'Trees', [0, 1, 2], ['3D ONLY', 'MIXED', '2D ONLY'], '3D ONLY: 3D trees out to the 3D range, cards past it; MIXED: + 2D forest; 2D ONLY: all 2D'],   // v0.88 (v0.78 Forest NORMAL / DENSE = 3D ONLY / MIXED)
   ['fdens', '2D density', [0, 1, 2, 3], ['NORMAL', 'DENSE', 'VERY DENSE', 'MAX'], 'how thick the 2D forest is (MIXED / 2D ONLY); off with 3D ONLY'],   // v1.15.1
   ['dist', 'Draw distance', [0.6, 0.8, 1, 1.3], ['NEAR', 'MEDIUM', 'NORMAL', 'FAR'], 'trees, rocks, haze'],
   ['clouds', 'Clouds', [0, 1, 2], ['OFF', 'NORMAL', 'HIGH'], 'sky detail'],
@@ -16908,7 +16920,7 @@ function gfxApply(k) {
   if (all || k === 'scale') gfxLiveScale();   // v1.31.32 in VR a LOWER Render scale now applies at once (the viewport shrinks inside the session's framebuffer); a higher one still needs the next VR start
   if (all || k === 'fov') renderer.xr.setFoveation(DYN.lvl ? Math.max(1, GFX.fov) : GFX.fov);
   if (k === 'dyn' && !GFX.dyn) dynSet(0);
-  if (all || k === 'dist' || k === 'trees' || k === 'forest' || k === 'fdens') updateChunks(true);
+  if (all || k === 'dist' || k === 'trees' || k === 'forest' || k === 'fdens') { updateChunks(true); if (tree3dApi && tree3dApi.kick) tree3dApi.kick(); }   // v1.31.114 r12 the 3D forest repacks at once too (density + LOD bands snapped), not over the next seconds / after the menu
   if ((all && GFX.shadows) || k === 'shadows') gfxShadows();
   if (all || k === 'clouds') gfxClouds();
   if (all || k === 'hz') gfxRate();
@@ -17478,7 +17490,7 @@ function watchTick() {
 const WP_TAB = { resume: 'GAME', save: 'SAVE', gfx: 'GRAPHICS', comfort: 'COMFORT', controls: 'CONTROLS', audio: 'AUDIO' };
 // v1.31.15 the panel's rows: a short plain label, a one-line description, and (graphics) how much the CURRENT choice costs the frame, 0 free .. 3 heavy, one level per value (design estimates, not Quest measurements)
 const WP_LBL = { scale: 'Render scale', fov: 'Foveation', terr: 'Terrain light', ground: 'Ground style', gtex: 'Ground texture', trees: 'Tree density', forest: 'Tree style', fdens: 'Flat-forest density', dist: 'Draw distance', clouds: 'Clouds', fog: 'Haze', wx: 'Weather', shadows: 'Shadows', grass: 'Grass', msaa: 'Anti-aliasing', dyn: 'Auto quality', hz: 'Refresh rate', water: 'Water', look: 'Colour grade', cvl: 'Cub lighting', life: 'Ambient life', tod: 'Time of day', dayl: 'Day length', vig: 'Comfort vignette', turn: 'Turning', stk: 'Stick on release', tips: 'Control labels', hints: 'Story hints', fps: 'FPS counter', hand: 'Dominant hand', hx: 'Haptics', wt: 'Item weight', glove: 'Gloves', body: 'Body', flure: 'Lure', fline: 'Line', fdrag: 'Drag', fbob: 'Bobber', fsink: 'Sinker', volM: 'Master', volE: 'Engine volume', volW: 'Cockpit wind', volS: 'Footsteps', volA: 'Ambient', volF: 'Effects', volMu: 'Music', sfxr: 'Sound set', aimx: 'Aim: sideways', aimy: 'Aim: up / down' };
-const WP_INFO = { scale: 'sharpness (lower: live in VR)', fov: 'blurry edges run faster', terr: 'ground lighting detail', ground: 'colour style, same cost', gtex: 'ground surface pattern', trees: 'how many trees', forest: '3D trees near, flat far', fdens: 'thickness of the flat forest', dist: 'how far trees and rocks show', clouds: 'sky detail', fog: 'how far you can see', wx: 'haze, cloud, mist, rain', shadows: 'sun shadows round you', grass: 'tufts round your feet', msaa: 'smooth edges (after a reload)', dyn: 'sheds detail to hold the rate', hz: 'screen refresh rate', water: 'river-bed and ripple detail', look: 'film: soft highlights', cvl: 'cheaper light on the Cub', life: 'birds, smoke, insects', tod: 'sets the clock', dayl: 'a full day, in real minutes', vig: 'darkens edges as you move', turn: 'right stick', stk: 'the stick when you let go', tips: 'name + state by your hand', hints: 'the goal pops up when it changes', fps: 'rate, ms and draw calls', hand: 'the watch goes on the other wrist', hx: 'controller buzz', wt: 'heavy things lag and sag', glove: 'flying glove colour', body: 'your own arms and legs', flure: 'what is tied on', fline: 'the spool on your reel', fdrag: 'line slips over this pull', fbob: 'bait hangs this deep', fsink: 'casts further, sinks faster', volM: 'everything', volE: 'engine, starter, prop', volW: 'slipstream in the cabin', volS: 'your steps on foot', volA: 'wind, crickets, water', volF: 'clicks, rifle, cargo, stall', volMu: 'the score', sfxr: 'recorded or synthesised', aimx: '+ = right, in cm', aimy: '+ = up, in cm' };
+const WP_INFO = { scale: 'sharpness (lower: live in VR)', fov: 'blurry edges run faster', terr: 'ground lighting detail', ground: 'colour style, same cost', gtex: 'ground surface pattern', trees: 'how many trees', forest: '3D ONLY: flat cards only past 3D range', fdens: 'thickness of the flat forest', dist: 'how far trees and rocks show', clouds: 'sky detail', fog: 'how far you can see', wx: 'haze, cloud, mist, rain', shadows: 'sun shadows round you', grass: 'tufts round your feet', msaa: 'smooth edges (after a reload)', dyn: 'sheds detail to hold the rate', hz: 'screen refresh rate', water: 'river-bed and ripple detail', look: 'film: soft highlights', cvl: 'cheaper light on the Cub', life: 'birds, smoke, insects', tod: 'sets the clock', dayl: 'a full day, in real minutes', vig: 'darkens edges as you move', turn: 'right stick', stk: 'the stick when you let go', tips: 'name + state by your hand', hints: 'the goal pops up when it changes', fps: 'rate, ms and draw calls', hand: 'the watch goes on the other wrist', hx: 'controller buzz', wt: 'heavy things lag and sag', glove: 'flying glove colour', body: 'your own arms and legs', flure: 'what is tied on', fline: 'the spool on your reel', fdrag: 'line slips over this pull', fbob: 'bait hangs this deep', fsink: 'casts further, sinks faster', volM: 'everything', volE: 'engine, starter, prop', volW: 'slipstream in the cabin', volS: 'your steps on foot', volA: 'wind, crickets, water', volF: 'clicks, rifle, cargo, stall', volMu: 'the score', sfxr: 'recorded or synthesised', aimx: '+ = right, in cm', aimy: '+ = up, in cm' };
 const WP_COST = { scale: [0, 1, 1, 2, 3], fov: [3, 2, 1, 0], terr: [0, 1, 2], ground: [0, 0, 0, 0, 0], gtex: [0, 1, 1, 1, 1, 1], trees: [0, 1, 2, 3], forest: [3, 2, 1], fdens: [1, 2, 3, 3], dist: [0, 1, 2, 3], clouds: [0, 1, 2], fog: [3, 2, 1], wx: [0, 1], shadows: [0, 2, 3], grass: [0, 2, 3], msaa: [0, 2], dyn: [0, 0], hz: [1, 0, 1, 2], water: [0, 1], look: [0, 1], cvl: [1, 0], life: [0, 1, 2] };
 const WP_NOTE = { recentre: 'look ahead as you play, then poke (A / X too)', 'save:now': 'autosave also runs every 30 s', hxtest: 'one buzz a second, results below', hxapi: 'what every buzz uses' };
 const WP_RY = 108, WP_RH = 44, WPC = { ln: 'rgba(110,215,245,0.7)', tx: '#e2f6fa', dim: '#82aab5', acc: '#ffd04a', btn: '#16323d', hot: '#2f7f96', red: '#93301e', cy: '#bff4ff' };
@@ -17646,6 +17658,7 @@ function setpHit(u, v) {   // canvas px -> a GFX_OPT row index, a button id, 'ta
   return null;
 }
 function setpOpen(on = !SETP.open, desk = !renderer.xr.isPresenting && !HANDS.force) {
+  if (!on && SETP.open && tree3dApi && tree3dApi.kick) tree3dApi.kick();   // v1.31.114 r12 a fresh forest pack as the menu closes (no mass card / LOD swap a moment later)
   if (on && WP.det) { camera.getWorldPosition(_uE); WP.root.getWorldPosition(_uP); if (_uE.distanceTo(_uP) > 3.2) wpAttach(); }   // v1.31.28 a panel left far behind comes back to the wrist
   const wp = on && !desk && (!!wrist.parent || WP.det);   // v1.32.0 in a headset with the watch on: the compact panel over the wrist (no wrist = the old board in front of you)
   if (wp && !SETP.open) WP.pg = 0;

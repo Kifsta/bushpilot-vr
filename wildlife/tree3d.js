@@ -72,12 +72,15 @@ const api = {
   pack,
   stats,
   setEnabled,
+  kick,
   setLook,
   look,
 };
 
 let ctx = null;
 let enabled = true;
+let kickF = 0;   // v1.31.114 r12 a settings change (or the menu closing) asks for a repack now, density and bands snapped: no slow dissolve / mass LOD swap after the menu
+function kick() { kickF = 1; }
 let trees = null; // SoA
 let meshes = {};  // `${s}_${lod}` or 'imp'
 let mats = {};
@@ -349,6 +352,7 @@ function makeImpostorMaterial(tex, ntex) {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
       uMap: { value: tex }, uNMap: { value: ntex },
       uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 }, uTN: { value: 1 },
+      uInS: { value: -2 }, uInE: { value: -1 },   // v1.31.114 r12 the last 3D LOD's band: the card dithers IN over it, cell for cell where that LOD dithers out (it was drawn solid under a still-solid 3D tree from 12 m before the band)
       uCols: { value: COLS }, uRows: { value: ROWS },
       uNViews: { value: N_VIEWS }, uNYaw: { value: N_YAW },
       toneMappingExposure: { value: 1 },
@@ -366,6 +370,8 @@ function makeImpostorMaterial(tex, ntex) {
       attribute float aKeep;
       uniform float uTD, uTN;
       uniform float uOutS, uOutE;
+      uniform float uInS, uInE;
+      varying float vIn;
       varying float vSpecies;
       varying vec3 vTint;
       varying float vYaw;
@@ -406,6 +412,7 @@ function makeImpostorMaterial(tex, ntex) {
         float dT = smoothstep(${NEAR_A.toFixed(1)}, ${NEAR_B.toFixed(1)}, d);
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
         vFade *= clamp((mix(uTN, uTD, dT) * 1.08 - aKeep) / 0.08, 0.0, 1.0);
+        vIn = smoothstep(uInS, uInE, d * (1.0 + ${JIT.toFixed(3)} * (2.0 * fract(aKeep * 97.0 + 0.37) - 1.0)));   // same per-tree jitter as the LOD meshes' bands
         vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -423,6 +430,7 @@ function makeImpostorMaterial(tex, ntex) {
       varying vec3 vTint;
       varying float vYaw;
       varying float vFade;
+      varying float vIn;
       varying vec3 vTreeCenter;
       varying vec2 vQuad;
       varying vec3 vBillRight;
@@ -500,6 +508,7 @@ function makeImpostorMaterial(tex, ntex) {
         vec3 nc = mix(mix(sampleN(vA0, lA), sampleN(vA1, lA), yt), mix(sampleN(vB0, lB), sampleN(vB1, lB), yt), et);
         float a = clamp((tex.a - 0.38) / max(fwidth(tex.a), 1e-4) + 0.5, 0.0, 1.0);
         if (vFade < 0.999) a *= step(worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vFade);
+        if (vIn < 0.999) a *= step(1.0 - worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vIn - 1e-4);
         if (a < 0.5) discard;
         float fol = smoothstep(0.02, 0.07, tex.g - tex.r);   // same leaf-only tint as the meshes, so the dissolve does not change colour
         vec3 albedo = toLinear(tex.rgb * mix(vec3(1.0), vTint, fol));
@@ -822,7 +831,7 @@ function pack() {
   const D = GFX.dist;
   // auto quality (DYN) and the settings change density / reach in steps: follow them smoothly
   const gT = GFX.trees, kT = DYN && DYN.tk != null ? DYN.tk : 1, lkT = DYN && DYN.lk != null ? DYN.lk : 1;
-  if (gS === null) { gS = gT; tkS = kT; lkS = lkT; }
+  if (gS === null || kickF) { gS = gT; tkS = kT; lkS = lkT; }
   else { const dtp = clamp(packDt, 0.02, 0.5), st = Math.min(TD_RATE * dtp, DYN_STEP); gS += clamp(gT - gS, -st, st); tkS += clamp(kT - tkS, -st, st); lkS += clamp(lkT - lkS, -Math.min(LK_RATE * dtp, DYN_STEP), Math.min(LK_RATE * dtp, DYN_STEP)); }
   const TD = gS * tkS, TN = gS;   // far density, near density (see tdAt)
   const FD = GFX.fdens | 0, FM = GFX.forest | 0;
@@ -918,8 +927,8 @@ function pack() {
 
   if (api.forceLod != null) for (let l = 0; l < 6; l++) bands[l].outS = 1e9;   // QA: no fade
   // v1.31.99 the band / density uniforms glide to the new values over the next pack interval (tick) instead of stepping 3 times a second
-  const snap = !uInit || api.forceLod != null || lastCp.x > 1e8 || _cp.distanceToSquared(lastCp) > 60 * 60;
-  uInit = true;
+  const snap = !uInit || kickF || api.forceLod != null || lastCp.x > 1e8 || _cp.distanceToSquared(lastCp) > 60 * 60;
+  uInit = true; kickF = 0;
   // Write instances.
   const packed = {};
   for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) packed[MK[s][l]] = 0;
@@ -1028,6 +1037,7 @@ function pack() {
     const U = mats.imp.uniforms;
     uSet(U.uTD, TD, snap); uSet(U.uTN, TN, snap);
     uSet(U.uOutS, bands[5].outS, snap); uSet(U.uOutE, bands[5].outE, snap);
+    uSet(U.uInS, api.forceLod == null ? bands[4].outS : -2, snap); uSet(U.uInE, api.forceLod == null ? bands[4].outE : -1, snap);
   }
   api.draws = draws;
   api.tris = tris;
@@ -1042,7 +1052,7 @@ function tick(dt) {
   (api.viewCam || ctx.camera).getWorldPosition(_cp);   // v1.31.99 viewCam: the title camera while it is the one drawn
   packAcc += dt || 0;
   const moved = _cp.distanceToSquared(lastCp) > 12 * 12;   // v1.31.32 was 8 m / 0.15 s: a pack costs ~3-8 ms (x3-4 on a Quest), 6-7 times a second. The per-frame shader fades use the true camera distance, so a 12 m / 0.35 s old list only decides what is drawn (the lists reach 40 m past the far fade)
-  if (moved || packAcc > 0.35) {
+  if (moved || packAcc > 0.35 || kickF) {
     packDt = packAcc;
     packAcc = 0;
     pack();

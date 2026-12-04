@@ -2,6 +2,15 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.114 – Neil's round 12 bugs: quieter voices, Dad's box round the Cub, knobs / harness / folk that faded by place, the 3D forest
+
+No story restart; no new save keys.
+
+- **Voices another 25 % quieter:** Pete's radio chain (`VO_GAIN` 0.75 -> 0.56; dispatch uses the same chain), the squelch clicks (0.43 -> 0.32), Irma face to face, you in your head and on the radio (0.63 -> 0.47) and the no-clip burble (0.112 -> 0.084). The VO test window (Pete's level) moves from 0.0035-0.0072 to 0.0022-0.0045.
+- **The cockpit knobs, your harness and the folk faded in and out by place:** `townTick` fades each town / store dressing mesh by distance through its material (opacity, transparency, depth write). Several store interiors and the Dry Fork shelves use the shared item material (`ITEM_VM`), which is also the material of every cockpit switch and knob, the harness, the folk figures and the carried items. Whichever store was last in its fade band set the opacity for all of them, and a store out of range never put it back, so it depended on where you had been: at the lodge pad it was 0.05 (near invisible, no depth write). A material used by more than one mesh is no longer faded (the mesh shows to its far and hides there); one used by a single mesh still fades. Harness ring round the faded towns and the lodge: 85 / 168 spots see-through before, 0 / 168 after.
+- **Dad's box clipped through the Cub:** it now has the same Cub collision and settle as the packages: let go over the wing or roof it lands on top and slides off; let go inside the cabin with a door open it goes into the Cub as before; with the doors shut it is pushed out; it never ends inside the fuselage. (Job and story cargo already used the package physics since v1.31.113.)
+- **The 3D forest:** Trees 3D ONLY draws 3D trees out to the 3D range and flat cards only past it (the setting's description now says so). The far cards used to be drawn solid from 12 m before the last 3D band, on top of 3D trees that were still solid; they now dither in cell for cell as the last 3D LOD dithers out. A Tree density / Tree style / Draw distance change, and closing the menu, repack the forest at once (density and bands snapped), so there is no slow dissolve or mass swap after the menu.
+
 ## v1.31.113 – Neil's round 11 bugs: quieter voices, the lodge delivery, cargo that stays put, physical packages
 
 No story restart; no new save keys (the carried-piece speed is runtime only).
