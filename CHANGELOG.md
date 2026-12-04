@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.95 – Round 8: Irma's table stays, the box is talked over with Irma first, and the pack's rifle is the real Winchester
+
+Neil (r8 tutorial 4, 6.5, 7). No story restart; no new top-level save keys (one nested flag, `STORY.said.tut.h.bq`, = "talked the box over with Irma").
+
+- **Table (6.5):** Irma's table (TUT_TB) was only shown up to the supplies step, but Dad's box sits on it from the flight until the box hand-over, so the box floated. The table is now shown through the whole stretch ("dadbox" included).
+- **Box flow (7):** after the flight the "confirm box" floating label no longer appears at once. You first talk to Irma about the box (the existing box card; wave or E); when that talk finishes the label shows. Walking away mid-talk no longer ends the box talk. A save at the box step with the box already on Irma's table asks once more.
+- **Winchester (4):** the rifle lying beside the pack at Irma's is now a clone of the carried v1.31.84 Winchester model (not the placeholder boxes), laid beside Dad's box on the tabletop.
+
 ## v1.31.94 – Round 8: the tutorial fits the radio before the refuel
 
 Neil (r8 tutorial 3): "Re-order the radio install after fixing the Cub, then refuel." No story restart; no new save keys.
