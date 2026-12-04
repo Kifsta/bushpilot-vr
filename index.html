@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.71';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.72';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14693,6 +14693,12 @@ function tutShutNeed() {   // v1.31.66 Neil (7.5): the Cub's SHUTDOWN card, with
   if (E.master) return ['master', k('Master OFF: the VOLTS read ' + V + '. With the engine stopped the alternator can\'t charge - left on, the master drains the battery flat and she won\'t crank', 'O')];
   if (E.valve) return ['valve', k('Fuel valve OFF', 'U')];
   return ['done', 'Shut down.']; }
+// v1.31.72 (r5 T3) Neil: on the Home circuit's downwind leg, find the flap lever (look / point at it, a ring on it), then Pete talks you round the airspeed indicator's markings (a ring on it). Ticks in STORY.said.tut.h (fp, av): no new save keys
+const TUT_ASI = ['the white arc, 33 to 70 mph, is the flap range: put flap down only with the needle in the white.', 'the green arc, 42 to 120, is normal flying.', 'the yellow arc, 120 to 153, is caution: smooth air only, and gentle on the controls.', 'and the red line at 153 is Vne - never exceed. Never let the needle past it.'];
+function tutDownNeed() { const h = STORY.said.tut.h, vr = renderer.xr.isPresenting;
+  if (!h.fp) return ['flap', 'Pete: while it\'s quiet on downwind - find your flap lever, up on your left by the window. ' + (vr ? 'Point at it.' : 'Look at it.')];
+  if (!h.av) return ['asi', TUT2.avt < 0 ? 'Pete: that\'s the flap lever. One notch at a time' + (vr ? ': grip its T-handle.' : ': ] for more flap, [ for less.') : 'Pete: now the airspeed indicator, top left of the panel: ' + TUT_ASI[Math.min(TUT_ASI.length - 1, TUT2.av | 0)]];
+  return ['done', '']; }
 function tutFlyLine() {
   const T = STORY.said.tut, f = T.f || 'walk', G = tutFlyGeo(), km = (G.d / 1000).toFixed(1);
   if (f === 'fix') return !STORY.said.tut.h.cp ? 'Point at the damaged cowl' + (renderer.xr.isPresenting ? ' and hold your aim while the circle closes.' : ': hold it in the middle of your view while the circle closes.') : 'Fix the cowl with the hangar book: pick it up, then press FIX on REPAIR: COWL' + (renderer.xr.isPresenting ? ' (grip the book, poke or point + trigger at FIX).' : ' (E holds it up, then 3 for FIX).');   // v1.31.62 Neil (4)   // v1.31.56 E: the planted damage
@@ -14707,6 +14713,7 @@ function tutFlyLine() {
   if (f === 'lift') return 'Keep her straight. When she feels light, ease the stick back.';
   if (f === 'climb') return 'Climb straight ahead to 300 ft. Pete will talk you round the circuit and help you land.';   // v1.31.64 heights in feet
   if (f === 'xwind') return 'Pete: turn ' + (tutU() < 0 ? 'right' : 'left') + ' onto crosswind - fly to the glow at 300 ft.';
+  if (f === 'down' && tutDownNeed()[0] !== 'done') return tutDownNeed()[1];
   if (f === 'down') return 'Pete: downwind at 300 ft, the strip off your ' + (tutU() < 0 ? 'right' : 'left') + ' side. Fly to the glow past its end.';
   if (f === 'base') return 'Pete: turn base - throttle back, one notch of flap, start down to the glow at 200 ft.';
   if (f === 'final') return G.onG ? 'Pete: keep her rolling straight.' : 'Pete: final - line up with the strip and touch down. It\'s a touch-and-go: wheels on, keep rolling.';
@@ -14736,7 +14743,7 @@ function tutFlyDone(f, G) {
   if (f === 'walk') return G.inP; if (f === 'start') return ENG.running && tutStartNeed()[0] === 'done'; if (f === 'roll') return G.gs > 3 || !G.onG; if (f === 'lift') return !G.onG && G.agl > 5;
   if (f === 'climb') return G.agl > tutFt(230) || tutFarHome();
   if (f === 'xwind') return ac.pos[0] - TUT_HS.x > 350 || tutFarHome();
-  if (f === 'down') { const u = tutU(), zs = TUT_HS.z - u * TUT_HS.hl; return (ac.pos[0] - TUT_HS.x > 250 && (ac.pos[2] - zs) * -u > 380) || tutFarHome(); }
+  if (f === 'down') { const u = tutU(), zs = TUT_HS.z - u * TUT_HS.hl; if (tutDownNeed()[0] !== 'done' && !tutFarHome()) return false; return (ac.pos[0] - TUT_HS.x > 250 && (ac.pos[2] - zs) * -u > 380) || tutFarHome(); }
   if (f === 'base') { const u = tutU(), zs = TUT_HS.z - u * TUT_HS.hl; return (Math.abs(ac.pos[0] - TUT_HS.x) < 160 && (ac.pos[2] - zs) * -u > 60) || tutFarHome(); }
   if (f === 'final') return (G.onG && Math.abs(ac.pos[0] - TUT_HS.x) < TUT_HS.hw + 15 && Math.abs(ac.pos[2] - TUT_HS.z) < TUT_HS.hl + 40) || tutFarHome();
   if (f === 'tng') return (!G.onG && G.agl > 15) || tutFarHome(); if (f === 'turn') return !G.onG && Math.abs(G.err) < 0.35; if (f === 'nav') return G.d < 1100;
@@ -14749,7 +14756,7 @@ function tutFlyTick(dt) {
   if (moved) { if (T.f === 'mods' && !UPG.radio) tutRadioSkip(); T.f = f; saveSoon(); sfx('tick'); TUTF.hint = 0; TUTF.msg = ''; if (f === 'land') TUTF.cp = 0; if (f === 'roll' || f === 'lift') TUTF.u = 0; if (f === 'tng') { sfx('ping'); say('TOUCH-AND-GO'); } }
   const line = tutFlyLine(); TUTF.hint -= step;
   if (/^Pete: /.test(line) && line !== TUTF.pl) { TUTF.pl = line; if (UPG.radio && ENG.master) { sfx('static'); say('RADIO - PETE: "' + line.slice(6).toUpperCase() + '"'); } }   // v1.31.53 each circuit call comes over the radio too (the message screen)
-  if (line !== TUTF.msg && (moved || f === 'start' || f === 'land' || TUTF.hint <= 0)) { TUTF.msg = line; TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, f === 'land' || f === 'start' ? 6 : 8); }
+  if (line !== TUTF.msg && (moved || f === 'start' || f === 'land' || f === 'down' || TUTF.hint <= 0)) { TUTF.msg = line; TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, f === 'land' || f === 'start' ? 6 : 8); }
   else if (TUTF.hint <= 0) { TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, 7); TUTF.msg = line; } }
 function tutFlyNext() { const T = STORY.said.tut; if (!T || T.s !== 'fly') return false; const n = TUT_FLY.indexOf(T.f || 'walk') + 1; if (n >= TUT_FLY.length) tutSet('supplies'); else { T.f = TUT_FLY[n]; TUTF.msg = ''; TUTF.hint = 0; TUTF.still = 0; saveSoon(); tutCue(tutLine(), 7); } return true; }
 function tutMenu(r) {   // menu actions: SHOW OBJECTIVE, REPLAY TUTORIAL, SKIP TUTORIAL
@@ -15661,12 +15668,14 @@ function tutStartPos(id, out) {   // plane-local point of the control a start st
   if (k === 'rpw') { out.copy(RADP.K); return true; }
   if (k === 'rcheck') { if (MIC.g) return false; MIC.m.getWorldPosition(out); plane.worldToLocal(out); return true; }
   if (k === 'pbrk') { PB.H.getWorldPosition(out); plane.worldToLocal(out); return true; }
+  if (k === 'flap') { plane.worldToLocal(flapLever.localToWorld(out.set(0, -0.004, FLAP_L))); return true; }   // v1.31.72 (r5 T3) the flap lever's T-grip
+  if (k === 'asi') { out.copy(G.asi.m.position); out.z += 0.016; return true; }   // the airspeed indicator's face
   if (k === 'rfm') { if (clipboardOpen()) return false; KB.m.getWorldPosition(out); plane.worldToLocal(out); return true; }   // v1.31.71 (r5 T2) the ring on the clipboard till you lift it
   return false; }
 function tutStartRing(on) { if (!on) { if (TSR.visible) TSR.visible = false; return; }
-  const n = STORY.said.tut.f === 'shut' ? tutShutNeed() : tutStartNeed(); if (!tutStartPos(n[0], TSR.position)) { TSR.visible = false; return; } const k = n[0] === 'starter' ? 'mags' : n[0];
-  TSR.scale.setScalar((k === 'master' ? 0.021 : k === 'pbrk' ? 0.04 : k === 'thr' || k === 'rcheck' ? 0.03 : k === 'rpw' ? 0.014 : k === 'rfm' ? 0.07 : 0.017) * (1.1 + 0.25 * Math.sin(TUT.ph * 6)));
-  if (SW[k]) TSR.rotation.set(0, 0, 0); else { camera.getWorldPosition(TUTO._c); plane.worldToLocal(TUTO._c); TSR.lookAt(plane.localToWorld(TUTO._c)); }
+  const n = STORY.said.tut.f === 'shut' ? tutShutNeed() : STORY.said.tut.f === 'down' ? tutDownNeed() : tutStartNeed(); if (!tutStartPos(n[0], TSR.position)) { TSR.visible = false; return; } const k = n[0] === 'starter' ? 'mags' : n[0];
+  TSR.scale.setScalar((k === 'master' ? 0.021 : k === 'pbrk' ? 0.04 : k === 'thr' || k === 'rcheck' ? 0.03 : k === 'rpw' ? 0.014 : k === 'rfm' ? 0.07 : k === 'asi' ? 0.05 : k === 'flap' ? 0.035 : 0.017) * (1.1 + 0.25 * Math.sin(TUT.ph * 6)));
+  if (SW[k] || k === 'asi') TSR.rotation.set(0, 0, 0); else { camera.getWorldPosition(TUTO._c); plane.worldToLocal(TUTO._c); TSR.lookAt(plane.localToWorld(TUTO._c)); }
   TSR.material.opacity = 0.6 + 0.3 * Math.sin(TUT.ph * 6); TSR.visible = true; }
 const tutRcWant = () => tutOn() && tutS() === 'fly' && STORY.said.tut.f === 'start' && ENG.running && !STORY.said.tut.h.rk;
 const TUT_RC = { id: 'tutrc', tut: 1, ask: 1, k: () => false, L: () => [['YOU', 'HOME, MACRAE CUB. RADIO CHECK.'], ['PETE', 'CUB, HOME. READ YOU FIVE BY FIVE, ' + PILOT + '. SHE SOUNDS SWEET.'], ['PETE', 'BRAKE OFF WHEN YOU\'RE READY TO ROLL. I\'LL BE LISTENING THE WHOLE WAY.']],
@@ -15706,6 +15715,10 @@ function tutBoxGive(k) { const h = STORY.said.tut.h; if (k === 'torch') { h.bt =
   else { h.bkn = 1; let w = 'IN YOUR RIGHT CHEST HOLDER'; if (!tutHasKnife()) { if (!RIG.k[1]) RIG.k[1] = 'knife'; else if (!RIG.k[0]) { RIG.k[0] = 'knife'; w = 'IN YOUR LEFT CHEST HOLDER'; } else { PK.it.push('knife'); w = 'IN YOUR PACK'; } slWrite(); pkContents(); pkWeigh(); } sfx('pick'); say('DAD\'S SHEATH KNIFE - ' + w); }   // v1.31.52 the right chest holder
   saveSoon(); if (h.bt && h.bkn) { sfx('ping'); tutCue('His torch and his knife. Whatever else he left, these he meant you to have.', 10); tutSet('board', true); } }
 // ---- the per-frame part (from tutTickNew) ----
+function tutDownTick(dt, h) {   // v1.31.72 (r5 T3) the flap lever found (look / point 0.8 s), then the ASI talk: one marking every 6.5 s
+  const n = tutDownNeed()[0];
+  if (n === 'flap') { flapLever.localToWorld(TUT2._w2.set(0, -0.004, FLAP_L)); if (tutLook(TUT2._w2, 0.05, 1.6)) { if ((TUT2.fpt = (TUT2.fpt || 0) + dt) > 0.8) { h.fp = 1; TUT2.fpt = 0; TUT2.av = 0; TUT2.avt = -4; saveSoon(); sfx('ping'); } } else TUT2.fpt = 0; }
+  else if (n === 'asi') { if ((TUT2.avt = (TUT2.avt || 0) + dt) > 6.5) { TUT2.avt = 0; TUT2.av = (TUT2.av | 0) + 1; if (TUT2.av >= TUT_ASI.length) { h.av = 1; saveSoon(); sfx('ping'); } } } }
 function tutRfmTick(dt, h) {   // v1.31.71 (r5 T2) Neil: viewing the RFM is required before the park brake comes off - its TAKE-OFF page up on the clipboard for 2 s; the brake won't stay off before that
   const want = ENG.running && tutStartNeed()[0] === 'rfm';
   if (want && !TUT2.rfh) { TUT2.rfh = 1; tutApi('highlightClipboardTab', 'RFM', true); }
@@ -15734,7 +15747,8 @@ function tutTick4(dt, s) {
       tutGhostNoz(gc, gc > -9); }
     else tutGhostNoz(-1, false);
     if (f === 'mods' && mode === 'foot' && !UPG.radio) tutRadioGive();
-    tutStartRing((f === 'start' || f === 'shut') && mode === 'plane');
+    tutStartRing((f === 'start' || f === 'shut' || f === 'down') && mode === 'plane');
+    if (f === 'down' && mode === 'plane') tutDownTick(dt, h);
     if (f === 'start' && mode === 'plane' && !h.rf) tutRfmTick(dt, h); else TUT2.rft = 0;
     if (f === 'clip') { TUT2.clip += dt; } }
   else { tutGhostNoz(-1, false); tutWalkRing(null, 0, dt); tutStartRing(false); }

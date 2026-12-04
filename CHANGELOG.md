@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.72 – Round 5 T3: on the circuit, find the flap lever, and Pete explains the airspeed indicator
+
+Neil (round 5, tutorial T3). No restart. No new save keys: the ticks are `STORY.said.tut.h.fp` and `.av`.
+
+- On the Home touch-and-go circuit's **downwind** leg, Pete first asks you to find the **flap lever**, up on your left by the window. An orange ring sits on its T-grip. Look at it (desktop) or point at it (VR) for 0.8 s. Pete then says "that's the flap lever, one notch at a time" and tells you the keys.
+- Then the ring moves onto the **airspeed indicator** and Pete talks through its markings, one every 6.5 s over the radio:
+  - **white arc**, 33–70 mph: the flap range;
+  - **green arc**, 42–120: normal flying;
+  - **yellow arc**, 120–153: caution, smooth air only;
+  - **red line** at 153: **Vne**, never exceed.
+- The downwind leg doesn't complete until both are done; extend downwind if you need to. A reload far from Home skips them, as the circuit itself is skipped.
+
 ## v1.31.71 – Round 5 T2: read the RFM before the park brake comes off
 
 Neil (round 5, tutorial T2). No restart. No new save keys: the tick is `STORY.said.tut.h.rf`, inside the tutorial's own state.
