@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.58 – B1: the cockpit no longer vanishes in rain cloud
+
+Neil (round 4 B1): gauges, switches and levers disappeared or faded when flying into rain.
+
+- Cause: the v1.18 / v1.22 cloud depth trick (FIX_CLD: a cloud past 500 m is drawn puff by puff at its centre's depth, against far-off z-fighting) used the centre's depth even when the cloud was beside or over you. Rain lowers the cloud deck to where you fly and a rain front's dark base is 400–700 m wide, so a cloud's centre could be 500+ m away but almost abeam (view depth near 0). All its puffs were then drawn at about 0.3–2 m depth, in front of the cockpit, and hid the panel, the controls, the prop and the cowl in slices that moved as you turned your head.
+- Fix: the flat depth now only applies to a cloud that lies wholly ahead of you (its bounding sphere, 1.5 × its largest scale, then eased in over another 30 %). Clouds beside, over or around you keep their true depth, so the Cub always draws in front of them. Far clouds ahead keep the anti-z-fighting depth. One shader line; no new draw calls.
+- Not changed: rain streaks, the shafts, the mist and the fog (none of them reach the cockpit: the fog starts at 60 m or more, IMC fog at 3 m, the streaks leave out 1.6 m round you, and the shafts fade out within 150 m).
+
 ## v1.31.57 – Tutorial round 3, stage 2f: G – the cabin radio is the one you fit
 
 Neil (brief round3.md C/G). No restart; no new save keys (h.rg in STORY.said.tut.h).
