@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.84 – Round 7 small fixes: empty crate, store rifle, bag bars, wildlife across the map
+
+Neil (t416u). No story restart; saves carry forward. Cabin jerky is stored as `d.cab.jk` on the existing cabin object (not a new top-level save key). Mid-play saves without `jk` get two packets of jerky on the cabin bench once. The jay's perch after you spot it is session-only (it starts at the hangar every load).
+
+- **Crate and Polaroid:** the food, Polaroid and other sale items no longer sit on the supply crate outside the cabin, and the stump Polaroid display is gone. The crate is an empty prop. Two packets of jerky sit on the cabin bench (grab and eat as before). The Polaroid and the rest of the food are at Irma's. A new story (`tutStrip`) puts the bench jerky back.
+- **Store rifle:** the rack at Irma's now shows the real in-game Winchester (the same model you carry), not the placeholder boxes, including after the GLB skin loads.
+- **Open pack:** the two black front bars no longer show when the pack is open (they stay on the closed pack). The open interior is the same canvas as the walls, with no dark liner.
+- **Wildlife:** the field-guide animals are scattered across the map in habitat (rivers, lakes, woods, meadows, alpine), not around the hangar. The pest-quest fox and golden eagle, and the osprey / eagle posts, are unchanged (the tutorial still moves the fox and eagle). Moose and common loon are added at the end of the guide (24 species; existing page indices stay). The hanging "HANGAR LAWN" line is gone.
+- **Jay:** one jay stays at the base. By day it flies a circuit at the current home; at night it perches still and sleeps. After you spot it (binoculars, or looking at it on foot within 22 m) it flies to the next of three perches (hangar rail, cabin roof, strip-side post). It starts at the hangar every session.
+
 ## v1.31.83 – Story: the Walt trail begins (a radio call every $5,000 chalked), and the logbook's last line is back
 
 Neil (t416u Story 1, storyboard approved). No story restart; no new save keys (a heard call is the radio's own `STORY.said.r_<id>` flag).
