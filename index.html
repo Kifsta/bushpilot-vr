@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.95';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.96';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2967,8 +2967,8 @@ function footXR(dt) {
   } else if (Math.abs(rx) < 0.3) vr.snap = false;
 }
 // v0.10: crouch (right stick down / C) and a small hop (right stick up / Space). Real crouching still works: it's head tracking on top.
-const CROUCH_DROP = 0.5, CROUCH_TIME = 0.15, JUMP_H = 0.4, CROUCH_WALK = 0.5;
-const crouchK = () => smooth01(FOOT.crouchT);
+const CROUCH_DROP = 0.5, CROUCH_TIME = 0.28, CROUCH_VMAX = 2.0, JUMP_H = 0.4, CROUCH_WALK = 0.5;
+const crouchK = () => FOOT.ez ? FOOT.crouchT : smooth01(FOOT.crouchT);   // v1.31.96 headset: the damped depth is the ease itself; otherwise smooth01 of the old linear ramp
 const crouchWalk = () => (1 - (1 - CROUCH_WALK) * crouchK()) * dlvWalkK() * fishWalkK();   // v0.52: x0.5 with a heavy piece
 function jump() { if (mode !== 'foot' || FOOT.air || FOOT.jv !== 0) return; FOOT.air = true; FOOT.jv = Math.sqrt(2 * 9.81 * (cubNear() ? STAND.jumpH : JUMP_H)); }   // grounded only: no double jump (v0.72: a bit higher by the Cub)
 // v0.72 standing on the Cub to reach the wing caps: a step on each main-gear leg, then the tyre top. Walk into them and you step up (45 cm at most, eased); walk off and you drop.
@@ -3034,8 +3034,14 @@ function updateFoot(dt) {
   _twp.x = _w.x; _twp.z = _w.z; if (solidPush(_twp, 0.3)) { footRig.position.x += _twp.x - _w.x; footRig.position.z += _twp.z - _w.z; _w.x = _twp.x; _w.z = _twp.z; }   // v0.34 fences / walls
   CUBC.w.copy(_w); if (cubPush(CUBC.w)) { footRig.position.x += CUBC.w.x - _w.x; footRig.position.z += CUBC.w.z - _w.z; _w.x = CUBC.w.x; _w.z = CUBC.w.z; } cubHands();   // v1.11.3 the Cub
   footVista();   // v1.06.1 the landmark rocks
-  { const a = FOOT.crouchIn ? 1 : FOOT.crA, tg = a >= 1 ? 1 : a <= 0 ? 0 : 0.5 - Math.sin(Math.asin(1 - 2 * a) / 3), st = dt / CROUCH_TIME, c = FOOT.crouchT;   // v1.11.19 toward the stick's depth (through smooth01's inverse: linear), at the old speed
-    FOOT.crouchT = c < tg ? (c + st > tg ? tg : c + st) : (c - st < tg ? tg : c - st); }
+  FOOT.ez = renderer.xr.isPresenting || !!FOOT.easeAlways;   // v1.31.96 (r8 6) the eased crouch is for the headset (desktop C keeps its short ramp, so the handsexact scenes stay byte-identical; FOOT.easeAlways = true turns it on anywhere)
+  if (FOOT.ez) {   // critically-damped follow (a smooth damp, speed-capped CROUCH_VMAX per second) of the depth, not a straight-line ramp: no jerk at the start / the stop, nor from a flickering stick
+    const tg = FOOT.crouchIn ? 1 : clamp(FOOT.crA, 0, 1), T = CROUCH_TIME, dd = Math.min(dt, 0.05), om = 2 / T, x = om * dd, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), c = FOOT.crouchT;
+    let ch = c - tg; const mx = CROUCH_VMAX * T; ch = ch > mx ? mx : ch < -mx ? -mx : ch; const t0 = c - ch, tmp = (FOOT.crV + om * ch) * dd; FOOT.crV = (FOOT.crV - om * tmp) * ex;
+    let o = t0 + (ch + tmp) * ex; if ((tg - c > 0) === (o > tg)) { o = tg; FOOT.crV = 0; }   // never overshoots
+    FOOT.crouchT = o < 0 ? 0 : o > 1 ? 1 : o; if (FOOT.crouchT === 0 || FOOT.crouchT === 1) FOOT.crV = 0;
+  } else { const a = FOOT.crouchIn ? 1 : FOOT.crA, tg = a >= 1 ? 1 : a <= 0 ? 0 : 0.5 - Math.sin(Math.asin(1 - 2 * a) / 3), st = dt / 0.15, c = FOOT.crouchT;   // v1.11.19 toward the stick's depth (through smooth01's inverse: linear), at the old speed
+    FOOT.crouchT = c < tg ? (c + st > tg ? tg : c + st) : (c - st < tg ? tg : c - st); FOOT.crV = 0; }
   const gY = groundY(_w.x, _w.z), cr = CROUCH_DROP * crouchK();
   if (FOOT.fy === undefined || Math.abs(footRig.position.y - (FOOT.fy + EYE - FOOT.cr)) > 0.3) { FOOT.fy = gY; FOOT.air = false; FOOT.jv = 0; }   // moved from outside (exit the Cub, a reset, a load): back on the ground
   const sup = footSupport(_w.x, _w.z, FOOT.fy);
@@ -3063,7 +3069,7 @@ function drawWrist() {   // v0.10: only re-uploads when something on it changed 
 await bootYield('wrist board + hands built');   // v1.10.1 boot stage (v1.09.1 load yield)
 // ================= v0.45 fuel: two wing tanks (36 gal), burn with power, a hand pump on a drum at the home strip =================
 const PLACES = [], SOLID_SEGS = [];   // v0.45: named places for the paper map (was the loot-spot list); walls / fences you can't walk through ([x0, z0, x1, z1])
-const FOOT = { crTog: false, crouchIn: false, crA: 0, crouchT: 0, jy: 0, jv: 0, fy: undefined, air: false, cr: 0, on: '' };   // on-foot crouch / hop state
+const FOOT = { crTog: false, crouchIn: false, crA: 0, crouchT: 0, crV: 0, ez: false, jy: 0, jv: 0, fy: undefined, air: false, cr: 0, on: '' };   // on-foot crouch / hop state
 const FUEL_MAX = 136, BURN_FULL = FUEL_MAX / (25 * 60);       // litres (36 gal); full power empties it in 25 min
 let fuel = FUEL_MAX, sputT = 0, sput = false;
 const CAPS = [-1, 1].map(sx => D2B(sx * 0.62, -0.20, wy(0.62, -0.20) + 0.18));   // wing-root tank filler caps
@@ -8159,8 +8165,10 @@ function pkGeo(open) { const g = open ? PK.geoO : PK.geoC; if (PK.mesh.geometry 
 const pkOpen = () => PK.st === 'ground' || PK.st === 'held';
 const pkOpenFor = g => pkOpen() && PK.g !== g;   // on the ground (no hand), or held in the other hand
 function pkBusy(g) { return RFL.hand === g || RFL.sup === g || RFL.levHand === g || huntHold(g) || fishHold(g) || DLV.held.has(g) || UPG.held.has(g) || MAP.g === g || MAP.g2 === g || FUELP.g === g || HOSE.held === g; }
+const SHZ = { d: 0.25, b: 0.08, r: 0.15, s: 0.1 };   // v1.31.96 (r8 5) how far the shoulder zones stretch (down / back / out / sideways) at full crouch
+function zoneK() { if (mode !== 'foot') return 0; const d = CROUCH_DROP * crouchK() + (renderer.xr.isPresenting ? Math.max(0, -camera.position.y) : 0); return d <= 0 ? 0 : d >= 0.5 ? 1 : d * 2; }   // 0 upright .. 1 half a metre down: the stick's crouch and a real one (the head in the 'local' space dropping) both count, so the zones follow the head down
 function pkHead(p) { camera.getWorldPosition(_pkC); return _pkL.subVectors(p, _pkC).applyAxisAngle(_ry, -headYaw()); }   // head-yaw frame: +x right, +y up, +z behind you
-function pkShoulder(p) { const v = pkHead(p); return v.z > BACK_R.behind && v.y > BACK_R.lo && v.y < BACK_R.hi && Math.abs(v.x) < BACK_R.side && v.x * v.x + v.z * v.z < BACK_R.reach * BACK_R.reach; }
+function pkShoulder(p) { const v = pkHead(p), k = zoneK(), rc = BACK_R.reach + SHZ.r * k; return v.z > BACK_R.behind - SHZ.b * k && v.y > BACK_R.lo - SHZ.d * k && v.y < BACK_R.hi && Math.abs(v.x) < BACK_R.side + SHZ.s * k && v.x * v.x + v.z * v.z < rc * rc; }
 function pkReach(p) {   // the worn pack: over either shoulder; with the rifle slung the left side is the pack's, the right side the rifle's
   if (PK.st !== 'worn' || mode !== 'foot') return false; const v = pkLocal(p), dx = Math.max(0, Math.abs(v.x) - 0.16 * PKS.x), dy = v.y + 0.03, dz = v.z - 0.08;   // v1.11.2 only right at its top edge (was the whole shoulder zone)
   if (dx * dx + dy * dy + dz * dz > PK_GRAB * PK_GRAB) { pkHead(p); const L = PKL_ZONE;   // v1.12.0 over the left shoulder: anywhere behind it, shoulder-high to above the head
@@ -9252,13 +9260,13 @@ function rflDistTo(p) {   // distance from p to the rifle's length (butt -> muzz
 const BACK_R = { rifle: 0.16, behind: -0.06, lo: -0.45, hi: 0.3, side: 0.42, reach: 0.55 }, _bkV = GV3(0, 0, 0);
 const BKL = { V: new THREE.Vector3(), x: PK_SPLIT + 0.04, behind: -0.08, lo: -0.4, hi: 0.35, reach: 0.62 };   // v1.14.1 behind / over the left shoulder (head-yaw frame: +z behind, +y up, x < 0 left)
 function bkLeft(p) { if (mode !== 'foot') return false; camera.getWorldPosition(BKL.V); const v = BKL.V.subVectors(p, BKL.V).applyAxisAngle(_ry, -headYaw());
-  return v.x <= BKL.x && v.z > BKL.behind && v.y > BKL.lo && v.y < BKL.hi && v.x * v.x + v.z * v.z < BKL.reach * BKL.reach; }
+  const k = zoneK(), rc = BKL.reach + SHZ.r * k; return v.x <= BKL.x && v.z > BKL.behind - SHZ.b * k && v.y > BKL.lo - SHZ.d * k && v.y < BKL.hi && v.x * v.x + v.z * v.z < rc * rc; }   // v1.31.96 (r8 5) stretches with the crouch
 function rflBackReach(p) {   // v0.71 the slung rifle: within 16 cm of any of it, or a hand anywhere behind / over either shoulder
   if (RFL.place !== 'back' || !RFL.g) return false;
   camera.getWorldPosition(_bkV); _bkV.subVectors(p, _bkV).applyAxisAngle(_ry, -headYaw());   // head-yaw frame: +z behind you, +y up
   if (PK.st === 'worn' && _bkV.x <= PK_SPLIT) return false;   // v1.11.0 the pack is worn: the left side of your back (the muzzle over your left shoulder too) is the pack's
   if (rflDistTo(p) < BACK_R.rifle) return true;
-  return _bkV.z > BACK_R.behind && _bkV.y > BACK_R.lo && _bkV.y < BACK_R.hi && Math.abs(_bkV.x) < BACK_R.side && Math.hypot(_bkV.x, _bkV.z) < BACK_R.reach;
+  const k = zoneK(); return _bkV.z > BACK_R.behind - SHZ.b * k && _bkV.y > BACK_R.lo - SHZ.d * k && _bkV.y < BACK_R.hi && Math.abs(_bkV.x) < BACK_R.side + SHZ.s * k && Math.hypot(_bkV.x, _bkV.z) < BACK_R.reach + SHZ.r * k;   // v1.31.96 (r8 5)
 }
 function rflBackHint(vrOn) {   // a tick in the hand when it reaches the slung rifle (once per reach)
   for (const g of grips) { const was = !!g.userData.backIn; let on = false;
@@ -9293,7 +9301,7 @@ function rflRelease(g) {
     RFL.hand = S; RFL.sup = null; RFL.free = true; RFL.stockF = RFL.stockFv = RFL.stockW = 0; RFL.prev.copy(_rp2); return; }   // v0.77.6 (Neil) no promotion: the forend hand stays on the forend (RFL.free) - the stock is only taken by grabbing it
   RFL.g.getWorldPosition(_rp2); const rk = rflNearRack(_rp2); camera.getWorldPosition(_rp3);   // (rflNearRack uses _rp3)
   if (rk) { rflPut(rk); sfx('clack'); say('RIFLE ' + rflRackLabel(rk)); }
-  else if (_rp2.y > _rp3.y - 0.45 && hyp(_rp2.x - _rp3.x, _rp2.z - _rp3.z) < 0.32 && RFL.g.localToWorld(_rp.copy(RF.fore)).y > _rp2.y) { rflPut('back'); sfx('pick'); say('RIFLE SLUNG - REACH OVER YOUR RIGHT SHOULDER FOR IT'); }   // let go by your head, muzzle up: slung
+  else if (_rp2.y > _rp3.y - 0.45 - SHZ.d * zoneK() && hyp(_rp2.x - _rp3.x, _rp2.z - _rp3.z) < 0.32 + SHZ.r * zoneK() && RFL.g.localToWorld(_rp.copy(RF.fore)).y > _rp2.y) { rflPut('back'); sfx('pick'); say('RIFLE SLUNG - REACH OVER YOUR RIGHT SHOULDER FOR IT'); }   // let go by your head, muzzle up: slung
   else { const y0 = _rp2.y; rflPut('ground', _rp2.x, _rp2.z, headYaw()); const F = UD.rfl; F.on = true; F.st = 0; F.t = 0; F.v.set(0, 0, 0); F.y0 = Math.max(y0, RFL.gp[1]); RFL.g.position.y = F.y0; }   // v1.14.0 it falls (thud when it lands)
   HX.pulse(g, 0.15, 12, 'release'); saveSoon();
 }

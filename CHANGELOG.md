@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.96 – Round 8: an eased crouch in the headset, and the shoulder stow zones follow you down
+
+Neil (r8 tutorial 5, 6). No story restart; no new save keys.
+
+- **Crouch (6):** with the headset on, the right-stick crouch (and the stick-click toggle) now follows the stick depth with a critically damped, speed-capped ease (about 0.28 s time constant, at most about 1 m/s down or up, peak accel about 12 m/s2, never overshoots) instead of a straight 0.15 s ramp that jerked at the start and the stop, and with every flicker of the stick. Full crouch is the same 0.5 m. Desktop `C` keeps the old short ramp (this keeps the handsexact hash byte-identical; `FOOT.easeAlways = true` turns the ease on anywhere).
+- **Shoulder stow (5):** the zones over your shoulders (the pack's right shoulder, the left-shoulder pack strap, the slung rifle's reach, and the let-go-by-your-head sling) were fixed distances from your head, but a crouch (stick or real) leans the shoulders further down and back. They now stretch with how low your head is: at a 0.5 m drop they reach 25 cm lower, 8 cm further behind, 15 cm further out and 10 cm wider. The head-drop counts the stick crouch plus a real one (the headset dropping below its start height). Upright, nothing changes.
+- New QA `q46`: the crouch curve (monotone, speed, accel, full depth, back up) and the zones.
+
 ## v1.31.95 – Round 8: Irma's table stays, the box is talked over with Irma first, and the pack's rifle is the real Winchester
 
 Neil (r8 tutorial 4, 6.5, 7). No story restart; no new top-level save keys (one nested flag, `STORY.said.tut.h.bq`, = "talked the box over with Irma").
