@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.90 – Story: Walt's trail, $35,000 – Pete and the ski shelf (Act 2)
+
+Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (`STORY.said.r_w35`).
+
+- **$35,000 chalked: Pete, over the radio.** From Walt's old chart tube: a snow bench under the ridge on the north ice that Walt staked with orange wands, the only flat ice up there. Land uphill, shut down, and the skis freeze in. Pete puts in half on the wheel-skis and stacks a search cache on the Home pad.
+- This starts the **existing** Act 2 systems unchanged: the shelf on the map, the wheel-skis at half price on the hangar catalog, the four-piece cache on the Home pad, landing on the shelf, pitching the cache, and pouring its fuel.
+- A save from the old story that was already in Act 2 has this call counted as heard (v1.31.85), so its shelf and cache carry over.
+- **Dad's letter** now sits in Irma's held-mail cubby at the new Dry Fork post office (v1.31.88's `POST_CUBBY`: the brass-edged middle pigeonhole behind her counter), poking out a little, in place of v1.31.87's stand-in cubby box on the old store counter (removed). If there were no post office it would fall back to beside Irma.
+- CONTROLS.md: the Polaroid's row no longer says it's on the stump (it's on Irma's shelves since v1.31.88).
+
 ## v1.31.89 – Round 7: the pack is a 3D grid (10 x 15 x 4 cubes); items go in over your shoulder
 
 Neil (round 7): "Should we make it a 3d grid based system ... each item takes up a certain amount of cubes ... The player can place an item over their shoulder and if there's space in the bag, it will be added." No story restart; no new save keys (the same `pack.it` / `pack.ip` / `pk2`). Old saves migrate on load.
