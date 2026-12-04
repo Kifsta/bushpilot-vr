@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.75';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.76';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -15072,7 +15072,7 @@ const TUT_TB = { lx: 3.95, lz: -1.1, top: 0.8, wx: 0, wy: 0, wz: 0 };
 function dfL(lx, ly, lz) { const o = DFSTORE.o, c = Math.cos(o.a), s = Math.sin(o.a); return GV3(o.x + lx * c + lz * s, o.y + ly, o.z - lx * s + lz * c); }
 { const w = dfL(TUT_TB.lx, 0.1 + TUT_TB.top, TUT_TB.lz); TUT_TB.wx = w.x; TUT_TB.wy = w.y; TUT_TB.wz = w.z; }
 // ---- the site: the goat, the fox, the eagle's circle (east of the strip, on open ground) ----
-const TUTA = { site: null, goat: null, tab: null, on: false, fox: null, eag: null, orig: null, B: null, fled: 0, rel: 0, spd: 0, lx: 0, lz: 0, hit: 0, shots: 0, wait: 0, ens: 0, rushT: 0 };
+const TUTA = { site: null, goat: null, tab: null, on: false, fox: null, eag: null, orig: null, B: null, fled: 0, rel: 0, spd: 0, lx: 0, lz: 0, hit: 0, shots: 0, wait: 0, ens: 0, rushT: 0, runT: 0, tw: 0 };
 function tutSite() {
   if (TUTA.site) return TUTA.site; const H = DFSTORE.o;
   for (const d of [170, 200, 150, 230, 130, 260]) for (const b of [90, 105, 75, 120, 60, 135]) { const r = b * Math.PI / 180, x = H.x + Math.sin(r) * d + 40, z = H.z - Math.cos(r) * d;
@@ -15163,6 +15163,11 @@ function tutWoods() { if (TUTW.g) return TUTW; const S = tutSite(), H = DFSTORE.
 function tutWoodsKeep() {   // v1.31.75 (r5 T8) Neil: the fox's wood is always there - built once the world is up (any game, any tutorial state, any distance) and never hidden again
   if (TUTW.g) { if (!TUTW.g.visible) TUTW.g.visible = true; return; }
   if (!DFSTORE.o || (TUTW.tr = (TUTW.tr || 0) + 1) % 30 !== 1) return; try { const W = tutWoods(); if (W && W.g) W.g.visible = true; } catch (e) { TUTW.err = String(e); } }
+function tutTrailWp(W) { return W.wp || (W.wp = [W.TR[0], W.TR[13]]); }   // v1.31.76 (r5 T6) the trail's head and its middle bend; then the rocks
+function tutTrailTick(W) {   // walking into the glow (2.2 m) moves it on; a player who cut across and is nearer a later point skips ahead
+  camera.getWorldPosition(TUT._p); const wp = tutTrailWp(W), h = (P) => hyp(TUT._p.x - P.x, TUT._p.z - P.z);
+  for (let k = 0; k < 3 && TUTA.tw < 3; k++) { const i = TUTA.tw, P = i < 2 ? wp[i] : W.O; if (h(P) < (i < 2 ? 2.2 : 0)) { TUTA.tw = i + 1; sfx('tick'); } else break; }
+  if (TUTA.tw < 1 && h(wp[1]) < 4) TUTA.tw = 2; if (TUTA.tw < 2 && h(W.O) < 14) TUTA.tw = 2; }
 function tutAnimals(on) {
   const fox = LAWN.items.find(r => r.id === 'red_fox'), eag = LAWN.items.find(r => r.id === 'golden_eagle'); if (!fox || !eag) return false; TUTA.fox = fox; TUTA.eag = eag;
   const S = tutSite(), R = eag.rap, W = fox.W; if (!R || !W || !fox.mesh || !R.fly || !R.fly.isObject3D || !R.perch || !R.perch.isObject3D) return false;
@@ -15180,7 +15185,9 @@ lawnStep = (o => function (rec, dt, px, pz, pgy) {
   if (rec !== TUTA.fox || !TUTA.on) return o(rec, dt, px, pz, pgy);
   const W = rec.W, d = Math.max(dt, 1e-3), sp = TUTA.lx || TUTA.lz ? hyp(px - TUTA.lx, pz - TUTA.lz) / d : 0; TUTA.lx = px; TUTA.lz = pz; TUTA.spd += (Math.min(sp, 9) - TUTA.spd) * Math.min(1, d * 4);
   TUTA.B.fl = TUTA.spd > 2.3 ? 36 : (pgy < 1.15 || crouchK() > 0.5) ? (TUTA.spd < 1.4 ? 6 : 14) : (TUTA.spd < 1.4 ? 16 : 26);   // rushed: bolts; low and slow: lets you in; upright: wary
+  if (TUTA.runT > 0 && W.st === 'flee') { TUTA.runT -= d; TUTA.B.fl = 36; W.t = Math.min(W.t, 2); }   // v1.31.76 (r5 T7) after the shot it RUNS: kept in the flee (run speed, run animation) until it is well clear, not the few metres the crouched-sneak scare distance allowed
   const was = W.st; o(rec, dt, px, pz, pgy);
+  if (TUTA.runT > 0 && W.st !== 'flee' && W.st !== 'watch' && TUTA.runT > 1) { W.st = 'flee'; }
   if (W.st === 'flee' && was !== 'flee') { TUTA.fled = 1; TUTA.fledT = 0; }
   if (W.st !== 'flee' && W.st !== 'watch' && !TUTA.fled) { W.st = 'graze'; W.t = 0; W.v = 0; } })(lawnStep);
 function tutFoxHome() { const f = TUTA.fox, W = f.W, S = tutSite(); f.mesh.position.set(S.x + 1.7, groundY(S.x + 1.7, S.z + 0.9), S.z + 0.9); W.hx = S.x + 1.7; W.hz = S.z + 0.9; W.st = 'graze'; W.t = 0; W.v = 0; TUTA.fled = 0; }
@@ -15219,6 +15226,7 @@ function tutEnter(s) {
   if (s === 'eagle') { TUTA.wait = 0; tutAnimals(true); }   // v1.31.43 Irma's favour comes in her talk card (tutTick4), not a toast
   if (s === 'log') { TUTA.rel = 14; tutApi('highlightClipboardTab', 'LOG', true); }
   if (s === 'guide') { tutApi('highlightClipboardTab', 'LOG', false); TUT2.gp = -1; TUT2.gn = 0; if (!PK.it.includes('guide') && !PK.hk.includes('guide') && PK.it.length < PK_ROOM) { PK.it.push('guide'); pkContents(); pkWeigh(); } }
+  if (s === 'sneak') TUTA.tw = 0;
   if (s === 'sneak' || s === 'fox' || s === 'rifle') tutAnimals(true);
   if (s === 'return') TUTA.rel = 14;
   if (s === 'done') tutAnimals(false); }
@@ -15253,7 +15261,7 @@ function tutTick2(dt, s) {
   else if (s === 'sneak' || s === 'fox' || s === 'rifle') {
     const f = TUTA.fox; if (!f || !f.mesh) return; const d = hyp(TUT._p.x - f.mesh.position.x, TUT._p.z - f.mesh.position.z);
     if (TUTA.fled) { TUTA.fledT += dt; if (TUTA.fledT > 8 && d > 60) { tutFoxHome(); tutCue('It has crept back to its meal. Slower this time: crouch.', 7); } }
-    else if (s === 'sneak') { const Wd = tutWoods(), dO = Wd ? hyp(TUT._p.x - Wd.O.x, TUT._p.z - Wd.O.z) : 1e9; if ((dO < 4.5 || d < 22) && (f.W.st === 'graze')) { tutCue(tutLine2('fox'), 8); tutSet('fox'); } else if (d < 70 && TUTA.spd > 2.3 && (TUT.rt = (TUT.rt || 0) + dt) > 6) { TUT.rt = 0; tutCue('Easy: crouch and slow down, or it will bolt.', 6); } }
+    else if (s === 'sneak') { const Wd = tutWoods(); if (Wd) tutTrailTick(Wd); const dO = Wd ? hyp(TUT._p.x - Wd.O.x, TUT._p.z - Wd.O.z) : 1e9; if ((dO < 4.5 || d < 22) && (f.W.st === 'graze')) { tutCue(tutLine2('fox'), 8); tutSet('fox'); } else if (d < 70 && TUTA.spd > 2.3 && (TUT.rt = (TUT.rt || 0) + dt) > 6) { TUT.rt = 0; tutCue('Easy: crouch and slow down, or it will bolt.', 6); } }
     if (s === 'sneak' || s === 'fox') { if (CMP.seen.red_fox) { sfx('ping'); tutSet('rifle'); TUT.txt = ''; tutCue('Spotted: a red fox, at Clover (in the compendium now too). Irma wants it scared off, not killed: take the rifle and put a shot in the dirt beside it.', 9); } else tutSpotAssist(f, 'R', 45, dt); }
     if (s === 'rifle') {
       if (HUNT.shots !== TUTA.shots) { const n = HUNT.shots - TUTA.shots; TUTA.shots = HUNT.shots; if (n > 0 && !tutFoxShot(f)) tutCue('Missed. Breathe out, hold on its shoulder, squeeze.', 5); }
@@ -15266,7 +15274,7 @@ function tutSegNear(a, b, P, r) { const abx = b.x - a.x, aby = b.y - a.y, abz = 
 function tutFoxShot(f) {   // at the moment of the shot: was the rifle on it (within 2.6 degrees)?
   if (!RFL.g) return false; RFL.g.getWorldQuaternion(_rq); const D = GV3(0, 0, -1).applyQuaternion(_rq), o = RFL.g.getWorldPosition(GV3(0, 0, 0)), P = f.mesh.getWorldPosition(GV3(0, 0, 0)); P.y += 0.3;
   const dx = P.x - o.x, dy = P.y - o.y, dz = P.z - o.z, L = hyp(dx, dy, dz); if (L > 1 && (dx * D.x + dy * D.y + dz * D.z) / L > 0.999) { tutFoxHit(f); return true; } return false; }
-function tutFoxHit(f) { if (tutS() !== 'rifle') return; const W = f.W; W.st = 'flee'; W.t = 0; TUTA.fled = 1; TUTA.fledT = 0; camera.getWorldPosition(TUT._p); W.hdg = Math.atan2(f.mesh.position.x - TUT._p.x, f.mesh.position.z - TUT._p.z); W.v = W.B.rn;
+function tutFoxHit(f) { if (tutS() !== 'rifle') return; const W = f.W; W.st = 'flee'; W.t = 0; TUTA.fled = 1; TUTA.fledT = 0; camera.getWorldPosition(TUT._p); W.hdg = Math.atan2(f.mesh.position.x - TUT._p.x, f.mesh.position.z - TUT._p.z); W.v = W.B.rn; TUTA.runT = 9;
   sfx('ping'); tutCue('The fox bolts for the brush, unhurt and wiser.', 7); tutSet('return'); }
 
 // ---- v1.31.34 BUILD THREE: return (reward), package, radio, home, tour, close ----
@@ -15469,7 +15477,7 @@ function tutTargets(s) {
   else if (s === 'dadbox') { if (TUT2.bx === 'cubu') { const P = cgStrapPoints()[0][1]; tutAddV(P, 0.02, 0.1, renderer.xr.isPresenting ? 'Strap in the box: buckle the seat belt' : 'Strap in the box: /', 20); } else if (TUT2.bx === 'carry' && !tutHome()) { plane.localToWorld(TUTO._d.copy(TUT_SEATB)); tutAddV(TUTO._d, 0.25, 0.4, 'Put it on the Cub\'s back seat', 300); } else if ((TUT2.bx === 'cub' && tutHome()) || TUT2.bx === 'irma' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') { TUT2.box.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.15, 0.4, 'Take Dad\'s box', 300); } else if (TUT2.bx === 'cub') { if (mode === 'plane') tutAdd(HANGAR.x, HANGAR.y + 6, HANGAR.z, 4, 'Home', 6000); } else if (TUT2.bx === 'carry') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300); tutAdd(TUT_BENCH[0], TUT_BENCH[1] + 0.12, TUT_BENCH[2], 0.35, 'Take it to the cabin bench', 30); } }
   else if (s === 'boxopen') { if (!h.bo) { TUT2.tab.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.1, 'Pull the red tab', 20); } else if (TUT2.open > 0.8) { if (!h.bt) { TUT2.bt.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the torch', 20); } if (!h.bkn) { TUT2.bkn.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the knife', 20); } } }
   else if (s === 'return') { if (TUTA.irma && !TUTA.irma.f.hide) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma' : 'Walk up to Irma', 80); } if (s === 'supplies' && TUTA.tab.visible) tutAdd(TUT_TB.wx, TUT_TB.wy + 0.1, TUT_TB.wz, 0.8, 'Pack, knife, lunch', 40); }
-  else if (s === 'sneak') { const W = tutWoods(); if (W) { camera.getWorldPosition(TUTO._c); const dO = hyp(TUTO._c.x - W.O.x, TUTO._c.z - W.O.z); tutAdd(W.O.x, groundY(W.O.x, W.O.z) + 0.4, W.O.z, 1.2, 'Sneak to the rocks', 400); if (dO > W.trL * 0.6) tutAdd(W.T0.x, groundY(W.T0.x, W.T0.z) + 0.3, W.T0.z, 0.9, 'Trail to the rocks', 400); } else { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 0.5, S.z, 1.6, 'Sneak to the marked spot', 400); } }   // v1.31.60 (round 4) the rocks at the end of the trail (and its start while you are far off)   // v1.31.53 a glow on the spot itself (it was a label only, 6 m up)
+  else if (s === 'sneak') { const W = tutWoods(); if (W) { camera.getWorldPosition(TUTO._c); const dO = hyp(TUTO._c.x - W.O.x, TUTO._c.z - W.O.z); const wp = tutTrailWp(W), i = TUTA.tw; if (i < 2) tutAdd(wp[i].x, groundY(wp[i].x, wp[i].z) + 0.3, wp[i].z, 0.9, i ? 'Follow the trail' : 'Trail to the rocks', 400); else tutAdd(W.O.x, groundY(W.O.x, W.O.z) + 0.4, W.O.z, 1.2, 'Hide by the rocks', 400); } else { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 0.5, S.z, 1.6, 'Sneak to the marked spot', 400); } }   // v1.31.60 (round 4) the rocks at the end of the trail (and its start while you are far off)   // v1.31.53 a glow on the spot itself (it was a label only, 6 m up)   // v1.31.76 (r5 T6) one glow at a time: trail head, the bend, then the rocks (the hiding point)
   else if (s === 'rifle' && TUTA.fox && TUTA.fox.mesh && !TUTA.fled && RFL.place !== 'back' && (RFL.hand != null || RFL.place === 'desk')) { TUTA.fox.mesh.getWorldPosition(TUTO._d); camera.getWorldPosition(TUTO._c); { const dx = TUTO._d.x - TUTO._c.x, dz = TUTO._d.z - TUTO._c.z, L = Math.max(0.1, hyp(dx, dz)), x = TUTO._d.x - dz / L * 0.7, z = TUTO._d.z + dx / L * 0.7; tutAdd(x, groundY(x, z) + 0.08, z, 0.3, 'Aim here: the dirt, not the fox', 120); } }   // v1.31.60 (round 4) shoot to scare: the spot is in the dirt 0.7 m beside the fox (a round within 1.1 m sends it off, unhurt)   // v1.31.53 rifle out: a glow spot on the fox's shoulder (where to aim; the round only scares it)
   else if (s === 'package') { const j = tutJobFind(); if (j && j.st === 'offer') { const S = dlvS('DRYFORK'); tutAdd(S.board[0], groundY(S.board[0], S.board[1]) + 1.5, S.board[1], 0.8, 'Job board', 300); } else { const M = dlvS('MESA'); tutAdd(M.pad[0], groundY(M.pad[0], M.pad[1]) + 1, M.pad[1], 3, 'Yellow pad - Table Mesa', 6000); } }
   else if (s === 'radio' && mode === 'plane') { const k = GDEF.master.o(); if (k) { k.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, ENG.master ? 'Hand mic: squeeze to answer' : 'Master switch', 3); } }

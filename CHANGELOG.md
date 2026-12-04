@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.76 – Round 5 T6 + T7: the trail glow advances, and the fox runs after the shot
+
+Neil (round 5, tutorial T6, T7). No restart; no new save keys (the waypoint step and the run timer are in memory).
+
+- **T6:** the sneak step used to show one glow at the trail head until you were near the rocks, and walking through it did nothing. Now it is one glow at a time: the trail head ("Trail to the rocks"), then the bend halfway along ("Follow the trail"), then the rocks ("Hide by the rocks", the hiding point). Walk into a glow (within 2.2 m) and it moves on. If you cut across the wood and get nearer a later point, it skips ahead.
+- **T7:** after the shot the fox now **runs**: it stays in its flee state (run speed 7 m/s, run animation) for up to 9 s, about 50 m, until it is well clear. Before, the flee distance was the crouched-sneak scare distance (6 m), so the flee ended after about 10 m and it walked off. It is still unhurt and "bolts for the brush, unhurt and wiser".
+
 ## v1.31.75 – Round 5 T8: the fox's wood is permanent
 
 Neil (round 5, tutorial T8). No restart; no new save keys (nothing is saved).
