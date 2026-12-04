@@ -3,6 +3,19 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.85 – Story: Gordon and the Norseman are gone – the search is for Walt alone
+
+Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (one new flag under `STORY.said`: `wmig`, the one-time migration mark).
+
+- **Removed:** the Norseman wreck, its rag trail and mail sack, the cowling glint on the north ice, Gordon's logbook and letter, Harold Voss's card and the write-off / refund, the towns' Gordon gossip (and the radio call that pointed you at it), the Gordon notes and pins on the paper map, and the Gordon radio calls (Pete on the cowling, Dawson's flash, Voss on Harold, Pete at the wreck).
+- **Walt's corkboard** is the search for Dad: Walt in the middle (the Skywagon, cream with a red stripe, "Aug 28 - never came home"), his logbook's last line, then one card per radio call on Walt's trail ($5,000 to $40,000 chalked), and the Goat Bench wreck as the one dead end. The card says "FOUND. HE NEARLY MADE IT." once he's home.
+- **The photo on Walt's desk** is now Dad, you and the Skywagon at the home strip.
+- **Act 2** (the ski shelf, wheel-skis at half price, the search cache) now starts from Pete's $35,000 call on the trail, not the cowling.
+- **The epilogue:** once note 1147 is paid, Eleanor Voss meets you at Walt's board (she says so on the radio), with no write-off. The board becomes the MacRae Air Service board. It happens whether or not Walt has been found yet, and the trail carries on after it.
+- **Goal ladder:** rewritten for the trail (21 steps): the letter, the logbook, the photo, a first job, a payment, each call, then the skis, the cache, the shelf, the Skywagon, his last camp, bringing him home, and the paid note. The truck tutorial's step moved from 17 to 99.
+- **Saves:** a save from the Gordon story carries on along Walt's trail. Its old flags are ignored. A save already in Act 2 counts Pete's $35,000 call as heard, so the shelf and cache carry over. The Gordon lines come off its journal, and the Norseman finds come off the discoveries. A save that already ended (written off) stays ended, and since its note is settled, the trail's calls come to it in order.
+- Pete's check-in on the radio now tells you about the next call on the trail.
+
 ## v1.31.84 – Round 7 small fixes: empty crate, store rifle, bag bars, wildlife across the map
 
 Neil (t416u). No story restart; saves carry forward. Cabin jerky is stored as `d.cab.jk` on the existing cabin object (not a new top-level save key). Mid-play saves without `jk` get two packets of jerky on the cabin bench once. The jay's perch after you spot it is session-only (it starts at the hangar every load).
