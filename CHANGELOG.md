@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.69 – Round 5 G2 + G3: COM radio power switch you can read, and the hand mic on a bracket
+
+Neil (round 5, G2, G3). No restart; no new save keys.
+
+- **G2:** the COM radio's power control is now a chrome toggle like the landing-light switch: **UP = ON, DOWN = OFF**, with ON / OFF printed beside it and a lamp above it (bright green with the master on, dim green with the master off, dark red when off). The display still goes dark when the set is off. The toggle is a grip target: the ring shows "COM RADIO ON/OFF", and the hand closes in the landing-light toggle's **pinch** pose and flips it at once. A fingertip poke and Shift+C still work. The old hex knob is now a flat bezel the toggle sits in. The tutorial prompt reads "COM radio ON: flip its power switch UP (grip or poke)".
+- **G3:** the hand mic no longer hangs in mid-air under the panel. It sits on a grey bracket: a plate behind the handset, bolted up under the panel's bottom edge, with a hook over its top. Picking it up, the cord and the spring back onto the hook are unchanged.
+
 ## v1.31.68 – Round 5 G4: foveated rendering now applies on Quest
 
 Neil (round 5, G4). No restart; no new save keys.
