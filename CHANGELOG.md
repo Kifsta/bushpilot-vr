@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.103 – Round 9 (1.5): Pete's calls queue instead of cutting each other off; praise after the touch-and-go; quieter, more radio
+
+Neil: "Pete cuts himself off when doing the first touch and go circuit when downwind. After the touch and go can Pete praise you then tell you to turn right and head for Dry Fork. Pete's voice volume is a little too loud and can we make it sound more like he's calling on a radio." No story restart; no new save keys; no credits.
+
+- **No more cut-offs:** on downwind the flap-lever, airspeed-arc and "downwind at 300 ft" calls arrive close together and each stopped the one before. A tutorial call now waits for the one playing (its subtitle too, so text and voice stay together); a waiting call is dropped if its step has gone by or it waited over 40 s, and all of them if the radio goes off. The in-flight story calls and the cabin call also wait for a clip that is still playing.
+- **After the touch-and-go:** once you are airborne Pete says "Nice touch-and-go, <name>. That is how it is done. Now turn right and head for Dry Fork." ("left" if Dry Fork is on your left; fixed for the step so it never repeats). **No clip yet** (no credits spent): his burble plays and the subtitle shows. Wording to record in Bill's voice: *"Nice touch-and-go, kid. That's how it's done. Now turn right and head for Dry Fork."* (and, only if wanted, the same with "left").
+- **Volume:** about 40 % quieter at the radio output (RMS 0.0100 -> 0.0064), same Master x Effects bus.
+- **Radio sound:** band 500-2,800 Hz (was 300-3,400), asymmetric saturation for grit, a harder compressor with a fast release so it pumps, the static bed goes through the compressor (it breathes up in the gaps; a little quieter than before), a key-down click plus a carrier burst at the start and a key-up click plus a short squelch hiss at the end.
+- QA: `vo` test gains the queue / drop / order, praise line, level and band checks (the cabin check now lets each clip finish).
+
 ## v1.31.102 – Round 9 (1, 2): the cabin radio's subtitle sits on the radio; shooting near the fox ends the step
 
 Neil: "move the text box from the cabin radio closer to the radio (on top of it) and make the box slightly smaller" and "after shooting near the fox the next objective should be to return to Irma". No story restart; no new save keys.
