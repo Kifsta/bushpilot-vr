@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.66 – Tutorial round 4, item 7.5 (part 2): the shutdown lesson at Dry Fork, with the volts
+
+Neil (round 4, item 7.5). No restart; no new save keys (shut is a new value of STORY.said.tut.f). Goal I now reads "...then fly to Dry Fork, land and shut down."
+
+- **Shutdown lesson.** A new last flight sub-step (shut) after you stop at Dry Fork. It follows the Cub's SHUTDOWN card, with the hover ring on each control: park brake SET → throttle idle ("watch the VOLTS: under 1,000 rpm the alternator stops charging") → mixture CUT-OFF (she stops) → mags OFF → master OFF ("the VOLTS read 12.5 V. With the engine stopped the alternator can't charge - left on, the master drains the battery flat and she won't crank", live from the electrical model) → fuel valve OFF. Then on to Irma. Goal I now ends "...land and shut down."
+- If you got out with her still running, the lesson first says "Climb back into the Cub - she is still running."
+
 ## v1.31.65 – Tutorial round 4, item 7.5 (part 1): the engine runs on when you get out, no solid prop while it turns, louder engine + ENGINE VOLUME to 200 %
 
 Neil (round 4, item 7.5). No restart; no new save keys. The engine volume uses the existing `volE` in the existing `bp_gfx` settings store.
