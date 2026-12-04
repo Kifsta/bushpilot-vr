@@ -87,7 +87,10 @@ let lastCp = new THREE.Vector3(1e9, 1e9, 1e9);
 let packAcc = 0;
 let packDt = 0;                       // seconds since the previous pack (tick), for the lodScale slew
 let lodScale = 1, lodScaleInit = false;
-let tdS = null, lkS = 1;              // slewed tree density (GFX.trees * DYN.tk) and far-reach factor (DYN.lk)
+let gS = null, tkS = 1, lkS = 1;      // slewed tree density setting (GFX.trees), the auto-quality thinning (DYN.tk) and far-reach factor (DYN.lk)
+// v1.31.79 (round 6): auto quality (DYN.tk) only thins trees BEYOND NEAR_A..NEAR_B metres. It used to dissolve trees at every distance, so whenever auto quality stepped (or bounced) the trees round you, 5-70 m away, faded out and back in: the 'close trees flicker'. Your own Tree density setting still applies everywhere.
+const NEAR_A = 70, NEAR_B = 150;
+function tdAt(d) { const u = clamp((d - NEAR_A) / (NEAR_B - NEAR_A), 0, 1), s = u * u * (3 - 2 * u); return gS * (1 + (tkS - 1) * s); }   // = mix(uTN, uTD, smoothstep(NEAR_A, NEAR_B, d)) in the shaders
 const distHist = new Float32Array(HB), aheadHist = LOOK_S.map(() => new Float32Array(HB)), farA = LOOK_S.map(() => 0);
 const _cp = new THREE.Vector3();
 const _look = new THREE.Vector3();
@@ -188,7 +191,7 @@ function makeMeshMaterial() {
     vertexColors: true,
     uniforms: {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
-      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 },
+      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 }, uTN: { value: 1 },
       uSwT: S.t, uSwK: S.k,
       uSwH: { value: 10.5 }, uSwA: { value: 0.09 }, uSwB: { value: 0 }, uSwF: { value: 1.25 },
       toneMappingExposure: { value: 1 },
@@ -202,7 +205,7 @@ function makeMeshMaterial() {
     vertexShader: /* glsl */`
       attribute vec3 aTint;
       attribute float aKeep;
-      uniform float uTD;
+      uniform float uTD, uTN;
       uniform float uOutS, uOutE;
       uniform float uSwT, uSwK, uSwH, uSwA, uSwB, uSwF;
       uniform vec3 vlS, vlG, vlC, vlD;
@@ -241,9 +244,10 @@ function makeMeshMaterial() {
           origin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         #endif
         float d = distance(origin, cameraPosition);
+        float dT = smoothstep(${NEAR_A.toFixed(1)}, ${NEAR_B.toFixed(1)}, d);   // v1.31.79 near trees keep the full density
         ${JIT_GLSL}
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
-        vFade *= clamp((uTD * 1.08 - aKeep) / 0.08, 0.0, 1.0);
+        vFade *= clamp((mix(uTN, uTD, dT) * 1.08 - aKeep) / 0.08, 0.0, 1.0);
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -317,7 +321,7 @@ function makeImpostorMaterial(tex, ntex) {
     uniforms: {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
       uMap: { value: tex }, uNMap: { value: ntex },
-      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 },
+      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 }, uTN: { value: 1 },
       uCols: { value: COLS }, uRows: { value: ROWS },
       uNViews: { value: N_VIEWS }, uNYaw: { value: N_YAW },
       toneMappingExposure: { value: 1 },
@@ -333,7 +337,7 @@ function makeImpostorMaterial(tex, ntex) {
       attribute vec3 aTint;
       attribute float aYaw;
       attribute float aKeep;
-      uniform float uTD;
+      uniform float uTD, uTN;
       uniform float uOutS, uOutE;
       varying float vSpecies;
       varying vec3 vTint;
@@ -372,8 +376,9 @@ function makeImpostorMaterial(tex, ntex) {
         vQuad = position.xy;
         vec3 worldPos = vTreeCenter + position.x * billRight * instSX + position.y * worldUp * instSY;
         float d = distance(vTreeCenter, cameraPosition);
+        float dT = smoothstep(${NEAR_A.toFixed(1)}, ${NEAR_B.toFixed(1)}, d);
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
-        vFade *= clamp((uTD * 1.08 - aKeep) / 0.08, 0.0, 1.0);
+        vFade *= clamp((mix(uTN, uTD, dT) * 1.08 - aKeep) / 0.08, 0.0, 1.0);
         vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -789,10 +794,10 @@ function pack() {
   const agl = Math.max(0, _cp.y - th(_cp.x, _cp.z));
   const D = GFX.dist;
   // auto quality (DYN) and the settings change density / reach in steps: follow them smoothly
-  const tdT = GFX.trees * (DYN && DYN.tk != null ? DYN.tk : 1), lkT = DYN && DYN.lk != null ? DYN.lk : 1;
-  if (tdS === null) { tdS = tdT; lkS = lkT; }
-  else { const dtp = clamp(packDt, 0.02, 0.5); tdS += clamp(tdT - tdS, -Math.min(TD_RATE * dtp, DYN_STEP), Math.min(TD_RATE * dtp, DYN_STEP)); lkS += clamp(lkT - lkS, -Math.min(LK_RATE * dtp, DYN_STEP), Math.min(LK_RATE * dtp, DYN_STEP)); }
-  const TD = tdS;
+  const gT = GFX.trees, kT = DYN && DYN.tk != null ? DYN.tk : 1, lkT = DYN && DYN.lk != null ? DYN.lk : 1;
+  if (gS === null) { gS = gT; tkS = kT; lkS = lkT; }
+  else { const dtp = clamp(packDt, 0.02, 0.5), st = Math.min(TD_RATE * dtp, DYN_STEP); gS += clamp(gT - gS, -st, st); tkS += clamp(kT - tkS, -st, st); lkS += clamp(lkT - lkS, -Math.min(LK_RATE * dtp, DYN_STEP), Math.min(LK_RATE * dtp, DYN_STEP)); }
+  const TD = gS * tkS, TN = gS;   // far density, near density (see tdAt)
   const FD = GFX.fdens | 0, FM = GFX.forest | 0;
   const A = clamp((agl - 200) / 1000, 0, 1);
   const LA = (1 - 0.45 * A) * lkS;
@@ -822,12 +827,12 @@ function pack() {
       aheadHist[a].fill(0); farA[a] = 0;
       ax[a] = _cp.x + clamp(vx * LOOK_S[a], -LOOK_MAX, LOOK_MAX); ay[a] = _cp.y + clamp(vy * LOOK_S[a], -LOOK_MAX, LOOK_MAX); az[a] = _cp.z + clamp(vz * LOOK_S[a], -LOOK_MAX, LOOK_MAX);
     }
-    if (TD > 0) {
+    if (TN > 0) {
       for (let k = 0; k < nC; k++) {
         const i = idx[k], d = dArr[i] * jitF(T.keep[i]);
         const tg = T.tag[i];
         if ((tg === 3 && FD < 1) || (tg === 4 && FD < 2) || (tg === 5 && FD < 3)) continue;
-        if (T.keep[i] >= TD * 1.08) continue;
+        if (T.keep[i] >= tdAt(dArr[i] - 15) * 1.08) continue;   // (15 m margin: a superset of what the shader shows; the shader does the exact fade)
         if (d >= nearEnd) farN++; else { const b = (d / BW) | 0; if (b < HB) distHist[b]++; }
         for (let a = 0; a < nA; a++) {
           const ex = T.x[i] - ax[a], ey = T.midY[i] - ay[a], ez = T.z[i] - az[a], da = Math.sqrt(ex * ex + ey * ey + ez * ez) * jitF(T.keep[i]);
@@ -867,7 +872,7 @@ function pack() {
       for (let l = 0; l < 5; l++) { bands[l].outS = Math.max(8, bands[l].outS * lodScale); bands[l].outE *= lodScale; }
     }
   }
-  if (TD > 0) {
+  if (TN > 0) {
     for (let k = 0; k < nC; k++) {
       const i = idx[k];
       const tg = T.tag[i];
@@ -875,7 +880,7 @@ function pack() {
       if (tg === 3 && FD < 1) continue;
       if (tg === 4 && FD < 2) continue;
       if (tg === 5 && FD < 3) continue;
-      if (T.keep[i] >= TD * 1.08) continue;   // thinned out (the shader dissolves it over keep .. keep + 0.08 of density)
+      if (T.keep[i] >= tdAt(dArr[i] - 15) * 1.08) continue;   // thinned out (the shader dissolves it over keep .. keep + 0.08 of density)
       const d = dArr[i] * jitF(T.keep[i]);
       const r = api.forceLod != null ? (d < (api.forceMax || 262) ? (api.forceLod | (api.forceLod << 4)) : 0x55) : lodRange(d, bands);
       const lo = r & 15, hi = r >> 4;
@@ -962,7 +967,7 @@ function pack() {
         draws++;
         tris += c * (triPer[k] || 0);
       }
-      mats['lod' + l].uniforms.uTD.value = TD;
+      mats['lod' + l].uniforms.uTD.value = TD; mats['lod' + l].uniforms.uTN.value = TN;
       mats['lod' + l].uniforms.uOutS.value = bands[l].outS;
       mats['lod' + l].uniforms.uOutE.value = bands[l].outE;
     }
@@ -988,7 +993,7 @@ function pack() {
       draws++;
       tris += c * 2;
     }
-    mats.imp.uniforms.uTD.value = TD;
+    mats.imp.uniforms.uTD.value = TD; mats.imp.uniforms.uTN.value = TN;
     mats.imp.uniforms.uOutS.value = bands[5].outS;
     mats.imp.uniforms.uOutE.value = bands[5].outE;
   }

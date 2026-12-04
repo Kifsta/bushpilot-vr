@@ -3,6 +3,12 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.82 – Round 6: auto quality no longer dissolves the trees close to you
+- Neil (round 6): close 3D trees (inside 100 m) flickered, mesh and colours, in a screen recording. The v1.31.67 tree changes were reverted first (v1.31.78); this is the cause I could measure.
+- **Cause.** Auto quality (on by default in VR) steps the forest density down when the frame runs over budget (and back up about 10 s later; the wait doubles if it bounces). The density step thinned trees at EVERY distance, so each step dissolved trees 5-70 m from you out and back in. Measured on a still view with the step at 45 %: near-tree pixels −27 % at 15 m (a tree 15 m away vanished, screenshots r6-trees-*), and −9 % at 80 m. Ruled out by measurement: depth z-fighting inside the trees (0 pixels differ between near plane 0.1 and 0.3 at 20 and 100 m), the sway (no effect on flicker), instance repacks (a few tens of pixels in 500 k), buffer overflow (never full).
+- **Change.** `wildlife/tree3d.js`: auto quality only thins trees past 70 m (full effect from 150 m); inside 70 m every tree keeps the density you chose in MENU, Graphics, Tree density. Same step now: near-tree pixels +4 % at 15 m (the freed triangle budget lets near LODs reach further), no tree disappears. The pack lists, the LOD budget and the shaders (mesh and impostor) all use the same distance rule.
+- No new save keys, no story restart. Flicker counter, same near views: 1568/430/367 flips before, 1580/429/349 after (unchanged: the remaining shimmer is thin-branch edge aliasing under MSAA).
+
 ## v1.31.81 – Round 6: sky cover polish (overcast greyer, only visible clouds drawn)
 
 - The overcast deck is a darker grey and the storm towers darker still, so the bright sun-lit slivers that showed in light overcast are gone.
