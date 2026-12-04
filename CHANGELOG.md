@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.65 – Tutorial round 4, item 7.5 (part 1): the engine runs on when you get out, no solid prop while it turns, louder engine + ENGINE VOLUME to 200 %
+
+Neil (round 4, item 7.5). No restart; no new save keys. The engine volume uses the existing `volE` in the existing `bp_gfx` settings store.
+
+- **The engine runs on when you get out.** Getting out no longer stops it. The flight model, fuel burn, prop and engine sound all carry on with you outside (the same idle burn as in the seat), and the sound stays placed at the Cub. As you step out with it running, the park brake is set and a line tells you to shut down from the seat. A sputter at low fuel now happens on foot too.
+- **No solid prop while it turns.** The blades show only when the prop is nearly still. Running (idle included: 571 rpm with carb heat used to show the blades), cranking or coasting, you see the disc alone, at least 45 % opaque while she runs.
+- **Louder engine, ENGINE VOLUME.** The engine and prop thrum are 1.6x / ~1.4x louder at 100 %. The audio settings row is now "Engine volume", OFF to **200 %** (it stops at 100 % no more). It persists in bp_gfx as before.
+
 ## v1.31.64 – Tutorial round 4, item 7: a circuit with a touch-and-go at Home, heights in feet, Pete will help you land
 
 Neil (round 4, item 7). No restart; no new save keys (the new sub-steps are values of STORY.said.tut.f; the circuit side is in memory).

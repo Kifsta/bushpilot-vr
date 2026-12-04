@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.64';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.65';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -1841,10 +1841,10 @@ const PROP_TEX = (() => {   // v0.77.14 the running prop: a mostly see-through d
 const PROP_BLUR = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.94, 24, 1),
   new THREE.MeshBasicMaterial({ map: PROP_TEX, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true }));   // v0.47: a flat disc needs one pass (two re-picked its shader every frame)
 PROP_BLUR.position.z = -0.012; PROP_BLUR.visible = false; prop.add(PROP_BLUR);
-function propTick(dt, rpm) {   // v0.77.14 the see-through disc fades in from 300 rpm; solid blades only below PROP_SOLID
-  prop.rotation.z += rpm / 60 * 2 * Math.PI * dt * (rpm < 400 ? 1 : 0.13);   // aliased-looking slow spin (real speed while cranking)
-  const b = clamp((rpm - 300) / 500, 0, 1); PROP_BLUR.visible = b > 0.01; PROP_BLUR.material.opacity = b; blade.visible = rpm < PROP_SOLID; }
-const PROP_SOLID = 650;   // v0.77.14 rpm above which only the disc is drawn (the blades are a blur by then)
+function propTick(dt, rpm) {   // v1.31.65 Neil (7.5): the solid blades only when the prop is (nearly) still; running (idle too), cranking or coasting it is the disc alone
+  prop.rotation.z += rpm / 60 * 2 * Math.PI * dt * 0.13;
+  const turning = ENG.running || ENG.cranking || rpm > PROP_SOLID, b = turning ? Math.max(0.45, clamp((rpm - 300) / 500, 0, 1)) : 0; PROP_BLUR.visible = b > 0.01; PROP_BLUR.material.opacity = b; blade.visible = !turning; }
+const PROP_SOLID = 40;   // v1.31.65 rpm under which a coasting prop shows its blades (was 650: the blades showed at idle)
 const blade = (() => {
   const R = [0.07, 0.16, 0.34, 0.55, 0.76, 0.88, 0.94], CH = [0.05, 0.12, 0.13, 0.12, 0.10, 0.08, 0.035], TW = [0.75, 0.55, 0.38, 0.28, 0.22, 0.2, 0.2],
     TH = [0.03, 0.022, 0.016, 0.012, 0.009, 0.007, 0.004], pos = [], col = [], metal = [0.62, 0.64, 0.66], back = [0.12, 0.12, 0.13], tipC = [0.92, 0.72, 0.1];
@@ -2641,7 +2641,7 @@ function updateAudio(dt) {
   SND.o1.frequency.setTargetAtTime(Math.max(rpm, 30) / 30, t, 0.04); SND.o2.frequency.setTargetAtTime(Math.max(rpm, 30) / 60, t, 0.04);
   const mf = mode === 'plane' ? 0.78 + 0.22 * WIN.open : 1; SND.engLP.frequency.setTargetAtTime((180 + rpm * 0.22 + pn * 250) * mf, t, 0.08);   // v0.83 a bit duller with the windows shut
   { const idle = !ac.crashed && !ac.engineOut && ENG.running && rpm < 900 ? clamp((900 - rpm) / 450, 0, 1) * (1 - 0.7 * pn) : 0; if (idle) SND.lope = (SND.lope || 0) + dt * Math.max(rpm, 200) / 40; const lope = idle ? 0.88 + 0.22 * Math.sin(SND.lope * 6.2832) : 1;
-    SND.engGain.gain.setTargetAtTime((ac.crashed ? 0 : !ac.engineOut ? 0.075 + 0.105 * pn : ENG.cranking ? 0.05 : 0) * lope, t, ac.engineOut && !ENG.cranking ? 0.03 : 0.1); }   // v1.28.0 idle lope
+    SND.engGain.gain.setTargetAtTime((ac.crashed ? 0 : !ac.engineOut ? 0.12 + 0.165 * pn : ENG.cranking ? 0.07 : 0) * lope, t, ac.engineOut && !ENG.cranking ? 0.03 : 0.1); }   // v1.28.0 idle lope
   SND.stG.gain.setTargetAtTime(ENG.cranking ? 0.16 : 0, t, 0.04); SND.stO.frequency.setTargetAtTime(ENG.cranking ? 105 + ENG.rpm * 0.25 : 70, t, 0.25);   // v0.19 starter whine
   const inPlane = mode === 'plane', V = o.V || 0;
   SND.windBP.frequency.setTargetAtTime(250 + V * 22, t, 0.2);
@@ -2657,7 +2657,7 @@ function updateAudio(dt) {
 const _sv2 = new THREE.Vector3();
 function engAudio(dt, t, rpm, pn, inPlane) {   // v0.83 prop thrum, exhaust pops after a throttle chop, a hot engine ticking as it cools
   SND.propO.frequency.setTargetAtTime(Math.max(rpm, 30) / 30, t, 0.05);
-  SND.propG.gain.setTargetAtTime(ac.crashed || ac.engineOut || rpm < 150 ? 0 : (0.05 + 0.13 * pn) * Math.min(1, rpm / 1200) * (inPlane ? 0.6 + 0.6 * WIN.open : 1), t, 0.1);
+  SND.propG.gain.setTargetAtTime(ac.crashed || ac.engineOut || rpm < 150 ? 0 : (0.07 + 0.18 * pn) * Math.min(1, rpm / 1200) * (inPlane ? 0.6 + 0.6 * WIN.open : 1), t, 0.1);
   const th = ac.ctl.throttle || 0; SND.chop = SND.chop * Math.exp(-dt / 0.35) + Math.max(0, SND.pp - th); SND.pp = th;
   if (SND.chop > 0.45 && rpm > 1700 && !ac.engineOut && !SND.popN) { SND.popN = 2 + Math.floor(Math.random() * 3); SND.popT = 0.08; SND.chop = 0; }
   if (SND.popN && (SND.popT -= dt) <= 0) { SND.popN--; SND.popT = 0.1 + Math.random() * 0.28; sfx('pop', plane.localToWorld(_sv2.set(0.25, -0.35, -1.3))); }
@@ -2717,7 +2717,7 @@ function exitPlane() {
   footRig.add(xrOffset); mode = 'foot'; lookYaw = lookPitch = 0; needRecenter = renderer.xr.isPresenting ? 2 : 0;
   ctl.elev = ctl.ail = ctl.rud = 0;
   bodyYaw = yaw; huntExit(); if (wreck) say('YOU CLIMB OUT OF THE WRECK - FIRE THE FLARE (' + (renderer.xr.isPresenting ? 'THE GUN ON THE GLARE SHIELD, OR A FLARE FROM YOUR PACK' : 'G, WITHIN 6 M OF THE CUB') + ') OR WAIT. Y / F CLIMBS BACK IN'); if (deck) say('ON THE FLOAT - WALK IT BOW TO STERN, FISH OFF IT; Y / F CLIMBS BACK IN');   // v0.53 binoculars in the holster on your left hip
-  if (ENG.running) { ENG.running = false; say('ENGINE SHUT DOWN'); } ENG.starterVR = false; CKH.clear(); cardHome(); kbHome(); micRelease();   // v0.19
+  if (ENG.running && !wreck) { if (!PB.on) PB.on = true; say('ENGINE LEFT RUNNING - PARK BRAKE SET. SHUT HER DOWN FROM THE SEAT (MIXTURE OUT)'); } ENG.starterVR = false; CKH.clear(); cardHome(); kbHome(); micRelease();   // v1.31.65 Neil (7.5): getting out no longer stops the engine (fuel, prop, sound carry on); the park brake holds her. v0.19
 }
 function board() {
   camera.getWorldPosition(_w); const dp = qRot(ac.q, [0.6, 0, 0]);
@@ -4484,12 +4484,12 @@ const CLOUDS = (() => {
 // player position (the Cub while you fly)
 const PP = new THREE.Vector3();
 function playerPos() { if (mode === 'plane') PP.set(ac.pos[0], ac.pos[1], ac.pos[2]); else camera.getWorldPosition(PP); return PP; }
-function fuelTick(dt) {   // burn scales with engine power; sputter below 3 %, quits at empty. The engine is shut down while you're out of the plane.
+function fuelTick(dt) {   // burn scales with engine power; sputter below 3 %, quits at empty. v1.31.65: the engine runs on (and burns) while you're out of the plane
   if (!ac.crashed && !ac.engineOut) fuel = Math.max(0, fuel - BURN_FULL * ac.power * dt);
   if (UPG.aux > 0 && fuel < FUEL_MAX * 0.9 && ENG.master) { const t = Math.min(UPG.aux, FUEL_MAX - fuel, 0.25 * dt); UPG.aux -= t; fuel += t; }   // v0.57 the aux transfer pump keeps the mains up
-  if (fuel > 0 && fuel < FUEL_MAX * 0.03 && mode === 'plane') { if ((sputT -= dt) <= 0) { sput = !sput; sputT = sput ? 0.12 + Math.random() * 0.3 : 0.3 + Math.random() * 1.2; } }
+  if (fuel > 0 && fuel < FUEL_MAX * 0.03) { if ((sputT -= dt) <= 0) { sput = !sput; sputT = sput ? 0.12 + Math.random() * 0.3 : 0.3 + Math.random() * 1.2; } }
   else sput = false;
-  ac.engineOut = mode === 'foot' || fuel <= 0 || sput || !ENG.running || ECO.seized;   // v0.55 + a seized engine   // v0.19: start / shutdown state machine (updateEngine)
+  ac.engineOut = fuel <= 0 || sput || !ENG.running || ECO.seized;   // v0.55 + a seized engine   // v0.19: start / shutdown state machine (updateEngine)
 }
 // ---- small shared helpers ----
 const pulse = (g, a, ms, tag) => HX.pulse(g, a, ms, tag);   // v0.24: through the haptics helper
@@ -4906,8 +4906,8 @@ function updateEngine(dt) {
     E.temp = Math.min(1, E.temp + dt / 150);
     E.starveT = feed ? 0 : E.starveT + dt;               // the bowl and lines keep it going for a few seconds
     E.cutT = E.mix > 0.5 ? 0 : E.cutT + dt;
-    const why = !inPlane ? 'SHUT DOWN' : E.mags === 0 ? 'MAGS OFF' : E.cutT > 1.5 ? 'MIXTURE CUTOFF' : E.starveT > (fuel > 0 ? 5 : 1) ? (fuel > 0 ? 'FUEL VALVE OFF' : 'OUT OF FUEL') : '';
-    if (why) { E.running = false; E.wet = 0.3; E.hintT = 0; if (inPlane) say('ENGINE STOPPED: ' + why); }
+    const why = E.mags === 0 ? 'MAGS OFF' : E.cutT > 1.5 ? 'MIXTURE CUTOFF' : E.starveT > (fuel > 0 ? 5 : 1) ? (fuel > 0 ? 'FUEL VALVE OFF' : 'OUT OF FUEL') : '';
+    if (why) { E.running = false; E.wet = 0.3; E.hintT = 0; say('ENGINE STOPPED: ' + why); }
   } else {
     E.temp = Math.max(0, E.temp - dt / 1200); E.starveT = E.cutT = 0;
     if (E.cranking) {
@@ -15943,7 +15943,7 @@ const GFX_OPT = [   // key, label, values, value labels, note (shown small under
   ['fsink', 'Fishing: sinker', [0, 1], ['OFF', 'ON'], 'split shot: casts further, sinks faster'],
   ['wt', 'Item weight', [0, 1], ['OFF', 'ON'], 'VR: heavy things lag + sag'],   // v0.92
   ['volM', 'Master volume', [0, 0.25, 0.5, 0.75, 1], ['OFF', '25%', '50%', '75%', '100%'], 'everything'],
-  ['volE', 'Engine', [0, 0.25, 0.5, 0.75, 1], ['OFF', '25%', '50%', '75%', '100%'], 'engine, starter, prop wash, tyres'],
+  ['volE', 'Engine volume', [0, 0.25, 0.5, 0.75, 1, 1.5, 2], ['OFF', '25%', '50%', '75%', '100%', '150%', '200%'], 'engine, starter, prop wash, tyres (v1.31.65 louder at 100%, up to 200%)'],
   ['volW', 'Cockpit wind', [0, 0.25, 0.5, 0.75, 1], ['OFF', '25%', '50%', '75%', '100%'], 'v1.12.0 the slipstream in the cabin (louder with a window open)'],
   ['volS', 'Footsteps', [0, 0.25, 0.5, 0.75, 1], ['OFF', '25%', '50%', '75%', '100%'], 'v1.12.0 your steps on foot (Sound: RECORDED)'],
   ['volA', 'Ambient', [0, 0.25, 0.5, 0.75, 1], ['OFF', '25%', '50%', '75%', '100%'], 'wind, crickets, water'],
@@ -16566,7 +16566,7 @@ function watchTick() {
 // settings table and the same actions as the old board (setpPoke), so every setting, save slot and control line is still there.
 const WP_TAB = { resume: 'GAME', save: 'SAVE', gfx: 'GRAPHICS', comfort: 'COMFORT', controls: 'CONTROLS', audio: 'AUDIO' };
 // v1.31.15 the panel's rows: a short plain label, a one-line description, and (graphics) how much the CURRENT choice costs the frame, 0 free .. 3 heavy, one level per value (design estimates, not Quest measurements)
-const WP_LBL = { scale: 'Render scale', fov: 'Foveation', terr: 'Terrain light', ground: 'Ground style', gtex: 'Ground texture', trees: 'Tree density', forest: 'Tree style', fdens: 'Flat-forest density', dist: 'Draw distance', clouds: 'Clouds', fog: 'Haze', wx: 'Weather', shadows: 'Shadows', grass: 'Grass', msaa: 'Anti-aliasing', dyn: 'Auto quality', hz: 'Refresh rate', water: 'Water', look: 'Colour grade', cvl: 'Cub lighting', life: 'Ambient life', tod: 'Time of day', dayl: 'Day length', vig: 'Comfort vignette', turn: 'Turning', stk: 'Stick on release', tips: 'Control labels', hints: 'Story hints', fps: 'FPS counter', hand: 'Dominant hand', hx: 'Haptics', wt: 'Item weight', glove: 'Gloves', body: 'Body', flure: 'Lure', fline: 'Line', fdrag: 'Drag', fbob: 'Bobber', fsink: 'Sinker', volM: 'Master', volE: 'Engine', volW: 'Cockpit wind', volS: 'Footsteps', volA: 'Ambient', volF: 'Effects', volMu: 'Music', sfxr: 'Sound set', aimx: 'Aim: sideways', aimy: 'Aim: up / down' };
+const WP_LBL = { scale: 'Render scale', fov: 'Foveation', terr: 'Terrain light', ground: 'Ground style', gtex: 'Ground texture', trees: 'Tree density', forest: 'Tree style', fdens: 'Flat-forest density', dist: 'Draw distance', clouds: 'Clouds', fog: 'Haze', wx: 'Weather', shadows: 'Shadows', grass: 'Grass', msaa: 'Anti-aliasing', dyn: 'Auto quality', hz: 'Refresh rate', water: 'Water', look: 'Colour grade', cvl: 'Cub lighting', life: 'Ambient life', tod: 'Time of day', dayl: 'Day length', vig: 'Comfort vignette', turn: 'Turning', stk: 'Stick on release', tips: 'Control labels', hints: 'Story hints', fps: 'FPS counter', hand: 'Dominant hand', hx: 'Haptics', wt: 'Item weight', glove: 'Gloves', body: 'Body', flure: 'Lure', fline: 'Line', fdrag: 'Drag', fbob: 'Bobber', fsink: 'Sinker', volM: 'Master', volE: 'Engine volume', volW: 'Cockpit wind', volS: 'Footsteps', volA: 'Ambient', volF: 'Effects', volMu: 'Music', sfxr: 'Sound set', aimx: 'Aim: sideways', aimy: 'Aim: up / down' };
 const WP_INFO = { scale: 'sharpness (lower: live in VR)', fov: 'blurry edges run faster', terr: 'ground lighting detail', ground: 'colour style, same cost', gtex: 'ground surface pattern', trees: 'how many trees', forest: '3D trees near, flat far', fdens: 'thickness of the flat forest', dist: 'how far trees and rocks show', clouds: 'sky detail', fog: 'how far you can see', wx: 'haze, cloud, mist, rain', shadows: 'sun shadows round you', grass: 'tufts round your feet', msaa: 'smooth edges (after a reload)', dyn: 'sheds detail to hold the rate', hz: 'screen refresh rate', water: 'river-bed and ripple detail', look: 'film: soft highlights', cvl: 'cheaper light on the Cub', life: 'birds, smoke, insects', tod: 'sets the clock', dayl: 'a full day, in real minutes', vig: 'darkens edges as you move', turn: 'right stick', stk: 'the stick when you let go', tips: 'name + state by your hand', hints: 'the goal pops up when it changes', fps: 'rate, ms and draw calls', hand: 'the watch goes on the other wrist', hx: 'controller buzz', wt: 'heavy things lag and sag', glove: 'flying glove colour', body: 'your own arms and legs', flure: 'what is tied on', fline: 'the spool on your reel', fdrag: 'line slips over this pull', fbob: 'bait hangs this deep', fsink: 'casts further, sinks faster', volM: 'everything', volE: 'engine, starter, prop', volW: 'slipstream in the cabin', volS: 'your steps on foot', volA: 'wind, crickets, water', volF: 'clicks, rifle, cargo, stall', volMu: 'the score', sfxr: 'recorded or synthesised', aimx: '+ = right, in cm', aimy: '+ = up, in cm' };
 const WP_COST = { scale: [0, 1, 1, 2, 3], fov: [3, 2, 1, 0], terr: [0, 1, 2], ground: [0, 0, 0, 0, 0], gtex: [0, 1, 1, 1, 1, 1], trees: [0, 1, 2, 3], forest: [3, 2, 1], fdens: [1, 2, 3, 3], dist: [0, 1, 2, 3], clouds: [0, 1, 2], fog: [3, 2, 1], wx: [0, 1], shadows: [0, 2, 3], grass: [0, 2, 3], msaa: [0, 2], dyn: [0, 0], hz: [1, 0, 1, 2], water: [0, 1], look: [0, 1], cvl: [1, 0], life: [0, 1, 2] };
 const WP_NOTE = { recentre: 'look ahead as you play, then poke (A / X too)', 'save:now': 'autosave also runs every 30 s', hxtest: 'one buzz a second, results below', hxapi: 'what every buzz uses' };
