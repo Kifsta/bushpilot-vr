@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.93 – Round 8: the flap lever is easy to find and grab (tutorial target 17 cm wide, the grab zone 16 cm, working the lever counts)
+
+Neil (r8 tutorial 1): "It's hard to point at the flaps lever and progress the tutorial." No story restart; no new save keys.
+
+- **Tutorial target:** on the downwind leg the "find the flap lever" step now completes when your pointing line passes within 17 cm of the T-grip (was 5 cm; looking: 10 cm, was 3), from up to 2.5 m (was 1.6), held 0.4 s (was 0.8). The orange ring on the lever is twice the size (7.5 cm).
+- **Real movement counts:** gripping the lever or changing the flap notch (the `]` / `[` keys too) completes the step at once.
+- **Grab zone:** the lever's grab reach is 16 cm round the T-grip (was 10), and its hover ring 7 cm (was 4.5). The trim crank and the stick keep their own, nearer wins.
+
 ## v1.31.92 – Story: Walt's last camp, his final notes, the charter cash, and Dad comes home to the corkboard
 
 Neil (t416u Story, the Gordon-free storyboard, ending A). No story restart; no new save keys (`STORY.said.wcamp`, `wcampD`, `wfin`, `wcashg`, `wfound`, `wfoundD`).
