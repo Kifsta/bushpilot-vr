@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.73 – Round 5 T4: Dry Fork approach on the reciprocal runway
+
+Neil (round 5, tutorial T4). No restart; no new save keys.
+
+- The tutorial's Dry Fork landing now always comes in from the **south end, heading north** (the reciprocal of the old approach from the north end). Before, the end was whichever you were nearer to, which from Home was the north end, heading south.
+- "Line up here" gate: 520 m south of the strip and 45 m up. The ground climbs to a ridge about 600 m out, so the old 650 m gate would have been inside the hill. The "Runway" glow marks the south threshold and "Touch down here" is 120 m in from it.
+- You count as lined up only heading north within 18 degrees of the centreline. Pete's call reads "land heading north today - fly round to the glowing gate south of the strip", and the "swing round" hint says the same.
+- Deviation: the approach is an uphill landing (the strip rises about 2.7 m north). It is a short, mown strip, so that is fine, but it is worth a headset check.
+
 ## v1.31.72 – Round 5 T3: on the circuit, find the flap lever, and Pete explains the airspeed indicator
 
 Neil (round 5, tutorial T3). No restart. No new save keys: the ticks are `STORY.said.tut.h.fp` and `.av`.

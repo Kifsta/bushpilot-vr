@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.72';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.73';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14721,7 +14721,7 @@ function tutFlyLine() {
   if (f === 'turn') return 'A lazy turn: bank gently and roll out pointing at Dry Fork. Aim east.';
   if (f === 'nav') { const a = Math.abs(G.err) * 57.3, w = a < 12 ? 'dead ahead' : (G.err > 0 ? 'to your left' : 'to your right'); return 'Dry Fork, ' + km + ' km: ' + w + '.'; }
   if (f === 'land') { const c = tutCirc(G); if (c) return c;
-    if (Math.abs(Math.sin(G.yaw)) > 0.5 && G.agl < 300) return 'The strip runs north to south: swing round and come in along it.';
+    if (Math.cos(G.yaw) < 0.5 && G.agl < 300) return 'Land heading north: swing round to the south end and come in along the strip.';
     if (G.agl > 250 && G.d < 900) return 'A bit high. Throttle back and let her sink.';
     if (G.agl < 80 && G.V > 38) return 'A touch fast. Throttle back and hold her off.';
     if (G.agl < 40 && G.vs < -3.5) return 'Sinking a little quick. Ease the stick back.';
@@ -14730,12 +14730,12 @@ function tutFlyLine() {
   if (f === 'shut') { const n = tutShutNeed(); return (mode !== 'plane' && n[0] !== 'done' ? 'Climb back into the Cub - she is still running. ' : '') + 'Shutdown: ' + n[1] + '.'; }
   return ''; }
 // v1.31.53 Neil (I): Pete talks you round the circuit: reduce speed, flaps down, line up with the runway (in order, each once; glow markers for the gate on the centreline and the runway). In memory only (TUTF.cp), no save keys
-const tutStripEnd = () => Math.sign(ac.pos[2] - DRYFORK_STRIP.z) || 1;
-const tutLined = G => Math.abs(ac.pos[0] - DRYFORK_STRIP.x) < 35 && Math.abs(Math.sin(G.yaw)) < 0.3 && Math.abs(ac.pos[2] - DRYFORK_STRIP.z) < 950;
+const tutStripEnd = () => 1;   // v1.31.73 (r5 T4) Neil: Dry Fork on the reciprocal runway - always in from the south end, landing heading north (it was whichever end you arrived nearer, the north end coming from Home)
+const tutLined = G => Math.abs(ac.pos[0] - DRYFORK_STRIP.x) < 35 && Math.cos(G.yaw) > 0.95 && Math.abs(ac.pos[2] - DRYFORK_STRIP.z) < 950;   // v1.31.73 heading north (yaw 0 = -z)
 function tutCirc(G) { const vr = renderer.xr.isPresenting; if (G.onG) return '';
   if (!(TUTF.cp > 0)) { if (G.V > 31) return 'Pete: reduce speed - throttle back to about 60 mph.'; TUTF.cp = 1; }
   if (TUTF.cp === 1) { if (flapNotch < 1) return 'Pete: flaps down - one notch' + (vr ? ' (the flap lever by your left hand).' : ' ( ] ).'); TUTF.cp = 2; }
-  if (TUTF.cp === 2) { if (!tutLined(G)) return 'Pete: line up with the runway - fly through the glowing gate on the centreline.'; TUTF.cp = 3; }
+  if (TUTF.cp === 2) { if (!tutLined(G)) return 'Pete: land heading north today - fly round to the glowing gate south of the strip, then line up through it along the centreline.'; TUTF.cp = 3; }
   return ''; }
 function tutFlyDone(f, G) {
   if (f === 'check') { const wa = STORY.said.tut.h.wa || {}; return TUT_WALK.every(r => wa[r[0]]); } if (f === 'fix') return !tutCowlBad(); if (f === 'fuel') return fuel >= FUEL_MAX * 0.95 && (!renderer.xr.isPresenting || HOSE.rest === 'hook' || TUT2.ft > 60);
@@ -15458,7 +15458,7 @@ function tutTargets(s) {
     else if ((f === 'xwind' || f === 'down' || f === 'base' || f === 'final') && mode === 'plane') { const P = tutCircPt(f, TUTF.cpt), y = groundY(P[0], P[1]) + tutFt(P[2]);   // v1.31.64 a glow on each circuit leg
       tutAdd(P[0], f === 'final' ? y + 1.5 : y, P[1], f === 'final' ? 6 : 14, { xwind: 'Crosswind: 300 ft', down: 'Downwind: turn base here', base: 'Base: turn final here, 200 ft', final: 'Touch and go here' }[f], 6000);
       if (f === 'base' || f === 'final') { const u = tutU(), z = TUT_HS.z - u * TUT_HS.hl; tutAdd(TUT_HS.x, groundY(TUT_HS.x, z) + 2, z, 6, 'Home strip', 6000); } }
-    else if (f === 'land' && mode === 'plane' && TUTF.cp < 3 && !tutLined(tutFlyGeo())) { const S = DRYFORK_STRIP, e = tutStripEnd(), gz = S.z + e * 650; tutAdd(S.x, groundY(S.x, gz) + 60, gz, 14, 'Line up here', 6000); tutAdd(S.x, groundY(S.x, S.z + e * S.hl) + 2, S.z + e * S.hl, 6, 'Runway', 6000); }   // v1.31.53 the gate on the centreline, then the runway's near end
+    else if (f === 'land' && mode === 'plane' && TUTF.cp < 3 && !tutLined(tutFlyGeo())) { const S = DRYFORK_STRIP, e = tutStripEnd(), gz = S.z + e * 520; tutAdd(S.x, groundY(S.x, gz) + 45, gz, 14, 'Line up here', 6000); tutAdd(S.x, groundY(S.x, S.z + e * S.hl) + 2, S.z + e * S.hl, 6, 'Runway', 6000); }   // v1.31.53 the gate on the centreline, then the runway's near end   // v1.31.73 (r5 T4) from the south: the gate 520 m out, 45 m up (the ground climbs to a ridge past 600 m; ~8 degrees down to the threshold, uphill landing)
     else if (f === 'land' && mode === 'plane') { const S = DRYFORK_STRIP, e = tutStripEnd(); tutAdd(S.x, groundY(S.x, S.z + e * (S.hl - 30)) + 1.5, S.z + e * (S.hl - 30), 6, 'Touch down here', 6000); }
     else if (f === 'nav' || f === 'land' || f === 'turn') tutAdd(TUT_DF[0], groundY(TUT_DF[0], TUT_DF[1]) + 25, TUT_DF[1], 30, 'Dry Fork', 6000); }
   else if (s === 'supplies' && !h.tk) { if (TUTA.irma && !TUTA.irma.f.hide && !TUT2.talk.on) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma to talk' : 'Wave at Irma to talk (E)', 80); } }
