@@ -97,6 +97,27 @@ const _look = new THREE.Vector3();
 
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
+// v1.31.99 (round 8, close-tree flicker) The fade-band and density uniforms used to jump at every pack (~3 times a second): in a
+// dense stand the LOD radius scale moves a little each pack, so every tree inside a fade band changed its dither cells at once,
+// a sparkle at the pack rate. Now a pack sets a target and tick() glides each uniform there over GLIDE_T seconds. The CPU
+// lists already reach HYST (12 m) past each band, more than one pack's band shift (< 7 m), so the glide never outruns them.
+const GLIDE_T = 0.35;
+const uGl = new Map();
+let uInit = false;
+function uSet(u, v, snap) {
+  if (snap || Math.abs(u.value) > 1e8 || Math.abs(v) > 1e8) { u.value = v; uGl.delete(u); return; }
+  if (u.value === v) { uGl.delete(u); return; }
+  uGl.set(u, { from: u.value, to: v, t: 0 });
+}
+function uGlide(dt) {
+  if (!uGl.size) return;
+  for (const [u, g] of uGl) {
+    g.t = Math.min(1, g.t + dt / GLIDE_T);
+    u.value = g.from + (g.to - g.from) * g.t;
+    if (g.t >= 1) uGl.delete(u);
+  }
+}
+
 function hash01(x, z) {
   const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
   return h - Math.floor(h);
@@ -192,6 +213,7 @@ function makeMeshMaterial() {
     uniforms: {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
       uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 }, uTN: { value: 1 },
+      uInS: { value: -2 }, uInE: { value: -1 },
       uSwT: S.t, uSwK: S.k,
       uSwH: { value: 10.5 }, uSwA: { value: 0.09 }, uSwB: { value: 0 }, uSwF: { value: 1.25 },
       toneMappingExposure: { value: 1 },
@@ -207,6 +229,8 @@ function makeMeshMaterial() {
       attribute float aKeep;
       uniform float uTD, uTN;
       uniform float uOutS, uOutE;
+      uniform float uInS, uInE;   // v1.31.99 the band of the LOD before this one: this LOD dithers IN over it, cell for cell where that one dithers out
+      varying float vIn;
       uniform float uSwT, uSwK, uSwH, uSwA, uSwB, uSwF;
       uniform vec3 vlS, vlG, vlC, vlD;
       varying vec3 vColor;
@@ -248,6 +272,7 @@ function makeMeshMaterial() {
         ${JIT_GLSL}
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
         vFade *= clamp((mix(uTN, uTD, dT) * 1.08 - aKeep) / 0.08, 0.0, 1.0);
+        vIn = smoothstep(uInS, uInE, d);
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -263,6 +288,7 @@ function makeMeshMaterial() {
       varying vec3 vN;
       varying vec3 vWorldPos;
       varying float vFade;
+      varying float vIn;
       vec3 toLinear(vec3 c) {
         bvec3 cutoff = lessThanEqual(c, vec3(0.04045));
         vec3 lo = c / 12.92;
@@ -286,6 +312,7 @@ function makeMeshMaterial() {
       void main() {
         if (vFade < 0.02) discard;
         if (vFade < 0.999 && vFade < worldDither(vWorldPos)) discard;
+        if (vIn < 0.999 && vIn <= 1.0 - worldDither(vWorldPos)) discard;   // v1.31.99 (round 8) the complement of the outgoing LOD's dither: one LOD per cell, never two solid LODs on top of each other
         vec3 n = normalize(vN);
         float fol = smoothstep(0.02, 0.07, vColor.g - vColor.r);   // v1.31.4 the yellow-green tint is for leaves only; bark (never green-dominant) stays plain
         vec3 albedo = toLinear(vColor * mix(vec3(1.0), vTint, fol));
@@ -789,7 +816,7 @@ function gatherCandidates(cx, cy, cz, maxD) {
 function pack() {
   if (!api.ready || !enabled || !trees) return;
   const GFX = ctx.GFX, DYN = ctx.DYN, CHS = ctx.CHS;
-  ctx.camera.getWorldPosition(_cp);
+  (api.viewCam || ctx.camera).getWorldPosition(_cp);   // v1.31.99 viewCam: the title camera while it is the one drawn
   const th = ctx.terrainHeight || ctx.groundY;
   const agl = Math.max(0, _cp.y - th(_cp.x, _cp.z));
   const D = GFX.dist;
@@ -890,6 +917,9 @@ function pack() {
   }
 
   if (api.forceLod != null) for (let l = 0; l < 6; l++) bands[l].outS = 1e9;   // QA: no fade
+  // v1.31.99 the band / density uniforms glide to the new values over the next pack interval (tick) instead of stepping 3 times a second
+  const snap = !uInit || api.forceLod != null || lastCp.x > 1e8 || _cp.distanceToSquared(lastCp) > 60 * 60;
+  uInit = true;
   // Write instances.
   const packed = {};
   for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) packed[MK[s][l]] = 0;
@@ -967,9 +997,11 @@ function pack() {
         draws++;
         tris += c * (triPer[k] || 0);
       }
-      mats['lod' + l].uniforms.uTD.value = TD; mats['lod' + l].uniforms.uTN.value = TN;
-      mats['lod' + l].uniforms.uOutS.value = bands[l].outS;
-      mats['lod' + l].uniforms.uOutE.value = bands[l].outE;
+      const U = mats['lod' + l].uniforms;
+      uSet(U.uTD, TD, snap); uSet(U.uTN, TN, snap);
+      uSet(U.uOutS, bands[l].outS, snap); uSet(U.uOutE, bands[l].outE, snap);
+      uSet(U.uInS, (l && api.forceLod == null) ? bands[l - 1].outS : -2, snap);
+      uSet(U.uInE, (l && api.forceLod == null) ? bands[l - 1].outE : -1, snap);
     }
   }
   {
@@ -993,9 +1025,9 @@ function pack() {
       draws++;
       tris += c * 2;
     }
-    mats.imp.uniforms.uTD.value = TD; mats.imp.uniforms.uTN.value = TN;
-    mats.imp.uniforms.uOutS.value = bands[5].outS;
-    mats.imp.uniforms.uOutE.value = bands[5].outE;
+    const U = mats.imp.uniforms;
+    uSet(U.uTD, TD, snap); uSet(U.uTN, TN, snap);
+    uSet(U.uOutS, bands[5].outS, snap); uSet(U.uOutE, bands[5].outE, snap);
   }
   api.draws = draws;
   api.tris = tris;
@@ -1006,7 +1038,8 @@ function pack() {
 function tick(dt) {
   if (!api.ready) return;
   if (!enabled) return;
-  ctx.camera.getWorldPosition(_cp);
+  uGlide(dt || 0);
+  (api.viewCam || ctx.camera).getWorldPosition(_cp);   // v1.31.99 viewCam: the title camera while it is the one drawn
   packAcc += dt || 0;
   const moved = _cp.distanceToSquared(lastCp) > 12 * 12;   // v1.31.32 was 8 m / 0.15 s: a pack costs ~3-8 ms (x3-4 on a Quest), 6-7 times a second. The per-frame shader fades use the true camera distance, so a 12 m / 0.35 s old list only decides what is drawn (the lists reach 40 m past the far fade)
   if (moved || packAcc > 0.35) {

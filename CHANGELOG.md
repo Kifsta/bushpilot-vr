@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.99 – Round 8: close trees no longer flicker or pop as you move
+
+Neil (r8 tutorial item 2): "Trees are still flickering up close." No story restart; no new save keys.
+
+- **Cause (measured, not guessed):** every 3D tree is drawn in up to two levels of detail while it hands over from one to the next. The next, simpler model was put in the draw lists 12 m BEFORE its hand-over band and drawn fully solid there, behind the detailed one. In a forest the detail radius shrinks to fit the triangle budget, so in practice nearly every tree within 100 m was the detailed model with the simpler one poking through it (extra branch skirts, a lump over the trunk). As you walked, trees crossed that 12 m ring at each list rebuild (about 3 times a second) and the extra pieces snapped in or out; on top of that the hand-over bands moved a step at every rebuild, so the dissolve pattern on the trees in a band jumped at the same rate. A same-camera before/after test of each rebuild: 2,267 popped pixels over 33 rebuilds before, 63 after (960x540, three walks through the densest stand).
+- **Fix:** the incoming model now dissolves IN over the outgoing one's band, cell for cell where the outgoing one dissolves out, so there is only ever one model per spot and nothing changes when the lists rebuild. The band edges and density values now glide to each new value over a third of a second instead of stepping. The forest lists follow the title-screen camera while it is the one drawn. Same triangles and draw calls (the lists are unchanged); trees look the same, minus the stray extra pieces.
+
 ## v1.31.98 – Round 8: open the cargo door before loading Dad's box; real grab handles on the Cub's rear doors
 
 Neil (r8 tutorial 8): "Add opening the cargo door to the tutorial before loading the box, and a handle for the passenger door." No story restart; no new save keys (the step is a sub-state of the existing box step, nothing new is saved).
