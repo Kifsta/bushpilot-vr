@@ -718,7 +718,8 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.87';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.88';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -8613,13 +8614,13 @@ function shxFind(p, sc, eyeD) {   // what is at the fingertip / hand p (sc scale
     if (p.distanceTo(s.bell) < 0.12 * sc) { SHX.hit = s; return 1; } }
   for (let i = 0; i < SHX.items.length; i++) { const it = SHX.items[i]; if (it.state !== 0 && it.state !== 2) continue; if (p.distanceTo(it.s.near) > 9) continue; const d = shxDist(it, p) / (it.r * sc); if (d < 1 && d < bd) { bd = d; best = it; kind = it.state === 2 ? 2 : 3; } }
   SHX.hit = best; return kind; }
-function shxAct(kind, it, s, g) { if (kind === 1) shxPay(SHX.hit, g); else if (kind === 2) { shxHome(it); } else if (kind === 3) shxStage(it, g); }
+function shxAct0(kind, it, s, g) { if (kind === 1) shxPay(SHX.hit, g); else if (kind === 2) { shxHome(it); } else if (kind === 3) shxStage(it, g); }
 function shxPk(it, g) {   // v1.23.0 a Pose Lab key for this shop item in this hand (cached on grab as it.lk)
     const h = g && g.userData.src && g.userData.src.handedness === 'left' ? 'L' : 'R', nm = it.nm || '', id = it.id, k = id && typeof FTK !== 'undefined' && FTK[id] ? FTK[id][2] : '';
     const base = /RIFLE/.test(nm) ? 'rifleSup' : /BINOCULAR/.test(nm) ? 'bino' : k === 'rod' ? 'rod' : /BOX|\.44/.test(nm) ? 'pk_beans' : k ? 'pk_tackle' : 'pk_bar';
     const key = base + h; return (typeof POSE_LAB !== 'undefined' && POSE_LAB[key]) ? key : (POSE_LAB['pk_bar' + h] ? 'pk_bar' + h : null);
   }
-function shxHold(it, g) {   // VR: pick the item up in a Pose Lab grip (or a pack-item hold if the lab has no entry)
+function shxHold0(it, g) {   // VR: pick the item up in a Pose Lab grip (or a pack-item hold if the lab has no entry)
     if (!it || !g) return false; if (it.state === 4) return it.hg === g;
     const s = it.s;
     if (it.state === 0) { if (it.owned()) { say(it.why()); HX.pulse(g, 0.2, 10, 'ui'); return true; } if (it.cant && it.cant()) { HX.pulse(g, 0.2, 10, 'ui'); return true; } if (s.st.length >= 4) { say('THE COUNTER\'S FULL - PAY FOR WHAT\'S THERE FIRST (THE BELL)'); HX.pulse(g, 0.2, 10, 'ui'); return true; } }
@@ -8628,7 +8629,7 @@ function shxHold(it, g) {   // VR: pick the item up in a Pose Lab grip (or a pac
     it.state = 4; it.hg = g; it.lk = shxPk(it, g); SHX.hold = it; sfx('pick'); HX.pulse(g, 0.35, 16, 'buy');
     say(it.nm + ' IN YOUR HAND - SET IT ON THE COUNTER, OR LET GO TO PUT IT BACK'); return true;
   }
-function shxRelease(g) {   // called every frame the grip is up: if this hand was holding a shop item, place it or send it home
+function shxRelease0(g) {   // called every frame the grip is up: if this hand was holding a shop item, place it or send it home
     const it = SHX.hold; if (!it || it.hg !== g) return; const s = it.s; it.hg = null; SHX.hold = null;
     playerPos(); const d = hyp(PP.x - s.near.x, PP.z - s.near.z);
     if (d < 6 && mode === 'foot' && s.st.length < 4 && !it.owned() && !(it.cant && it.cant())) { it.state = 0; shxStage(it, g); return; }
@@ -8644,7 +8645,7 @@ function shxPoke() {   // VR fingertips: touching an item / the bell (armed once
   for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (!st || !st.vis) { SHX.poke[i] = 0; continue; }
     const far = shxFind(st.tip, 1.7) === 0; if (far) { SHX.poke[i] = 1; continue; }
     if (!SHX.poke[i]) continue; const k = shxFind(st.tip, 0.8); if (!k) continue; SHX.poke[i] = 0; shxAct(k, SHX.hit, null, grips[i]); } }
-function shxDesk(z) {   // desktop E (or Z): the thing under the crosshair
+function shxDesk0(z) {   // desktop E (or Z): the thing under the crosshair
   if (mode !== 'foot' || !SHX.shops.length) return false; camera.getWorldPosition(SHX._e); camera.getWorldDirection(SHX._d);
   let sh = null; for (let si = 0; si < SHX.shops.length; si++) if (SHX._e.distanceTo(SHX.shops[si].near) < 6.5) { sh = SHX.shops[si]; break; } if (!sh) return false;
   let ba = 0.17, kind = 0, bit = null;
@@ -8653,7 +8654,7 @@ function shxDesk(z) {   // desktop E (or Z): the thing under the crosshair
     for (let j = 0; j < 3; j++) { SHX._c.copy(SHX._a).lerp(SHX._b, j * 0.5); SHX._q.subVectors(SHX._c, SHX._e); const d = SHX._q.length(); if (d > 3.6) continue; const a = Math.acos(clamp(SHX._q.dot(SHX._d) / d, -1, 1)); if (a < ba) { ba = a; bit = it; kind = it.state === 2 ? 2 : 3; } } }
   if (!kind) { if (z || SHX._e.distanceTo(sh.near) > 4.5) return false; if (sh.st.length) say('LOOK AT THE BELL AND PRESS E TO PAY ($' + shxTotal(sh) + ')'); else say('LOOK AT AN ITEM AND PRESS E TO PUT IT ON THE COUNTER'); return true; }
   SHX.hit = sh; shxAct(kind, bit, sh, null); return true; }
-function shxTick(dt) {
+function shxTick0(dt) {
   if (SHX.hold) { const it = SHX.hold, g = it.hg, m = it.m; if (!g || mode !== 'foot') { shxRelease(g || it.hg); } else {
       g.updateWorldMatrix(true, false); const key = it.lk;
       if (key && POSE_LAB[key]) { SHX._m.multiplyMatrices(g.matrixWorld, HOFF).multiply(plW(key, _plWM)).multiply(plT(key, _plM)); SHX._m.decompose(m.position, m.quaternion, SHX._s); }
@@ -8708,10 +8709,10 @@ function shxTagDraw(T, own) { const key = own ? 'o' : 'n'; if (T.st === key) ret
   GEAR.spot = { r: L(RX - 0.10, 1.55, 1.93), b: L(RX - 0.16, 1.25, 2.95) };
   s.lane = null;
   storeDesk = (orig => function () { if (STORE.n > 0 && RFL.spare < GUN.pouch) return orig(); return shxDesk(true) || orig(); })(storeDesk);
-  storeHint = function (p, vrOn) {
-    const k = mode === 'foot' && storeNear(p, 2.6) || (mode === 'foot' && p.distanceTo(L(RX, 1, 2.0)) < 2.4) ? 'in' : ''; STORE.g.visible = !!STORE.at && p.distanceTo(STORE.at) < 400; G.visible = STORE.g.visible;
-    if (k && k !== STORE.hint) say('HARDWARE: RIFLE $' + GEAR.r.pr + ', BINOCULARS $' + GEAR.b.pr + ', .44-40 $' + STORE.price + ' ON THE RACK - ' + (vrOn ? 'GRAB OR POKE ONE TO PUT IT ON THE COUNTER, THEN THE BELL' : 'LOOK AT ONE + E, THEN E ON THE BELL') + ' (POUCH ' + RFL.spare + (STORE.n ? ', ' + STORE.n + ' BOXES ON THE COUNTER' : '') + ')');
-    STORE.hint = k; };
+  storeHint = function (p, vrOn) {   // R7 walking in: what is where (the shelves)
+  const near = !!SHF.s && mode === 'foot' && hyp(p.x - SHF.s.near.x, p.z - SHF.s.near.z) < 6.5, k = near ? 'in' : ''; STORE.g.visible = !!STORE.at && p.distanceTo(STORE.at) < 400; G.visible = STORE.g.visible;
+  if (k && k !== STORE.hint) say('HARDWARE: FOOD, HUNTING, FISHING + OUTFITTING SHELVES - ' + (vrOn ? 'GRIP AN ITEM TO LOOK AT IT, PULL THE TRIGGER TO BUY' : 'LOOK AT AN ITEM + E, THEN B TO BUY') + ' (POUCH ' + RFL.spare + (STORE.n ? ', ' + STORE.n + ' BOXES ON THE COUNTER' : '') + ')');
+  STORE.hint = k; };
 }
 function shxFishInit() {   // the tackle benches register their items with the same counter flow (Dry Fork's bench shares Hank's bell; Cutler gets its own)
   for (const F of FISH.shop) { const cut = F.name === 'CUTLER', T = cut ? TOWNS.find(t => t.name === 'CUTLER').store : DFSTORE.o; let s;
@@ -9865,7 +9866,7 @@ function fShopBuild(o, ids, at, name) {   // at(i) -> [lx, ly, lz] on the counte
 { const o = DFSTORE.o;   // Dry Fork: v1.31.41 the rod hangs on a wall rack; the rest sit in a tidy row on the bench
   const rods = FSHOP_DF.filter(id => FTK[id][2] === 'rod'), rest = FSHOP_DF.filter(id => FTK[id][2] !== 'rod');
   const { S, L } = fShopBuild(o, FSHOP_DF, (i, id) => { if (FTK[id][2] === 'rod') return [5.72, 0.22, 3.2 + rods.indexOf(id) * 0.4, 0, 1]; return [5.22, 1.17, 3.38 + rest.indexOf(id) * 0.22, Math.PI / 2]; }, 'DRY FORK');
-  const cm = mat(0x6e5236); for (const [w, h, d, lx, ly, lz] of [[0.7, 1.05, 1.6, 5.4, 0.6, 3.9], [0.8, 0.05, 1.7, 5.4, 1.125, 3.9], [0.07, 1.55, 1.4, 5.86, 1.35, 3.75], [0.05, 0.04, 1.25, 5.82, 1.58, 3.75]]) { const b = box(w, h, d, cm, 0, 0, 0, scene); b.position.copy(L(lx, ly, lz)); b.rotation.y = o.a; }
+  const cm = mat(0x6e5236); for (const [w, h, d, lx, ly, lz] of [[0.7, 1.05, 1.6, 5.4, 0.6, 3.9], [0.8, 0.05, 1.7, 5.4, 1.125, 3.9]]) { const b = box(w, h, d, cm, 0, 0, 0, scene); b.position.copy(L(lx, ly, lz)); b.rotation.y = o.a; }
   fTagsBuild(S, o, (i, id) => { if (FTK[id][2] === 'rod') return [5.62, 1.15, 3.2 + rods.indexOf(id) * 0.4, Math.PI / 2, 1.35]; return [5.08, 1.17, 3.38 + rest.indexOf(id) * 0.22, Math.PI / 2, 0.95]; });   // v1.10.9 price tags (customer side of the bench)
   const sg = fSign([['TACKLE', 70], ['THE BASICS', 34], ['MORE AT CUTLER', 30]], 1.0, 0.5); sg.position.copy(L(6.82, 2.75, 3.9)); sg.rotation.y = o.a - Math.PI / 2; sg.userData.noBatch = true; S.G.add(sg); }
 shxFishInit();
@@ -9927,6 +9928,179 @@ function scatKey(e) {   // desktop: look at a page, 1-6 a row, 7 prev, 8 next, 9
   if (n > 6) return true; return scatAct(B, 'row', null, B.pg * 12 + p * 6 + n - 1) || true; }
 SCAT.at = { DF: [5.28, 1.17, -0.55, -Math.PI / 2], CUTLER: [-0.4, 1.0, 3.7, Math.PI] };
 for (const s of SHX.shops) if (SCAT.at[s.id]) scatMake(s, SCAT.at[s.id]);
+const POST_CUBBY = { lx: 2.1, ly: 1.89, lz: -5.6, w: null, ry: 0 };   // R7 Irma's held-mail cubby (middle pigeonhole behind her counter); .w = world position once the store is built
+// ===================== R7 STORE (Neil t416u): the Dry Fork store on four labelled shelves - FOOD, HUNTING, FISHING, OUTFITTING =====================
+// Every item sits on its shelf over a price tag (name, $ price, what you already have). VR: grip it and it comes into that hand in its Pose Lab grip with a
+// card over it (name, price, what it is, your wallet); pull the TRIGGER on that hand to buy it, or just let go and it goes back on the shelf. Bought: pack
+// things (food, the Polaroid, first aid, a flare, the flashlight, the tarp, cigarettes) stay in that hand as your own; the rifle slings, the binoculars go on your
+// hip, a box of .44-40 goes straight into your belt pouch, tackle goes into your tackle. Desktop: look at an item + E picks it up (held in front of you with the
+// card), B buys it, E again puts it back. The counter, the bell and Hank's catalog still work as before (the catalog's rows now list the shelf items too).
+// Irma's post office is across the store on the back wall (her table for the tutorial beside it). Draws: the shelves + post office 1 (ITEM_VM), the tags 1
+// (one canvas atlas), 4 shelf headers + the post sign, the card 1 while you hold something. Nothing new is saved.
+const SHF = { s: null, U: [], items: [], tag: null, card: null, cardKey: '', desk: null, tp: [false, false], t: 0, key: '', near: false, _v: GV3(0, 0, 0), _w: GV3(0, 0, 0), _b: new THREE.Box3(), _q: new THREE.Quaternion() };
+const SHF_Y = [0.5, 0.9, 1.3], SHF_L = 2.0, SHF_D = 0.42, SHF_TOP = 1.66;   // shelf boards above the floor (m), a unit's length / depth / height
+const SHF_UNITS = [   // shop-local: lx the unit's centre line, lz its middle, f which way it faces (+1: +lx)
+  { id: 'food', nm: 'FOOD', sub: 'TINNED - DRIED - SWEET', lx: 0.6, lz: -0.4, f: 1 }, { id: 'gen', nm: 'OUTFITTING', sub: 'CAMERA - FIRST AID - CAMP', lx: 0.6, lz: 2.2, f: 1 },
+  { id: 'hunt', nm: 'HUNTING', sub: 'RIFLE - OPTICS - AMMUNITION', lx: 3.1, lz: -0.4, f: -1 }, { id: 'fish', nm: 'FISHING', sub: 'RODS - REELS - TACKLE', lx: 3.1, lz: 2.2, f: -1 }];
+const SHF_PK = [   // the new pack things: kind, $, unit, shelf, along the unit (m), the card's words
+  ['beans', 3, 'food', 2, -0.55, 'A tin of beans. Raise it to your mouth to eat: a proper meal (+30 food).'],
+  ['bar', 2, 'food', 2, 0, 'Chocolate bar. A quick snack (+12 food). Small enough for a chest pocket.'],
+  ['jerky', 4, 'food', 2, 0.55, 'Beef jerky. Light and keeps for ever (+15 food). Fits a chest pocket.'],
+  ['polaroid', 35, 'gen', 2, -0.6, 'Instant camera. Pull the trigger to take a picture; take the print from the front slot. Pin prints on the cabin\'s cork board.'],
+  ['firstaid', 25, 'gen', 2, 0, 'First aid kit. Hurt? Pull the trigger with it in your hand: +40 health over 5 s. One use.'],
+  ['flare', 15, 'gen', 2, 0.6, 'Signal flare. After a crash, pull the trigger to fire it so a rancher sees you. One use.'],
+  ['torch', 12, 'gen', 1, -0.45, 'Flashlight. The trigger turns it on and off. Fits a chest holder.'],
+  ['cigs', 6, 'gen', 1, 0.4, 'Cigarettes + a lighter. Raise the pack to your mouth for a smoke: a little less tired. Ten a pack.'],
+  ['tarp', 20, 'gen', 0, 0, 'Tarp. Pull the trigger to string it up and rest under it anywhere (up to 4 h).']];
+const SHF_AT = { r: ['hunt', 1, 0], b: ['hunt', 2, -0.5], a: ['hunt', 2, 0.42], rodL: ['fish', 2, 0], reel: ['fish', 1, -0.65], l8: ['fish', 1, -0.28], spoon: ['fish', 1, 0.08], spinner: ['fish', 1, 0.36], bait: ['fish', 1, 0.66], bobber: ['fish', 0, -0.45], creel: ['fish', 0, 0.35] };
+const SHF_TXT = { r: ['WINCHESTER .44-40', 'Lever-action rifle in .44-40: six in the tube, one in the chamber. Once it is yours it is slung on your back (reach over your right shoulder).'],
+  b: ['BINOCULARS 7x', '7x binoculars. Raise them to your eyes to spot game, landing spots and lost hikers a long way off. They ride on your left hip.'],
+  a: ['.44-40 x20 ROUNDS', 'A box of 20 rounds for the Winchester. They go straight into your belt pouch (it holds 60).'],
+  rodL: ['', 'Light spinning rod, 2 m, for 2-12 g lures. It rides on the side of your pack. Fit a reel and line to fish.'], reel: ['', 'Spinning reel with an adjustable drag. Fits your rod.'],
+  l8: ['', '100 m of 8 lb line: the all-rounder for trout.'], spoon: ['', 'Two 10 g spoons: cast far, wobble back. Trout and pike take them.'], spinner: ['', 'Two 6 g inline spinners: the blade flashes on the retrieve.'],
+  bait: ['', 'Six hooks with worms. Fish them slow, under a bobber.'], bobber: ['', 'Bobbers: floats that hold your bait off the bottom and dip when a fish bites.'], creel: ['', 'A wicker creel for your catch (6 kg). It rides on your pack.'] };
+const shfU = id => SHF_UNITS.find(u => u.id === id);
+const shfOwnPk = k => PK.it.includes(k) || RIG.k.includes(k) || PK.hk.includes(k);
+function shfPlace(it, uid, lv, t) {   // an item on its shelf: centred over (unit, shelf, along), resting on the board; its home for SHX
+  const s = SHF.s, U = shfU(uid), m = it.m, o = s.o; it.su = U; it.slv = lv; it.st0 = t;
+  if (it.pkk) m.rotation.set(0, o.a + (U.f > 0 ? Math.PI / 2 : -Math.PI / 2), 0);
+  else if (it.id && FTK[it.id] && FTK[it.id][2] === 'rod') m.quaternion.setFromAxisAngle(_ry, o.a).multiply(SHF._q.setFromAxisAngle(GV3(1, 0, 0), Math.PI / 2));   // the rod lies along the shelf
+  else if (it.id && FTK[it.id]) m.rotation.set(0, o.a + (U.f > 0 ? Math.PI / 2 : -Math.PI / 2), 0);
+  else m.rotation.set(0, o.a + (it.gk === 'b' ? (U.f > 0 ? Math.PI / 2 : -Math.PI / 2) : 0), 0);
+  const P = s.L(U.lx + U.f * 0.02, 0.1 + SHF_Y[lv] + 0.0125, U.lz + t); m.position.copy(P); m.updateMatrixWorld(true); SHF._b.setFromObject(m);
+  m.position.x += P.x - (SHF._b.min.x + SHF._b.max.x) / 2; m.position.z += P.z - (SHF._b.min.z + SHF._b.max.z) / 2; m.position.y += P.y - SHF._b.min.y + 0.001; m.updateMatrixWorld(true);
+  it.hp.copy(m.position); it.hr[0] = m.rotation.x; it.hr[1] = m.rotation.y; it.hr[2] = m.rotation.z; it.state = 0; it.k = 0;
+  it.tagP = s.L(U.lx + U.f * (SHF_D / 2 + 0.004), 0.1 + SHF_Y[lv] - 0.028, U.lz + t); }
+function shfTagSt(it) {   // the tag's small line: what you have of it
+  if (it.gk === 'a') return 'POUCH ' + RFL.spare; if (it.gk) return it.owned() ? 'OWNED' : '';
+  if (it.id && FTK[it.id]) return fTagState(it.id); if (it.pkk === 'polaroid') return it.owned() ? 'OWNED' : ''; return ''; }
+function shfTagDraw(force) { const T = SHF.tag; if (!T) return; const key = SHF.items.map(it => it.pr() + shfTagSt(it)).join('|'); if (!force && key === T.key) return; T.key = key; const x = T.x;
+  x.fillStyle = '#2a2018'; x.fillRect(0, 0, 2048, 1024);
+  SHF.items.forEach((it, i) => { const X = (i % 8) * 256, Y = (i >> 3) * 128, st = shfTagSt(it), own = st === 'OWNED' || st === 'HAVE ONE';
+    x.fillStyle = own ? '#dfe8cf' : '#f4ecd0'; x.fillRect(X + 4, Y + 4, 248, 120); x.strokeStyle = '#5a4630'; x.lineWidth = 4; x.strokeRect(X + 7, Y + 7, 242, 114);
+    const t = it.tl, w = t.split(' '); let l1 = t, l2 = ''; x.textAlign = 'center'; x.fillStyle = '#2a1e12'; x.font = 'bold 27px sans-serif';
+    if (x.measureText(t).width > 230) { let a = ''; for (const wd of w) { if (x.measureText(a + (a ? ' ' : '') + wd).width > 230) break; a += (a ? ' ' : '') + wd; } l1 = a || w[0]; l2 = t.slice(l1.length).trim(); }
+    const fit = (s, px, y) => { let f = px; do x.font = 'bold ' + f + 'px sans-serif'; while (x.measureText(s).width > 234 && --f > 12); x.fillText(s, X + 128, Y + y); };
+    fit(l1, 27, 36); if (l2) fit(l2, 27, 64);
+    x.textAlign = 'left'; x.fillStyle = '#a42a1e'; x.font = 'bold 42px sans-serif'; x.fillText(it.pr() > 0 ? '$' + it.pr() : 'PAID', X + 16, Y + 112);
+    x.textAlign = 'right'; x.font = 'bold 19px sans-serif'; x.fillStyle = own ? '#2a6a2a' : '#5a4630'; x.fillText(st, X + 242, Y + 110); });
+  T.tex.needsUpdate = true; }
+function shfTagBuild() {   // one quad per item on its shelf's front edge, all on one canvas (8 x 8 cards of 256 x 128)
+  const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const n = SHF.items.length, P = new Float32Array(n * 18), UV = new Float32Array(n * 12), q = new THREE.Quaternion(), v = GV3(0, 0, 0), w = 0.12, h = 0.06;
+  SHF.items.forEach((it, i) => { q.setFromAxisAngle(_ry, SHF.s.o.a + (it.su.f > 0 ? Math.PI / 2 : -Math.PI / 2)); const c = i % 8, r = i >> 3, u0 = c / 8 + 0.001, u1 = (c + 1) / 8 - 0.001, v1 = 1 - r / 8 - 0.002, v0 = 1 - (r + 1) / 8 + 0.002;
+    const C = [[-w / 2, -h / 2, u0, v0], [w / 2, -h / 2, u1, v0], [w / 2, h / 2, u1, v1], [-w / 2, h / 2, u0, v1]]; let pi = i * 18, ui = i * 12;
+    for (const j of [0, 1, 2, 0, 2, 3]) { v.set(C[j][0], C[j][1], 0).applyQuaternion(q).add(it.tagP); P[pi++] = v.x; P[pi++] = v.y; P[pi++] = v.z; UV[ui++] = C[j][2]; UV[ui++] = C[j][3]; } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, color: 0xd8d8d8 })); m.userData.noBatch = true; m.name = 'SHELF TAGS'; SHF.G.add(m); SHF.tag = { cv, x: cv.getContext('2d'), tex, m, key: '' }; shfTagDraw(true); }
+function shfCardBuild() { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 300; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3 * 300 / 512), new THREE.MeshBasicMaterial({ map: tex, color: 0xe0e0e0 })); m.userData.noBatch = true; m.frustumCulled = false; m.visible = false; m.name = 'SHOP CARD'; scene.add(m);
+  SHF.card = { cv, x: cv.getContext('2d'), tex, m }; }
+function shfWrap(x, t, w) { const L = []; let a = ''; for (const wd of t.split(' ')) { const b = a ? a + ' ' + wd : wd; if (x.measureText(b).width > w && a) { L.push(a); a = wd; } else a = b; } if (a) L.push(a); return L; }
+function shfCardDraw(it, msg) {   // name, price, what it is, the wallet, how to buy
+  const own = it.owned(), pr = it.pr(), vr = renderer.xr.isPresenting, poor = DLV.cash < pr, key = it.tl + pr + own + DLV.cash + vr + (msg || '') + shfTagSt(it); if (key === SHF.cardKey) return; SHF.cardKey = key;
+  const C = SHF.card, x = C.x; x.fillStyle = '#5a4630'; x.fillRect(0, 0, 512, 300); x.fillStyle = '#f4ecd0'; x.fillRect(6, 6, 500, 288);
+  x.textAlign = 'left'; x.fillStyle = '#2a1e12'; let f = 34; do x.font = 'bold ' + f + 'px sans-serif'; while (x.measureText(it.tl).width > 330 && --f > 16); x.fillText(it.tl, 20, 46);
+  x.textAlign = 'right'; x.fillStyle = '#a42a1e'; x.font = 'bold 46px sans-serif'; x.fillText(pr > 0 ? '$' + pr : 'PAID', 492, 50);
+  x.textAlign = 'left'; x.fillStyle = '#3a2a1a'; x.font = '22px sans-serif'; const L = shfWrap(x, it.desc || '', 470).slice(0, 5); L.forEach((l, i) => x.fillText(l, 20, 88 + i * 27));
+  const st = shfTagSt(it); x.font = 'bold 20px sans-serif'; x.fillStyle = '#5a4630'; x.fillText('WALLET $' + DLV.cash + (st ? '   -   ' + st : ''), 20, 236);
+  x.fillStyle = msg ? '#2a6a2a' : own ? '#7a7a70' : poor ? '#a42a1e' : '#1e5a8a'; x.font = 'bold 22px sans-serif';
+  x.fillText(msg || (own ? 'YOU ALREADY HAVE ONE - LET GO TO PUT IT BACK' : poor ? 'NOT ENOUGH CASH - LET GO TO PUT IT BACK' : vr ? 'PULL THE TRIGGER TO BUY - LET GO: BACK ON THE SHELF' : 'B: BUY IT   -   E: PUT IT BACK'), 20, 276);
+  C.tex.needsUpdate = true; }
+function shfBuyPk(k, pr, g) {   // a pack thing: from the wallet into the hand that holds it (else into the pack, as the catalog / the desktop)
+  if (k === 'polaroid' && shfOwnPk(k)) { say('YOU HAVE THE POLAROID CAMERA'); return false; }
+  if (DLV.cash < pr) { say('NOT ENOUGH CASH - ' + PK_K[k][0] + ' IS $' + pr + ' (WALLET $' + DLV.cash + ')'); if (g) HX.pulse(g, 0.2, 10, 'ui'); return false; }
+  const i = SHF.inHand && g ? grips.indexOf(g) : -1; if (i < 0 && !pkPut(k, true)) { say('NO ROOM IN THE PACK FOR THE ' + PK_K[k][0]); return false; }
+  DLV.cash -= pr; DLV.spent = (DLV.spent || 0) + pr; sfx('cash'); if (i >= 0) pkTake(i, k);
+  say('BOUGHT ' + PK_K[k][0] + ' -$' + pr + ' (WALLET $' + DLV.cash + ')' + (i < 0 ? ' - IN YOUR PACK' : '')); saveSoon(); return true; }
+function shfBuyAmmo(g) {   // in the hand: straight into the belt pouch (the catalog / the bell: a box on the counter, as before)
+  if (!SHF.inHand) return storeBuy(g); const room = GUN.pouch - RFL.spare;
+  if (room <= 0) { say('YOUR CARTRIDGE POUCH IS FULL (' + RFL.spare + ')'); if (g) HX.pulse(g, 0.2, 10, 'ui'); return false; }
+  if (DLV.cash < STORE.price) { say('NOT ENOUGH CASH - A BOX OF 20 IS $' + STORE.price + ' (WALLET $' + DLV.cash + ')'); if (g) HX.pulse(g, 0.2, 10, 'ui'); return false; }
+  DLV.cash -= STORE.price; const got = Math.min(STORE.rounds, room); RFL.spare += got; sfx('cash'); if (g) HX.pulse(g, 0.5, 25, 'ammo');
+  say('BOUGHT A BOX OF .44-40 -$' + STORE.price + ' - ' + got + ' ROUNDS INTO YOUR POUCH (' + RFL.spare + ')'); saveSoon(); for (const S of DLV_STRIPS) S.key = ''; return true; }
+function shfMine(it) { return !!it && it.s === SHF.s && !!it.su; }
+function shfBuy(it, g) {   // the trigger (VR) / B (desktop) while you hold a shelf item
+  const s = it.s; if (it.owned()) { say(it.why()); if (g) HX.pulse(g, 0.2, 10, 'ui'); return false; }
+  if (it.cant && it.cant()) { if (g) HX.pulse(g, 0.2, 10, 'ui'); return false; }
+  const pr = it.pr(); SHF.inHand = true; SHX.paying = true; let ok = false; try { ok = !!it.buy(g); } finally { SHX.paying = false; SHF.inHand = false; }
+  if (!ok) { if (g) HX.pulse(g, 0.25, 12, 'ui'); SHF.cardKey = ''; return false; }
+  if (g) HX.pulse(g, 0.5, 25, 'buy'); const K = shxKeeper(s); if (K) shkSay(K, 'THAT\'S $' + pr + '. ' + SH_THX[(K.n + K.hi++) % SH_THX.length]);
+  if (SHX.hold === it) SHX.hold = null; it.hg = null; if (SHF.desk === it) SHF.desk = null;
+  if (it.vanish && it.owned()) shxDrop(it);
+  else if (it.pkk) { it.m.position.copy(it.hp); it.m.rotation.set(it.hr[0], it.hr[1], it.hr[2]); it.state = 0; }   // the one you hold is yours now; the shelf has another
+  else { it.state = 0; shxHome(it, true); }
+  shfTagDraw(); return true; }
+function shfDeskPick(it) { if (SHF.desk && SHF.desk !== it) shfDeskBack(); if (it.owned() && it.vanish) { say(it.why()); return; }
+  it.state = 5; it.k = 0; SHF.desk = it; sfx('pick'); SHF.cardKey = ''; say(it.tl + ' $' + it.pr() + ' - B BUYS IT, E PUTS IT BACK'); }
+function shfDeskBack() { const it = SHF.desk; if (!it) return; SHF.desk = null; it.state = 0; shxHome(it); }
+function shfTick(dt) {
+  const s = SHF.s; if (!s) return; playerPos(); const d = hyp(PP.x - s.near.x, PP.z - s.near.z), foot = mode === 'foot';
+  SHF.G.visible = d < 400; if ((SHF.t -= dt) < 0) { SHF.t = 0.5; if (d < 14) shfTagDraw(); }
+  const vr = renderer.xr.isPresenting, C = SHF.card; let it = null, g = null;
+  if (SHF.desk) { it = SHF.desk; if (!foot || vr || d > 9) { shfDeskBack(); it = null; } else { camera.updateMatrixWorld(true); camera.getWorldPosition(SHF._v); camera.getWorldDirection(SHF._w); const m = it.m;
+      m.position.copy(SHF._v).addScaledVector(SHF._w, 0.55); m.position.y -= 0.12; m.rotation.set(0, headYaw() + (it.pkk ? 0 : Math.PI / 2), 0); } }
+  else if (SHX.hold && shfMine(SHX.hold) && SHX.hold.hg) { it = SHX.hold; g = it.hg; }
+  for (let i = 0; i < 2; i++) { const src = grips[i].userData.src, b = src && src.gamepad && src.gamepad.buttons[0], tr = !!(b && b.pressed), edge = tr && !SHF.tp[i]; SHF.tp[i] = tr;
+    if (edge && it && g === grips[i] && vr && foot) shfBuy(it, g); }
+  it = SHF.desk || (SHX.hold && shfMine(SHX.hold) && SHX.hold.hg ? SHX.hold : null);
+  if (!it || !foot) { if (C.m.visible) C.m.visible = false; return; }
+  shfCardDraw(it); it.m.updateMatrixWorld(true); SHF._b.setFromObject(it.m); camera.getWorldPosition(SHF._v); const M = C.m;
+  M.position.set((SHF._b.min.x + SHF._b.max.x) / 2, SHF._b.max.y + 0.13, (SHF._b.min.z + SHF._b.max.z) / 2); SHF._w.subVectors(SHF._v, M.position); const dl = SHF._w.length();
+  if (dl > 0.05) { M.position.addScaledVector(SHF._w, Math.min(0.12, dl * 0.3) / dl); } M.lookAt(SHF._v); M.visible = true; }
+{ const s = SHX.shops.find(x => x.id === 'DF'); SHF.s = s; const o = s.o, G = new THREE.Group(); G.userData.noBatch = true; scene.add(G); SHF.G = G;
+  // the old rack, its tags and the tackle bench's tags go (their items move onto the shelves)
+  const keep = new Set(SHX.items.filter(i => i.s === s).map(i => i.m)); for (const c of s.G.children.slice()) if (!keep.has(c)) s.G.remove(c);
+  for (const F of FISH.shop) if (F.name === 'DRY FORK') { F.tags = null; for (const c of F.G.children.slice()) if (c.material && c.material.map) c.removeFromParent(); }   // (its tags + the TACKLE sign)
+  // the shelving units + Irma's post office: one merged mesh (shop-local parts, lifted onto the floor)
+  const P = [], W = 0x6e5236, D = 0x4a3420, B = 0x5a4228;
+  for (const U of SHF_UNITS) { const bx = U.lx - U.f * (SHF_D / 2 - 0.01);
+    P.push(['b', 0.02, SHF_TOP, SHF_L, bx, SHF_TOP / 2, U.lz, D]); for (const e of [-1, 1]) P.push(['b', SHF_D, SHF_TOP, 0.04, U.lx, SHF_TOP / 2, U.lz + e * (SHF_L / 2 - 0.02), B]);
+    P.push(['b', SHF_D, 0.14, SHF_L - 0.08, U.lx, 0.07, U.lz, B]); for (const y of SHF_Y) P.push(['b', SHF_D, 0.025, SHF_L - 0.08, U.lx, y, U.lz, W]); P.push(['b', SHF_D + 0.02, 0.03, SHF_L, U.lx, SHF_TOP, U.lz, B]);
+    for (const y of SHF_Y) P.push(['b', 0.008, 0.035, SHF_L - 0.08, U.lx + U.f * (SHF_D / 2 - 0.002), y - 0.0175, U.lz, 0x3a2a1a]);   // the lip the tags hang on
+    const back = (k, lv, t, n, step) => { const d = PK_K[k][3]; for (let j = 0; j < n; j++) { const dx = U.lx - U.f * (0.02 + (j + 1) * (Math.max(d[2], 0.05) + 0.01)); if (Math.abs(dx - U.lx) > SHF_D / 2 - 0.03) break;
+      for (const p of PK_K[k][4]) { if (p[0] === 'm') continue; const q = p.slice(); q[4] += 0; q[5] += SHF_Y[lv] + 0.0125 + d[1] / 2; P.push(['_pk', q, dx, U.lz + t + (step || 0) * j]); } } };
+    if (U.id === 'food') { back('beans', 2, -0.55, 3); back('bar', 2, 0, 3); back('jerky', 2, 0.55, 3); for (let j = 0; j < 9; j++) back('beans', 1, -0.8 + j * 0.2, 1);
+      for (let j = 0; j < 4; j++) P.push(['b', 0.3, 0.26, 0.34, U.lx, 0.1 + SHF_Y[0] - 0.0 + 0.14, U.lz - 0.72 + j * 0.48, [0xd8c8a0, 0xc8b890, 0xb8a070, 0xd0c098][j]]); for (let j = 0; j < 3; j++) P.push(['b', 0.32, 0.16, 0.5, U.lx, 0.235 - 0.1 + 0.07, U.lz - 0.6 + j * 0.6, 0x8a7a5a]); }
+    if (U.id === 'gen') { back('firstaid', 2, 0, 1); back('flare', 2, 0.6, 2); back('torch', 1, -0.45, 2); back('cigs', 1, 0.4, 3); P.push(['b', 0.34, 0.2, 0.9, U.lx, 0.24, U.lz + 0.3, 0x3a5a7a]); }
+    if (U.id === 'hunt') { for (let j = 0; j < 4; j++) P.push(['b', 0.17, 0.11, 0.26, U.lx - U.f * 0.06, SHF_Y[0] + 0.0125 + 0.055 + (j & 1) * 0.112, U.lz - 0.5 + (j >> 1) * 0.3, 0x2f5a2a]); P.push(['b', 0.3, 0.14, 1.2, U.lx, 0.21, U.lz, 0x3a3a32]); P.push(['b', 0.25, 0.12, 0.3, U.lx - U.f * 0.03, SHF_Y[0] + 0.0125 + 0.06, U.lz + 0.55, 0x6a4a2a]); }
+    if (U.id === 'fish') { for (let j = 0; j < 3; j++) P.push(['c', 0.03, 0.025, 10, U.lx - U.f * 0.1, SHF_Y[1] + 0.0125 + 0.0125, U.lz - 0.82 + j * 0.07, [0x9ad0e0, 0x58a8c8, 0x2a6a9a][j]]); back('tackle', 0, -0.95 + 0.11, 0); P.push(['b', 0.24, 0.1, 0.4, U.lx - U.f * 0.05, SHF_Y[0] + 0.0125 + 0.05, U.lz - 0.85 + 0.2, 0x3a6a4a]); P.push(['b', 0.3, 0.1, 1.3, U.lx, 0.19, U.lz, 0x5a6a5a]); } }
+  { const X = 2.1, Z = -5.0;   // the post office: counter, pigeonholes on the back wall, mail sacks, parcels, a postal scale
+    P.push(['b', 3.0, 1.05, 0.6, X, 0.525, Z, W], ['b', 3.1, 0.05, 0.7, X, 1.075, Z, D], ['b', 2.96, 0.06, 0.012, X, 0.2, Z + 0.302, D], ['b', 2.96, 0.06, 0.012, X, 0.85, Z + 0.302, D]);
+    P.push(['b', 2.3, 1.3, 0.28, X, 1.75, -5.76, B]); for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) { const cx = X - 1.0 + c * 0.25, cy = 1.2 + 0.11 + r * 0.24; P.push(['b', 0.22, 0.2, 0.02, cx, cy, -5.615, 0x2a2018]); if ((r * 7 + c * 3) % 4 === 0) P.push(['b', 0.16, 0.1, 0.02, cx, cy - 0.04, -5.6, (r + c) % 3 ? 0xf2eee2 : 0xd8c8a0]); }
+    for (const [x, z, r] of [[0.35, -4.35, 0.2], [0.75, -4.2, -0.3], [0.5, -3.85, 0.1]]) P.push(['b', 0.42, 0.55, 0.36, x, 0.275, z, 0xb8a070, 0, r], ['b', 0.12, 0.04, 0.12, x, 0.57, z, 0x6a5a3a, 0, r]);
+    for (const [x, w, h, d, c] of [[1.2, 0.3, 0.18, 0.22, 0xc8a878], [1.55, 0.22, 0.14, 0.18, 0xb89868], [3.1, 0.34, 0.22, 0.26, 0xc8a878]]) P.push(['b', w, h, d, x, 1.1 + h / 2, Z + 0.05, c], ['b', w + 0.004, 0.006, 0.01, x, 1.1 + h + 0.003, Z + 0.05, 0x8a2a1a]);
+    { const cx = X, cy = 1.2 + 0.11 + 2 * 0.24; for (const [w, h, dx, dy] of [[0.24, 0.012, 0, 0.106], [0.24, 0.012, 0, -0.106], [0.012, 0.22, 0.116, 0], [0.012, 0.22, -0.116, 0]]) P.push(['b', w, h, 0.012, cx + dx, cy + dy, -5.598, 0xb08a3a]); }   // the held-mail cubby (POST_CUBBY): middle pigeonhole, brass edged, left empty for the story's letters
+    P.push(['b', 0.2, 0.03, 0.2, 2.7, 1.115, Z, 0x2a2e33], ['c', 0.04, 0.12, 8, 2.7, 1.19, Z, 0x8a8e92], ['b', 0.26, 0.02, 0.22, 2.7, 1.26, Z, 0xa8aaa8]); }
+  const M4 = new THREE.Matrix4().makeTranslation(o.x, o.y + 0.1, o.z).multiply(new THREE.Matrix4().makeRotationY(o.a)), gs = [];
+  for (const p of P) { if (p[0] === '_pk') { const g = partGeo(p[1]); g.applyMatrix4(new THREE.Matrix4().makeTranslation(p[2], 0, p[3])); g.applyMatrix4(M4); gs.push(g); } else gs.push(partGeo(p).applyMatrix4(M4)); }
+  const sm = new THREE.Mesh(mergeGeometries(gs), ITEM_VM); for (const g of gs) g.dispose(); sm.receiveShadow = true; sm.name = 'DF SHELVES'; scene.add(sm); TOWN_MESH.push({ m: sm, x: o.x, z: o.z, far: 700 });
+  for (const U of SHF_UNITS) { const sg = fSign([[U.nm, 66], [U.sub, 26]], 1.7, 0.4); sg.position.copy(s.L(U.lx + U.f * 0.03, 0.1 + SHF_TOP + 0.24, U.lz)); sg.rotation.y = o.a + (U.f > 0 ? Math.PI / 2 : -Math.PI / 2); sg.userData.noBatch = true; G.add(sg); }
+  POST_CUBBY.lx = 2.1; POST_CUBBY.ly = 0.1 + 1.2 + 0.11 + 2 * 0.24; POST_CUBBY.lz = -5.6; POST_CUBBY.w = s.L(POST_CUBBY.lx, POST_CUBBY.ly, POST_CUBBY.lz); POST_CUBBY.ry = o.a;   // for a story letter: put it at .w (world), rotation.y = .ry (faces the counter), a 0.2 x 0.18 m opening
+  { const sg = fSign([['POST OFFICE', 64], ['DRY FORK  -  IRMA, POSTMASTER', 28]], 2.1, 0.5); sg.position.copy(s.L(2.1, 0.1 + 2.72, -5.86)); sg.rotation.y = o.a; sg.userData.noBatch = true; G.add(sg); }
+  // the shelf items: the hardware three and the Dry Fork tackle move onto the shelves; the pack things are new SHX items (the catalog lists them too)
+  const gear = { 'THE RIFLE': 'r', 'THE BINOCULARS': 'b', 'A BOX OF .44-40 (20)': 'a' };
+  for (const it of SHX.items) { if (it.s !== s) continue; const gk = gear[it.nm], at = gk ? SHF_AT[gk] : SHF_AT[it.id]; if (!at) continue; it.gk = gk || '';
+    const tx = SHF_TXT[gk || it.id]; it.tl = (tx && tx[0]) || FTK[it.id][0].replace(/\s*\(.*\)$/, ''); it.desc = tx ? tx[1] : ''; shfPlace(it, at[0], at[1], at[2]); it.r = Math.max(it.r || 0, 0.14); SHF.items.push(it); }
+  const iA = SHF.items.find(i => i.gk === 'a'); if (iA) { iA.buy = g => shfBuyAmmo(g); }
+  for (const [k, pr, uid, lv, t, desc] of SHF_PK) { if (!PK_K[k]) continue; const gs2 = PK_K[k][4].map(partGeo), m = new THREE.Mesh(mergeGeometries(gs2), ITEM_VM); for (const g of gs2) g.dispose(); m.userData.noBatch = true; G.add(m);
+    const hh = PK_K[k][3][1] / 2, it = shxAdd(s, { nm: PK_K[k][0], m, pr: () => pr, owned: () => k === 'polaroid' && shfOwnPk(k), why: () => 'YOU HAVE THE ' + PK_K[k][0], buy: g => shfBuyPk(k, pr, g), r: 0.12, ax: [0, 1, 0], t0: 0, len: 0,
+      stg: [5.2, 1.15 + hh + 0.012, 3.3 + (SHF_PK.findIndex(e => e[0] === k) % 5) * 0.28, 0, 0] });
+    it.pkk = k; it.tl = PK_K[k][0]; it.desc = desc; shfPlace(it, uid, lv, t); SHF.items.push(it); }
+  shfTagBuild(); shfCardBuild();
+  const fs = FISH.shop.find(F => F.name === 'DRY FORK'); if (fs) { for (const fi of fs.items) fi.p.copy(fi.m.position).add(GV3(0, 0.04, 0)); fs.at = fs.items.reduce((a, fi) => a.add(fi.p), GV3(0, 0, 0)).multiplyScalar(1 / fs.items.length); }
+  GEAR.spot = { r: SHF.items.find(i => i.gk === 'r').hp.clone(), b: SHF.items.find(i => i.gk === 'b').hp.clone() }; }
+function shxHold(it, g) { const r = shxHold0(it, g); if (r && shfMine(it) && it.state === 4) { if (it.pkk) { const key = plCK(plPkId(it.pkk), g); if (POSE_LAB[key]) it.lk = key; } SHF.cardKey = '';
+  say(it.tl + ' $' + it.pr() + ' - ' + (it.owned() ? 'YOU HAVE ONE' : 'PULL THE TRIGGER TO BUY') + ', LET GO TO PUT IT BACK'); } return r; }
+function shxRelease(g) { const it = SHX.hold; if (!it || it.hg !== g || !shfMine(it)) return shxRelease0(g); it.hg = null; SHX.hold = null; it.state = 0; shxHome(it); }   // let go: back on the shelf (no counter)
+function shxAct(kind, it, s, g) { if (kind === 3 && shfMine(it)) return; return shxAct0(kind, it, s, g); }   // a fingertip on a shelf item does nothing now (grip it)
+function shxDesk(z) {   // desktop E: pick up the shelf item you look at / put back the one you hold
+  if (SHF.desk && !z) { shfDeskBack(); return true; } if (mode !== 'foot' || !SHF.s) return shxDesk0(z); camera.getWorldPosition(SHX._e); if (SHX._e.distanceTo(SHF.s.near) > 9) return shxDesk0(z);
+  camera.getWorldDirection(SHX._d); let ba = 0.16, bit = null; for (const it of SHF.items) { if (it.state !== 0 || it.m.visible === false) continue; it.m.updateMatrixWorld(true); SHF._b.setFromObject(it.m); SHF._b.getCenter(SHX._c); SHX._q.subVectors(SHX._c, SHX._e); const dd = SHX._q.length(); if (dd > 3.2) continue;
+    const a = Math.acos(clamp(SHX._q.dot(SHX._d) / dd, -1, 1)); if (a < ba) { ba = a; bit = it; } }
+  if (bit && !z) { shfDeskPick(bit); return true; } return shxDesk0(z); }
+function shxTick(dt) { shxTick0(dt); shfTick(dt); }
+addEventListener('keydown', e => { if (e.code !== 'KeyB' || e.repeat || !SHF.desk || mode !== 'foot' || renderer.xr.isPresenting) return; shfBuy(SHF.desk, null); });   // desktop B: buy what you hold up
 function fHas(id) { return !!FISH.own[id]; }
 function fBuy(id, g) {
   const [nm, pr, k, x] = FTK[id], cons = k === 'lure', have = cons ? (FISH.lures[id] || 0) : k === 'line' ? (FISH.line[id] ? 1 : 0) : FISH.own[id] ? 1 : 0;
@@ -14892,16 +15066,16 @@ function shkMake(k, nm, L, o, lx, lz, ry, y) { const c = Math.cos(o.a), s = Math
   SHP.stock(P, 6.75, 1.2, 2.1, -Math.PI / 2, [1.025], 4601, -0.15);
   SHP.register(P, 5.6, 1.15, 0.15, -Math.PI / 2);
   const i0 = P.length;   // (from here on: things on the floor, which is 0.1 above the frame)
-  for (const [x, z] of [[4.35, -0.55], [3.95, -0.95], [4.45, -1.15]]) { cy(0.21, 0.5, x, 0.35, z, 0x7a5230, 12); cy(0.22, 0.03, x, 0.21, z, 0x3a3a3a, 12); cy(0.22, 0.03, x, 0.5, z, 0x3a3a3a, 12); cy(0.19, 0.02, x, 0.6, z, 0x8a8e92, 12); }   // nail kegs
+  for (const [x, z] of [[6.2, -2.4], [6.55, -2.9], [6.15, -3.3]]) { cy(0.21, 0.5, x, 0.35, z, 0x7a5230, 12); cy(0.22, 0.03, x, 0.21, z, 0x3a3a3a, 12); cy(0.22, 0.03, x, 0.5, z, 0x3a3a3a, 12); cy(0.19, 0.02, x, 0.6, z, 0x8a8e92, 12); }   // nail kegs
   b(0.03, 1.0, 0.9, 6.88, 1.9, 5.35, 0xb89a6a); b(0.03, 0.04, 0.32, 6.85, 2.2, 5.05, 0x6a4426); b(0.04, 0.1, 0.06, 6.85, 2.2, 4.9, 0x3a3e42);   // pegboard: a hammer,
   b(0.01, 0.12, 0.45, 6.86, 1.85, 5.45, 0x9aa0a6); b(0.03, 0.12, 0.1, 6.85, 1.85, 5.2, 0x6a4426);   // a saw,
   for (let k = 0; k < 4; k++) b(0.02, 0.16 + k * 0.04, 0.025, 6.86, 1.6, 5.1 + k * 0.1, 0x8a8e92); P.push(['r', 0.11, 0.02, 12, 6.85, 2.15, 5.6, 0xc8a870, 0, 0, Math.PI / 2]);   // wrenches, rope
   for (let k = 0; k < 5; k++) { const z = -1.3 + k * 0.24; b(0.035, 1.35, 0.035, 6.78, 0.78, z, 0x8a6a40, 0, 0, -0.14); k % 2 ? b(0.03, 0.22, 0.16, 6.66, 1.42, z, 0x6a6e72) : b(0.22, 0.28, 0.03, 6.66, 0.25, z, 0x8a8e92); }   // axes + shovels against the wall
-  SHP.stove(P, 2.5, -3.6, 5.2); for (const [x, r] of [[1.6, -Math.PI / 2], [3.4, Math.PI / 2]]) SHP.chair(P, x, -2.8, r); cy(0.25, 0.7, 2.5, 0.45, -2.6, 0x7a5230, 12); b(0.4, 0.012, 0.4, 2.5, 0.806, -2.6, 0x2a2a2a);   // stove, chairs, the checkers barrel
-  for (let k = 0; k < 5; k++) b(0.6, 0.24, 0.42, 5.6 + (k % 2) * 0.1, 0.22 + Math.floor(k / 2) * 0.24, -3.4 + (k % 3) * 0.05, SH_COL[3][k % 4], k * 0.3);   // feed sacks
+  SHP.stove(P, -1.3, -4.6, 5.2); for (const [x, r] of [[-2.2, -Math.PI / 2], [-0.4, Math.PI / 2]]) SHP.chair(P, x, -3.8, r); cy(0.25, 0.7, -1.3, 0.45, -3.6, 0x7a5230, 12); b(0.4, 0.012, 0.4, -1.3, 0.806, -3.6, 0x2a2a2a);   // R7 the stove corner moved over to the hangar side (the shop floor has the shelves, the back wall Irma's post office)   // stove, chairs, the checkers barrel
+  for (let k = 0; k < 5; k++) b(0.6, 0.24, 0.42, 6.2 + (k % 2) * 0.08, 0.22 + Math.floor(k / 2) * 0.24, -4.9 + (k % 3) * 0.05, SH_COL[3][k % 4], k * 0.3);   // feed sacks
   for (let i = i0; i < P.length; i++) P[i][5] += 0.1;
   SHP.rug(P, 4.35, 1.2, 1.4, 2.4, 0x6a3a2a, 0.106);
-  SHP.lamp(P, B, 5.4, 0.6, 4.9, 1.6); SHP.lamp(P, B, 5.4, 1.9, 4.9, 1.6); SHP.lamp(P, B, 2.5, -2.2, 4.9, 1.8); SHP.lamp(P, B, -3.5, -2.0, 4.9, 1.8);
+  SHP.lamp(P, B, 5.4, 0.6, 4.9, 1.6); SHP.lamp(P, B, 5.4, 1.9, 4.9, 1.6); SHP.lamp(P, B, 2.5, -2.2, 4.9, 1.8); SHP.lamp(P, B, -3.5, -2.0, 4.9, 1.8); SHP.lamp(P, B, 1.85, 0.9, 4.9, 1.8); SHP.lamp(P, B, 2.1, -4.7, 4.9, 1.6);
   const M4 = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(new THREE.Matrix4().makeRotationY(o.a)), mk = (L, mt) => { const gs = L.map(p => partGeo(p).applyMatrix4(M4)), m = new THREE.Mesh(mergeGeometries(gs), mt); for (const g of gs) g.dispose(); scene.add(m); TOWN_MESH.push({ m, x: o.x, z: o.z, far: 700 }); return m; };
   mk(P, ITEM_VM).receiveShadow = true; mk(B, SHP.BULB);
   const c = Math.cos(o.a), s = Math.sin(o.a), sg = fSign([['DRY FORK HANGAR', 64], ['HARDWARE - TACKLE - FEED', 34]], 4.1, 0.75); sg.position.set(o.x + 6.29 * s, o.y + 4.5, o.z + 6.29 * c); sg.rotation.y = o.a; sg.userData.noBatch = true; scene.add(sg); TOWN_MESH.push({ m: sg, x: o.x, z: o.z, far: 1500 });
@@ -15018,7 +15192,7 @@ function shkLine(K) {
     for (const k of UPG_K) if (UPG.own[k] && !UPG[k]) return 'YOUR ' + UPG_I[k].label + '\'S ON THE ' + (k === 'light' || k === 'radio' ? 'BENCH' : 'FLOOR') + ' - CARRY IT OVER TO THE CUB AND WE\'LL BOLT IT ON.';
     if (E.svc > 95) return 'THE 100-HOUR\'S DUE. IT\'S IN THE CATALOG, LEFT PAGE.';
     return ['EVERYTHING FOR THE CUB IS IN THE CATALOG ON THE STAND. PICK IT UP, HAVE A LOOK.', 'WALT BUILT HALF THIS SHOP. MIND THE WING, THE DOPE\'S WET.', 'TUNDRAS, FLOATS, SKIS - IF IT FITS A CUB, IT\'S IN THE BOOK.'][K.hi++ % 3]; }
-  if (K.k === 'hardware') { if (!OWN.r) return 'THAT WINCHESTER ON THE RACK\'S $180. SET IT ON THE COUNTER AND RING THE BELL.'; if (!OWN.b) return 'BINOCULARS ARE $45 - YOU\'LL SPOT A LOST HIKER A MILE OFF.'; return ['AMMO\'S ON THE RACK - $' + STORE.price + ' A BOX OF 20.', 'TACKLE\'S ON THE BENCH. THE TROUT ARE BITING UP THE CREEK.', 'NEED NAILS? WE GOT NAILS.'][K.hi++ % 3]; }
+  if (K.k === 'hardware') { if (!OWN.r) return 'THAT WINCHESTER ON THE HUNTING SHELF\'S $' + GEAR.r.pr + '. PICK IT UP, HAVE A LOOK - PULL THE TRIGGER IF YOU WANT IT.'; if (!OWN.b) return 'BINOCULARS ARE $' + GEAR.b.pr + ' - YOU\'LL SPOT A LOST HIKER A MILE OFF.'; return ['AMMO\'S ON THE HUNTING SHELF - $' + STORE.price + ' A BOX OF 20.', 'TACKLE\'S ON THE FISHING SHELF. THE TROUT ARE BITING UP THE CREEK.', 'FOOD\'S ON THE FAR SHELF. TAKE SOME JERKY FOR THE TRIP.', 'NEED NAILS? WE GOT NAILS.'][K.hi++ % 4]; }
   const L = SH_LINE[K.k]; return L[K.hi++ % L.length]; }
 function shkSay(K, t) { K.f.wave = 2.2; FOLK.q.push({ t: K.nm + ': "' + folkP(t) + '"', w: 0.6, soft: 1 }); }
 function shkThank(K) { if (!K) return; K.f.wave = 2.2; FOLK.q.push({ t: K.nm + ': "' + folkP(SH_THX[(K.n + K.hi++) % SH_THX.length]) + '"', w: 1.4, soft: 1 }); }
@@ -15043,7 +15217,7 @@ storeBuy = (o => function (g) { const r = o(g); if (r && !SHX.paying) shkThank(S
 // SAVE: still STORY.said.tut = { s, h, f }; h.sup holds which supplies you have collected. The tutorial animals are the existing golden eagle and red fox, moved to Dry Fork for these steps and put home after.
 // The game has no kill for a fox (only deer take damage): a shot that finds it sends it running, unhurt, and that finishes the lesson.
 const TUT_SEQ = ['letter', 'drive', 'cabin', 'pete', 'gbook', 'fly', 'supplies', 'eagle', 'sneak', 'fox', 'rifle', 'return', 'dadbox', 'boxopen', 'jobcall', 'board', 'call'];   // v1.31.51 round 3 (Neil pt406u-pt410u): the guide book after Pete's call; the job board and Pete's last call at the end (log, guide, radio, home gone)
-const TUT_TB = { lx: 3.95, lz: -1.1, top: 0.8, wx: 0, wy: 0, wz: 0 };
+const TUT_TB = { lx: 4.6, lz: -3.5, top: 0.8, wx: 0, wy: 0, wz: 0 };   // R7 beside Irma's post office (was 3.95, -1.1)
 function dfL(lx, ly, lz) { const o = DFSTORE.o, c = Math.cos(o.a), s = Math.sin(o.a); return GV3(o.x + lx * c + lz * s, o.y + ly, o.z - lx * s + lz * c); }
 { const w = dfL(TUT_TB.lx, 0.1 + TUT_TB.top, TUT_TB.lz); TUT_TB.wx = w.x; TUT_TB.wy = w.y; TUT_TB.wz = w.z; }
 // ---- the site: the goat, the fox, the eagle's circle (east of the strip, on open ground) ----
@@ -15061,7 +15235,7 @@ function tutSite() {
   const G = [['b', 0.62, 0.3, 0.3, 0, 0.17, 0, 0xe8dfc8], ['b', 0.2, 0.2, 0.2, 0.4, 0.17, 0.02, 0xe0d6bc], ['b', 0.08, 0.06, 0.16, 0.52, 0.14, 0.02, 0xd0c4a8], ['b', 0.04, 0.12, 0.04, 0.42, 0.34, 0.08, 0x6a6a64], ['b', 0.04, 0.12, 0.04, 0.42, 0.34, -0.04, 0x6a6a64],
     ['b', 0.5, 0.06, 0.1, 0.0, 0.05, 0.2, 0xe0d6bc], ['b', 0.5, 0.06, 0.1, 0.0, 0.05, -0.2, 0xe0d6bc], ['b', 0.05, 0.22, 0.31, 0.29, 0.17, 0, 0xb8302a], ['b', 0.06, 0.06, 0.06, 0.3, 0.06, 0, 0xd8a830], ['b', 0.12, 0.1, 0.1, -0.34, 0.15, 0, 0xd8d0b8]];
   const gm = new THREE.Mesh(mergeGeometries(G.map(partGeo)), ITEM_VM); gm.userData.noBatch = true; gm.visible = false; scene.add(gm); TUTA.goat = gm;
-  const K = shkMake('tutirma', 'IRMA', { sk: 0xe0b090, sh: 0x5a6a9a, tr: 0x3a3a4a, hat: 'long', hc: 0x6a4a2a, s: 0.94 }, { x: o.x, z: o.z, a: o.a, w: 14, d: 12 }, 4.95, -1.2, Math.PI / 2, o.y + 0.1); K.free = 1; K.f.ry0 = K.f.g.rotation.y; K.f.hide = true; TUTA.irma = K;
+  const K = shkMake('tutirma', 'IRMA', { sk: 0xe0b090, sh: 0x5a6a9a, tr: 0x3a3a4a, hat: 'long', hc: 0x6a4a2a, s: 0.94 }, { x: o.x, z: o.z, a: o.a, w: 14, d: 12 }, 2.1, -5.55, 0, o.y + 0.1); K.free = 1; K.f.ry0 = K.f.g.rotation.y; K.f.hide = false; TUTA.irma = K;   // R7 Irma is the postmaster: behind the post office counter on the back wall, always there
 })();
 function tutIrma(lines) { const K = TUTA.irma; K.f.wave = 2.2; for (let i = 0; i < lines.length; i++) FOLK.q.push({ t: 'IRMA: "' + folkP(lines[i]) + '"', w: i ? 5.5 : 0.8, soft: 1 }); }
 // ---- what you hold ----
@@ -15109,6 +15283,7 @@ shkSay = (o => function (K, t) { if (TUT.free && /\$0\b/.test(t)) { if (TUT._ls 
 storeTake = (o => function (i, g) { const r = o(i, g); if (r && TUT.free && tutOn()) { const h = STORY.said.tut.h; if (!h.sup) h.sup = {}; h.sup.a = 1; saveSoon(); } return r; })(storeTake);
 storeBuy = (o => function (g) { const r = o(g); if (r && TUT.free) say('A BOX OF .44-40 - THE COMPANY PAID. ' + (g ? 'GRAB IT OFF THE COUNTER' : 'Z TAKES IT') + ' INTO YOUR POUCH'); return r; })(storeBuy);
 { const sh = storeHint; storeHint = function (p, v) { const m0 = msg; sh(p, v); if (TUT.free && /^HARDWARE:/.test(msg) && msg !== m0) { msg = m0; if (!m0) msgT = 0; } }; }
+const IRMA_POST = ['POST OFFICE IS OPEN, {P}. LETTERS IN THE SLOT, PARCELS ON THE COUNTER.', 'MAIL FOR THE OUTSTATIONS GOES OUT ON THE JOB BOARD. YOU FLY IT, I SORT IT.', 'WALT ALWAYS TOOK THE LODGE\'S MAIL SACK UP ON A FRIDAY.', 'HANK\'S GOT IT ALL ON THE SHELVES NOW, {P}. FOOD, HUNTING, FISHING, THE LOT.'];   // R7 Irma the postmaster, outside the tutorial
 shkLine = (o => function (K) {
   if (K.k === 'tutirma') { const s = tutS();
     if (s === 'supplies') return STORY.said.tut.h.tk ? 'THE PACK ON THE TABLE, {P}. IT\'S ALL IN THERE.' : 'THERE YOU ARE, {P}! COME HERE A MINUTE.';
@@ -15116,8 +15291,8 @@ shkLine = (o => function (K) {
     if (s === 'eagle' || s === 'sneak' || s === 'fox') return 'LOOK EAST OVER THE FLATS: IF THE EAGLE\'S STILL CIRCLING, THAT\'S WHERE CLOVER WENT. GO QUIETLY.';
     if (s === 'rifle') return 'A SHOT IN THE DIRT BESIDE IT, NOT AT IT: I JUST WANT IT SCARED OFF, NOT HURT. MUZZLE DOWNRANGE, FINGER OFF THE TRIGGER TILL YOU\'RE ON IT.';
     if (s === 'return') return 'YOU\'RE BACK. I SAW IT RUN. THANK YOU, {P}.';
-    return 'MIND THE PROP, {P}. COFFEE\'S ON AT THE DINER.'; }
-  if (K.k === 'hardware' && tutS() === 'supplies') return 'IRMA\'S GOT YOUR PACK ON HER TABLE OUT FRONT, RIFLE AND ALL. GO SEE HER FIRST.';
+    if (!tutOn()) return IRMA_POST[K.hi++ % IRMA_POST.length]; return 'MIND THE PROP, {P}. COFFEE\'S ON AT THE DINER.'; }
+  if (K.k === 'hardware' && tutS() === 'supplies') return 'IRMA\'S GOT YOUR PACK ON HER TABLE BY THE POST OFFICE, RIFLE AND ALL. GO SEE HER FIRST.';
   return o(K); })(shkLine);
 // ---- the animals (the existing golden eagle and red fox, moved here for these steps) ----
 const TUTW = { g: null, O: null, T0: null, trL: 0 };   // v1.31.60 (round 4) the fox's wood: dense spruce round Clover's clearing, a rocky outcrop to sneak to, a trail to it (tutorial only)
@@ -15218,7 +15393,7 @@ function tutEnter(s) {
   if (s === 'return') TUTA.rel = 14;
   if (s === 'done') tutAnimals(false); }
 tutSet = (o => function (s, quiet) { o(s, quiet); tutEnter(s); })(tutSet);
-tutApply = (o => function () { o(); const s = tutS(); TUTA.tab.visible = !!s && TUT_SEQ.indexOf(s) <= TUT_SEQ.indexOf('supplies'); TUTA.irma.f.hide = !s; TUTA.ens = 0; })(tutApply);
+tutApply = (o => function () { o(); const s = tutS(); TUTA.tab.visible = !!s && TUT_SEQ.indexOf(s) <= TUT_SEQ.indexOf('supplies'); TUTA.irma.f.hide = false; TUTA.ens = 0; })(tutApply);
 // ---- the tick for these steps ----
 function tutIdle() {   // no tutorial: the animals go home, the prices come back, the table goes
   CMP.tutEag = false;
@@ -15226,7 +15401,7 @@ function tutIdle() {   // no tutorial: the animals go home, the prices come back
   if (TUT.gk || TUT.gp) { TUT.gk = TUT.gp = ''; }
   if (TUTO.anch || TUTO.G[0].visible) { for (const g of TUTO.G) g.visible = false; for (const L of TUTO.L) L.m.visible = false; TUTO.anch = false; } if (CRAD.sub.visible && !CRAD.on) cradSub('');
   if (TUT2.box.visible || TUT2.ghost.visible || TUT2.gbox.visible || TUT2.rif.visible || TUT2.talk.on) { TUT2.box.visible = TUT2.ghost.visible = TUT2.gbox.visible = TUT2.rif.visible = false; talkClose(); }
-  if (TUT.free) tutFreeSync(); if (TUTA.on) tutAnimals(false); if (TUTA.tab.visible) TUTA.tab.visible = false; if (!TUTA.irma.f.hide) TUTA.irma.f.hide = true; if (TEDGE.m.visible) { TEDGE.m.visible = false; TEDGE.a = 0; } if (TUT.ack) TUT.ack = false; }
+  if (TUT.free) tutFreeSync(); if (TUTA.on) tutAnimals(false); if (TUTA.tab.visible) TUTA.tab.visible = false; if (TEDGE.m.visible) { TEDGE.m.visible = false; TEDGE.a = 0; } if (TUT.ack) TUT.ack = false; }
 const tutNoBino = () => { const s = tutOn() ? tutS() : ''; return s === 'eagle' || s === 'sneak' || s === 'fox' || s === 'rifle'; };   // v1.31.53 the tutorial's fox is spotted by pointing only (v1.31.60: the eagle by the binoculars, round 4)
 function tutSpotAssist(rec, how, range, dt) {   // desktop: nothing points or raises binoculars, so the crosshair held on it counts
   if (renderer.xr.isPresenting || !rec || !rec.mesh || CMP.seen[rec.id]) return; if (how === 'B' && !BINO.on && !BINO.desk) { TUTA.sp = 0; return; }

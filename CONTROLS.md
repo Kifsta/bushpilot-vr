@@ -542,6 +542,18 @@ Parts are sold on the **right page (PARTS)** of the hangar catalog (v1.20.0: it 
 - **Float jobs (v0.94):** the float sites ask for lodge boat motors and groceries on ice, paddles and canoe repair kits, and river guides' coolers and raft spares. Lake hops between two float sites carry fresh fish on ice or guests' gear.
 - Every part's weight shows on the W&B card. With nothing fitted, the Cub flies exactly as stock.
 
+## Dry Fork store shelves and Irma's post office (v1.31.88)
+Hank's Dry Fork store is laid out on shelves now. Two rows of shelving make an aisle from the strip door to the back wall: **FOOD** (beans, chocolate bars, jerky) and **OUTFITTING** (Polaroid camera, first aid kit, signal flare, flashlight, cigarettes + lighter, tarp) on the left, **HUNTING** (Winchester, binoculars, .44-40 rounds) and **FISHING** (rod, reel, line, lures, bobbers, creel) on the right. Each item has a paper tag on the shelf lip with its name and price (OWNED / in the pouch / not yet when that applies). Hank's counter, the bell and the catalog binder are where they were. The tackle bench at the end of his counter is where catalog orders are laid out.
+
+| | VR | Desktop |
+|---|---|---|
+| Look at an item | Grip it. It sits in your hand in a proper grip, and a card floats over it with the name, price, a short description and your wallet | Look at it + **E**. It is held in front of you with the same card |
+| Buy it | Pull the **trigger** while you hold it. Pack items (food, camera, first aid etc.) stay in your hand; the rifle goes on your back, binoculars on your hip, rounds into the pouch, tackle into your kit | **B** |
+| Put it back | Let go. It goes back to its place on the shelf | **E** again |
+| Order from the catalog | Poke the catalog binder on the counter as before (every shelf item is in it), then the bell | Same, **E** |
+
+Irma has moved to the other side of the store. She is the Dry Fork **postmaster** at the post office counter on the back wall (pigeonholes, mail sacks, parcels, a postal scale, a POST OFFICE sign). She is there all the time now. In the tutorial her table with Dad's box and the pack stands beside the post office counter.
+
 ## Shops and shopkeepers (v1.20.0)
 Every shop in the three towns is furnished inside (stocked shelves, counters, tills, stoves, tables, lamps, pictures) and the general store, diner, gas station and feed store each have a keeper behind the counter: Cutler MAGGIE / LOU / EARL / DOT, Dry Fork IRMA / SAL / WES / OTTO, Hollis RUTH / BENNY / CLEM. HANK runs the hardware counter in the Dry Fork strip hangar (the rifle, binoculars, ammo and tackle) and GUS works in your own hangar. They turn to face you, wave and say hello as you walk in, and thank you when you buy something there (Gus: anything from the catalog). Houses, the sheriff's office, the church and the school are furnished too. Nothing to press: walk in.
 

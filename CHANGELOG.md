@@ -3,6 +3,19 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.88 – Round 7: the Dry Fork store on shelves (food, hunting, fishing, outfitting); Irma is the postmaster
+
+Neil (round 7): "Shelves for food, hunting gear, fishing gear and other items ... price tag and label ... grip to pick up with a description, trigger to buy ... move Irma to the other side of the store, she's the postmaster." No story restart; no new save keys (pack items bought go through the existing pack save, gear and tackle through their own flags).
+
+- **Layout:** two 2 m shelf units on each side of an aisle from the strip door (shop frame lx 0.6 / 3.1, lz -1.4..3.2), 3 boards each under a header sign: FOOD, OUTFITTING, HUNTING, FISHING. The old rifle rack, its tags and the Dry Fork tackle bench's rod rack/tags/sign are gone. The stove corner moved to the hangar side, the kegs and feed sacks to Hank's back corner. Two more lamps light the aisle and the post office.
+- **Stock:** the rifle, binoculars, ammo and all eight Dry Fork tackle items moved onto the shelves (same items, prices and buy code). New, all with a use already in the game: beans $3, chocolate bar $2, jerky $4 (food), Polaroid camera $35, first aid kit $25, signal flare $15, flashlight $12, cigarettes + lighter $6, tarp $20 (the pack items). The rest of the shelves is dressing stock.
+- **Tags:** one atlas of 0.12 m paper tags on the shelf lips (name, $ price, OWNED / POUCH n / tackle state), redrawn twice a second near the store.
+- **Grip, look, buy:** gripping a shelf item holds it in its Pose Lab grip (the pack items use their pack grips) and shows a floating card over it (name, price, description, wallet, "PULL THE TRIGGER TO BUY - LET GO: BACK ON THE SHELF"). The trigger on that hand buys it with the usual price check, buzz and Hank's thanks. A bought pack item stays in your hand as the real item (put it over your shoulder to pack it). The rifle goes on your back, binoculars on your hip, rounds into the pouch, tackle into the kit. The shelf copy goes back. Letting go without buying sends it back to its place. Desktop: E picks up the item you look at, B buys, E puts it back.
+- **Catalog:** unchanged and still works. It lists all 20 shelf items; ordered items are laid out on the tackle bench at the end of Hank's counter and paid with the bell.
+- **Irma:** moved to a post office on the back wall (counter, 9×5 pigeonholes, mail sacks, parcels, a postal scale, sign "POST OFFICE / DRY FORK - IRMA, POSTMASTER"). She is always there now, with postmaster lines outside the tutorial. The tutorial table (Dad's box, the pack, the rifle) stands beside her counter (`TUT_TB` 4.6, -3.5). The pest-quest talk and the tutorial run as before (q40 passes unchanged).
+- **Held-mail cubby:** the middle pigeonhole behind Irma's counter is brass edged and left empty for story letters. `POST_CUBBY` gives its shop-local spot and `.w` / `.ry` (world position, facing) once the store is built.
+- Hank's lines point at the shelves and the trigger instead of the rack and the bell.
+
 ## v1.31.87 – Story: Walt's trail, $25,000 and $30,000 – Irma's post cubby and Dad's letter, and Voss
 
 Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (`STORY.said.r_w25`, `r_w30`, `wlet`).
