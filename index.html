@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.93';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.94';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14805,7 +14805,7 @@ function tutTick(dt) {
 // ---- v1.31.31 the 'fly' step: a gentle start-and-fly lesson. Sub-steps (T.f): walk, start, roll, lift, climb, turn, nav, land, stop. Each is checked against the live aircraft, so a pilot who already flies
 // skips straight past whatever they have done (or poke SKIP THIS PART in the menu). Prompts are one soft line; nothing is forced and nothing changes the physics. ----
 const TUT_COWL = D2B(0, -1.55, 0.42), tutCowlBad = () => !!window.CRX && CRX.dmg[0] > 0.05;   // the cowl's top, ahead of the windscreen
-const TUT_FLY = ['check', 'fix', 'fuel', 'mods', 'walk', 'clip', 'start', 'roll', 'lift', 'climb', 'xwind', 'down', 'base', 'final', 'tng', 'turn', 'nav', 'land', 'stop', 'shut'], TUT_DF = [DRYFORK_STRIP.x, DRYFORK_STRIP.z];   // v1.31.64 Neil (7): a circuit at Home first (crosswind, downwind, base, final, touch-and-go), then Dry Fork
+const TUT_FLY = ['check', 'fix', 'mods', 'fuel', 'walk', 'clip', 'start', 'roll', 'lift', 'climb', 'xwind', 'down', 'base', 'final', 'tng', 'turn', 'nav', 'land', 'stop', 'shut'], TUT_DF = [DRYFORK_STRIP.x, DRYFORK_STRIP.z];   // v1.31.64 Neil (7): a circuit at Home first (crosswind, downwind, base, final, touch-and-go), then Dry Fork
 // v1.31.64 the Home circuit: the home strip (centre 0, -145, N-S, 310 m) with the pattern on its EAST side (toward Dry Fork), at 300 ft. u = the take-off direction along z (-1 north, as the Cub sits), kept in memory (TUTF.u)
 const TUT_HS = { x: 0, z: -145, hl: 155, hw: 12, W: 550, FT: 0.3048 }, tutFt = ft => ft * TUT_HS.FT;
 const tutU = () => TUTF.u || (TUTF.u = qRot(ac.q, [0, 0, -1])[2] > 0 ? 1 : -1);
@@ -14901,6 +14901,7 @@ function tutFlyDone(f, G) {
   if (f === 'land') return G.onG && G.d < 210 && Math.abs(ac.pos[0] - TUT_DF[0]) < 30; if (f === 'stop') return G.onG && G.gs < 1.5 && G.d < 220 && (TUTF.still += 0.25) > 2.2; if (f === 'shut') return tutShutNeed()[0] === 'done'; return false; }
 function tutFlyTick(dt) {
   const T = STORY.said.tut; if (!TUT_FLY.includes(T.f)) { T.f = 'walk'; saveSoon(); }
+  if (T.f === 'fuel' && !UPG.radio) { T.f = 'mods'; saveSoon(); }   // v1.31.94 r8: the radio comes before the refuel now (a save left at 'fuel' with no radio fitted goes back to fit it)
   TUTF.t += dt; if (TUTF.t < 0.25) return; const step = TUTF.t; TUTF.t = 0; let G = tutFlyGeo(), f = T.f, moved = false;
   if (f !== 'stop') TUTF.still = 0;
   for (let i = 0; i < 9; i++) { if (!tutFlyDone(f, G)) break; const n = TUT_FLY.indexOf(f) + 1; if (n >= TUT_FLY.length) { tutSet('supplies'); return; } f = TUT_FLY[n]; moved = true; if (f === 'stop') TUTF.still = 0; }
@@ -14909,7 +14910,7 @@ function tutFlyTick(dt) {
   if (/^Pete: /.test(line) && line !== TUTF.pl) { TUTF.pl = line; if (UPG.radio && ENG.master) { sfx('static'); say('RADIO - PETE: "' + line.slice(6).toUpperCase() + '"'); } }   // v1.31.53 each circuit call comes over the radio too (the message screen)
   if (line !== TUTF.msg && (moved || f === 'start' || f === 'land' || f === 'down' || TUTF.hint <= 0)) { TUTF.msg = line; TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, f === 'land' || f === 'start' ? 6 : 8); }
   else if (TUTF.hint <= 0) { TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, 7); TUTF.msg = line; } }
-function tutFlyNext() { const T = STORY.said.tut; if (!T || T.s !== 'fly') return false; const n = TUT_FLY.indexOf(T.f || 'walk') + 1; if (n >= TUT_FLY.length) tutSet('supplies'); else { T.f = TUT_FLY[n]; TUTF.msg = ''; TUTF.hint = 0; TUTF.still = 0; saveSoon(); tutCue(tutLine(), 7); } return true; }
+function tutFlyNext() { const T = STORY.said.tut; if (!T || T.s !== 'fly') return false; if (T.f === 'mods' && !UPG.radio) tutRadioSkip(); const n = TUT_FLY.indexOf(T.f || 'walk') + 1; if (n >= TUT_FLY.length) tutSet('supplies'); else { T.f = TUT_FLY[n]; TUTF.msg = ''; TUTF.hint = 0; TUTF.still = 0; saveSoon(); tutCue(tutLine(), 7); } return true; }
 function tutMenu(r) {   // menu actions: SHOW OBJECTIVE, REPLAY TUTORIAL, SKIP TUTORIAL
   if (r === 'tut:next') { if (!tutFlyNext()) tutSkipStep(); return; }
   if (r === 'tut:obj') { if (tutOn()) tutCue(tutLine(), 12); else say(STORY.on ? 'NO TUTORIAL RUNNING - REPLAY IT FROM THIS PAGE' : 'THE TUTORIAL IS PART OF A STORY GAME'); return; }
@@ -15587,7 +15588,7 @@ const CRAD = { g: null, lamp: null, sub: null, sx: null, st: null, L: null, i: -
   const sm = new THREE.Mesh(new THREE.PlaneGeometry(1, 300 / 1024), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); sm.visible = false; sm.renderOrder = 998; sm.frustumCulled = false; sm.userData.noBatch = true; scene.add(sm);
   Object.assign(CRAD, { g: G, lamp: lm, sub: sm, sx: c.getContext('2d'), st: t }); })();
 const CRAD_L = () => [['PETE', '(static) ... Cabin, this is Pete. That you, ' + tutName() + '? Welcome back. I\'m sorry it\'s for this. Your dad would have been glad you came.'],   // v1.31.51 round 3 (Neil): what Pete says
-  ['PETE', 'The Cub is on the pad, and she\'s yours now. Refuel her and fly over to Dry Fork: I\'ve put your gear together at Irma\'s store.'],
+  ['PETE', 'The Cub is on the pad, and she\'s yours now. Fix her up, fit the radio, then refuel her and fly over to Dry Fork: I\'ve put your gear together at Irma\'s store.'],
   ['PETE', 'First, give her a daily: walk round and look her over. Anything that needs fixing, the tools are in the hangar. Use whatever you need.'],
   ['PETE', 'There\'s a COM radio for the Cub on the hangar bench, too. Bolt it into her panel so I can talk to you in the air - I\'ll help you down when you land.'],   // v1.31.61 round 4: Pete's call covers the radio install
   ['PETE', 'And if you\'re rusty, there\'s an old guide book of your dad\'s lying about the cabin. On the bookshelf, I think. Have a look through it.'],

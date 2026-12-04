@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.94 – Round 8: the tutorial fits the radio before the refuel
+
+Neil (r8 tutorial 3): "Re-order the radio install after fixing the Cub, then refuel." No story restart; no new save keys.
+
+- The Cub steps are now: walkaround, fix, fit the radio (Pete's free one from the hangar bench), refuel, then climb in. The chapter goals keep their letters (G, the radio, now comes before F, the refuel).
+- A save left at the old refuel step with no radio fitted goes back to the radio step; skipping the radio step with the skip key now fits it as the natural advance does.
+- Pete's line at the airstrip: "Fix her up, fit the radio, then refuel her and fly over to Dry Fork".
+
 ## v1.31.93 – Round 8: the flap lever is easy to find and grab (tutorial target 17 cm wide, the grab zone 16 cm, working the lever counts)
 
 Neil (r8 tutorial 1): "It's hard to point at the flaps lever and progress the tutorial." No story restart; no new save keys.
