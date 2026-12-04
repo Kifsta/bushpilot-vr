@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.91 – Story: Walt's trail, $40,000 – Bill's sighting, the Skywagon, and Dad's note
+
+Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (`STORY.said.r_w40`, `wsky`, `wskyD`, `wnote`).
+
+- **$40,000 chalked: Pete on the radio.** Trapper Bill, chasing a wounded elk up the north ice, saw cream and red in the trees off the north end of Walt's wands. "That's the Skywagon, kid."
+- **The Skywagon** (a Cessna 185, cream with a red stripe, wheels dug in, nose over, the door hanging open, a bent prop) appears off the shelf once that call has played. It sits at the north-east end of the shelf, 135 m off the centre line, because the ground off the very north end is a 45-degree wall; Bill's line still says "off the north end of the wands".
+- **Walking up to it** (within 30 m, on foot) finds it: journal, music swell, map pin. **Dad's note** is on the pilot's seat (VR grip or desktop E): wheels dug in, radio dead, walking for the prospector's camp, NNE down the drainage, "Should have called the kid." The goal says read the note, then follow his trail.
+- The map and the corkboard's "FOUND" card update with it. The Skywagon is hidden until Bill has been heard, so a player who lands on the shelf early finds nothing.
+- Act (pay multiplier) is left alone: finding Dad does not end the story bonus on jobs, so finding him before the note is paid can't slow the payments.
+
 ## v1.31.90 – Story: Walt's trail, $35,000 – Pete and the ski shelf (Act 2)
 
 Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (`STORY.said.r_w35`).
