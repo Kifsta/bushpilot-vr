@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.102 – Round 9 (1, 2): the cabin radio's subtitle sits on the radio; shooting near the fox ends the step
+
+Neil: "move the text box from the cabin radio closer to the radio (on top of it) and make the box slightly smaller" and "after shooting near the fox the next objective should be to return to Irma". No story restart; no new save keys.
+
+- **Cabin subtitle (1):** the call's subtitle box now sits on top of the cabin radio (its bottom edge 10 cm above the set, centred on it; it was 60 cm up and 35 cm to the side) and is about 27 % smaller (width 0.4 x your distance, 0.55 to 2.2 m; was 0.55 x, 0.8 to 3 m). Still turns to face you.
+- **Fox (2):** the scare round was only checked on the tutorial's half-second tick, and a round that lands in the dirt beside the fox is gone within a frame or two, so a good "shoot beside it" shot was usually never seen (and you just got "Missed"). The tutorial now sees every round when it lands: a round whose path passed within 3 m of the fox (was 1.1 m, in flight only) scares it. The objective, the goal card and the marker now read "Return to Irma" (walk back to her at the store; in the headset, wave). The "Missed" hint waits for the round to land and now says to aim at the glowing spot in the dirt beside the fox (it said "hold on its shoulder").
+- QA: `q40` gains a near-miss, a far-miss and the objective / marker checks.
+
 ## v1.31.101 – Pete has a voice: every radio line recorded, played through a radio
 
 Neil: "Go with Bill. Can you add all his lines and add some radio static over the top?" No story restart; no new save keys.

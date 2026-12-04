@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.101';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.102';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -9072,7 +9072,7 @@ function impact(h) {
 function rflBullets(dt) {
   for (let i = RFL.bullets.length - 1; i >= 0; i--) { const b = RFL.bullets[i]; let rem = dt, done = false;
     while (rem > 1e-7 && !done) { const h = Math.min(BH, rem); rem -= h; _bp.copy(b.p); bulletStep(b.p, b.v, h); b.t += h; const hit = hitSegment(_bp, b.p); if (hit) { impact(hit); b.hit = hit; done = true; } }
-    if (done || b.t > 2.5 || b.p.y < -300) { RFL.bullets.splice(i, 1); if (RFL.log) RFL.log.push(b); } }
+    if (done || b.t > 2.5 || b.p.y < -300) { RFL.bullets.splice(i, 1); if (RFL.log) RFL.log.push(b); tutBulletEnd(b); } }   // v1.31.102 r9 (2) the tutorial sees every round when it lands
 }
 // ---- holding it: desktop (hip / aim down the sights), VR (grip hand, forend hand, virtual stock), slung on your back ----
 const CHEEK = GV3(0, 0, 0).subVectors(RF.grip, EYE_R);   // the grip hand from the sighting eye with the butt in the shoulder (rifle space)
@@ -14914,7 +14914,7 @@ function tutAckTick(dt) {   // VR: the UI pointer on the OK button, the trigger 
   if ((hov >= 0) !== (TUT.ackH >= 0)) { TUT.ackH = hov; TUT.ackDw = 0; tutCueDraw(); } if (hov >= 0 && prs) tutAck(); }   // v1.31.59 (round 4) the trigger on OK only: no dwell
 const TUT_GOAL = { A: 'Read Pete\'s letter, then drive to the airstrip cabin.', B: 'Go through the cabin and see what Dad left behind.', C: 'Answer the radio.', D: 'Find Dad\'s old Field Guide on the bookshelf.',
   E: 'Check the Cub over and fix anything that\'s damaged.', F: 'Refuel the Cub.', G: 'Fit the radio to the Cub.', H: 'Start the engine using the clipboard checklist.', I: 'Fly a circuit with a touch-and-go at Home, then fly to Dry Fork, land and shut down.',
-  J: 'Get your pack from Irma.', K: 'Scare the fox off Irma\'s property: shoot to scare it, not to kill.', L: 'Report back to Irma.', M: 'Take Dad\'s box to the cabin and open it.', N: 'Pick your first job from the job board.' };   // v1.31.51 one goal a chapter (Neil's round 3 list); O (Pete's last call) has none
+  J: 'Get your pack from Irma.', K: 'Scare the fox off Irma\'s property: shoot to scare it, not to kill.', L: 'Return to Irma.', M: 'Take Dad\'s box to the cabin and open it.', N: 'Pick your first job from the job board.' };   // v1.31.51 one goal a chapter (Neil's round 3 list); O (Pete's last call) has none
 function tutChap() { const s = tutS(); if (!s) return '';
   if (s === 'letter' || s === 'drive') return 'A'; if (s === 'cabin') return 'B'; if (s === 'pete') return 'C'; if (s === 'gbook') return 'D';
   if (s === 'fly') { const f = STORY.said.tut.f || 'check'; return f === 'check' || f === 'fix' ? 'E' : f === 'fuel' ? 'F' : f === 'mods' ? 'G' : (f === 'walk' || f === 'clip' || f === 'start' || f === 'roll' || f === 'lift') ? 'H' : 'I'; }
@@ -15403,7 +15403,7 @@ const TUT_TB = { lx: 4.6, lz: -3.5, top: 0.8, wx: 0, wy: 0, wz: 0 };   // R7 bes
 function dfL(lx, ly, lz) { const o = DFSTORE.o, c = Math.cos(o.a), s = Math.sin(o.a); return GV3(o.x + lx * c + lz * s, o.y + ly, o.z - lx * s + lz * c); }
 { const w = dfL(TUT_TB.lx, 0.1 + TUT_TB.top, TUT_TB.lz); TUT_TB.wx = w.x; TUT_TB.wy = w.y; TUT_TB.wz = w.z; }
 // ---- the site: the goat, the fox, the eagle's circle (east of the strip, on open ground) ----
-const TUTA = { site: null, goat: null, tab: null, on: false, fox: null, eag: null, orig: null, B: null, fled: 0, rel: 0, spd: 0, lx: 0, lz: 0, hit: 0, shots: 0, wait: 0, ens: 0, rushT: 0, runT: 0, tw: 0 };
+const TUTA = { missT: 0, site: null, goat: null, tab: null, on: false, fox: null, eag: null, orig: null, B: null, fled: 0, rel: 0, spd: 0, lx: 0, lz: 0, hit: 0, shots: 0, wait: 0, ens: 0, rushT: 0, runT: 0, tw: 0 };
 function tutSite() {
   if (TUTA.site) return TUTA.site; const H = DFSTORE.o;
   for (const d of [170, 200, 150, 230, 130, 260]) for (const b of [90, 105, 75, 120, 60, 135]) { const r = b * Math.PI / 180, x = H.x + Math.sin(r) * d + 40, z = H.z - Math.cos(r) * d;
@@ -15550,7 +15550,7 @@ function tutLine2(s) {
     if (RFL.tube < 1 && !RFL.ch) return v ? 'Load it: press B on the rifle hand (or rounds from the belt pouch into the side gate).' : 'Load it: Z puts a round through the gate.';   // v1.31.53 B loads + chambers one round in the tutorial
     if (!RFL.ch || !RFL.cocked) return v ? 'Work the lever down and back up to chamber a round.' : 'Work the lever (X) to chamber a round.';
     return 'Shoot to SCARE, not to kill: put the sights on the glowing spot in the dirt beside the fox and squeeze. The bang sends it running, unhurt.'; }
-  if (s === 'return') return renderer.xr.isPresenting ? 'Wave at Irma.' : 'Walk up to Irma.';
+  if (s === 'return') return renderer.xr.isPresenting ? 'Return to Irma: walk back to her at the store and wave.' : 'Return to Irma: walk back to her at the store.';   // v1.31.102 r9 (2) the objective after the fox is 'return to Irma'
   if (s === 'package') return tutPkgLine(); if (s === 'tour') return tutTourLine();
   if (s === 'radio') return mode !== 'plane' ? 'Back to the Cub: the new radio is blinking.' : 'The radio lamp is blinking: switch the master on and answer the call.';
   if (s === 'home') return 'Fly home. Dad\'s box is on the back seat.';
@@ -15610,18 +15610,21 @@ function tutTick2(dt, s) {
     else if (s === 'sneak') { const Wd = tutWoods(); if (Wd) tutTrailTick(Wd); const dO = Wd ? hyp(TUT._p.x - Wd.O.x, TUT._p.z - Wd.O.z) : 1e9; if ((dO < 4.5 || d < 22) && (f.W.st === 'graze')) { tutCue(tutLine2('fox'), 8); tutSet('fox'); } else if (d < 70 && TUTA.spd > 2.3 && (TUT.rt = (TUT.rt || 0) + dt) > 6) { TUT.rt = 0; tutCue('Easy: crouch and slow down, or it will bolt.', 6); } }
     if (s === 'sneak' || s === 'fox') { if (CMP.seen.red_fox) { sfx('ping'); tutSet('rifle'); TUT.txt = ''; tutCue('Spotted: a red fox, at Clover (in the compendium now too). Irma wants it scared off, not killed: take the rifle and put a shot in the dirt beside it.', 9); } else tutSpotAssist(f, 'R', 45, dt); }
     if (s === 'rifle') {
-      if (HUNT.shots !== TUTA.shots) { const n = HUNT.shots - TUTA.shots; TUTA.shots = HUNT.shots; if (n > 0 && !tutFoxShot(f)) tutCue('Missed. Breathe out, hold on its shoulder, squeeze.', 5); }
-      for (const b of RFL.bullets) { if (b.tf) continue; if (tutSegNear(b.o, b.p, f.mesh.position, 1.1)) { b.tf = 1; tutFoxHit(f); break; } }
+      if (HUNT.shots !== TUTA.shots) { const n = HUNT.shots - TUTA.shots; TUTA.shots = HUNT.shots; if (n > 0 && !tutFoxShot(f)) TUTA.missT = 2.2; }   // v1.31.102 r9 (2) the 'missed' cue waits for the round to land: one that passes within 3 m of the fox scares it instead
+      if (TUTA.missT > 0 && (TUTA.missT -= dt) <= 0 && !TUTA.fled) tutCue('Missed. Aim at the glowing spot in the dirt beside the fox, breathe out, squeeze.', 5);
+      for (const b of RFL.bullets) { if (b.tf) continue; if (tutSegNear(b.o, b.p, f.mesh.position, 3)) { b.tf = 1; tutFoxHit(f); break; } }
       if (TUT.t2 === 0 && s === 'rifle') { const l = tutLine2('rifle'); if (l !== TUTF.msg) { TUTF.msg = l; tutCue(l, 7); } } } }
   else if (s === 'log' || s === 'guide') { if (TUTA.rel > 0 && (TUTA.rel -= dt) <= 0) tutAnimals(false); }
   else if (TUT_SEQ.indexOf(s) >= TUT_SEQ.indexOf('return')) tutTick3(dt, s); }
 function tutSegNear(a, b, P, r) { const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, L2 = abx * abx + aby * aby + abz * abz; let t = L2 > 1e-6 ? ((P.x - a.x) * abx + (P.y + 0.3 - a.y) * aby + (P.z - a.z) * abz) / L2 : 0; t = Math.max(0, Math.min(1, t));
   return hyp(a.x + abx * t - P.x, a.y + aby * t - (P.y + 0.3), a.z + abz * t - P.z) < r; }
+function tutBulletEnd(b) {   // v1.31.102 r9 (2) a round that landed in the dirt beside the fox (it is gone within a frame or two: the 0.5 s tutorial tick never saw it) scares it: its whole path passed within 3 m
+  if (b.tf || !b.o || tutS() !== 'rifle' || !TUTA.fox || !TUTA.fox.mesh || TUTA.fled) return; if (tutSegNear(b.o, b.p, TUTA.fox.mesh.position, 3)) { b.tf = 1; tutFoxHit(TUTA.fox); } }
 function tutFoxShot(f) {   // at the moment of the shot: was the rifle on it (within 2.6 degrees)?
   if (!RFL.g) return false; RFL.g.getWorldQuaternion(_rq); const D = GV3(0, 0, -1).applyQuaternion(_rq), o = RFL.g.getWorldPosition(GV3(0, 0, 0)), P = f.mesh.getWorldPosition(GV3(0, 0, 0)); P.y += 0.3;
   const dx = P.x - o.x, dy = P.y - o.y, dz = P.z - o.z, L = hyp(dx, dy, dz); if (L > 1 && (dx * D.x + dy * D.y + dz * D.z) / L > 0.999) { tutFoxHit(f); return true; } return false; }
 function tutFoxHit(f) { if (tutS() !== 'rifle') return; const W = f.W; W.st = 'flee'; W.t = 0; TUTA.fled = 1; TUTA.fledT = 0; camera.getWorldPosition(TUT._p); W.hdg = Math.atan2(f.mesh.position.x - TUT._p.x, f.mesh.position.z - TUT._p.z); W.v = W.B.rn; TUTA.runT = 9;
-  sfx('ping'); tutCue('The fox bolts for the brush, unhurt and wiser.', 7); tutSet('return'); }
+  sfx('ping'); tutCue('The fox bolts for the brush, unhurt and wiser. Now return to Irma.', 8); tutSet('return'); }
 
 // ---- v1.31.34 BUILD THREE: return (reward), package, radio, home, tour, close ----
 const TUT_JOB = 'IRMA\'S PARCEL', TUT_PAY = 110, TUT_CASH = 120;
@@ -15786,7 +15789,7 @@ function cradSub(txt, who) {   // v1.31.81 who: the speaker's name on top (the W
   let L = wrap(); while (L.length > 3 && fs > 36) { fs -= 4; x.font = fs + 'px sans-serif'; L = wrap(); } L.forEach((l, i) => x.fillText(l, 30, 64 + i * (fs + 10))); CRAD.st.needsUpdate = true; CRAD.sub.visible = true; }
 function cradTick(dt) {   // the call: one line at a time, the lamp blinking, Pete's voice burble, the subtitle over the set
   if (!CRAD.on) return; const lit = Math.floor(performance.now() / 380) & 1; CRAD.lamp.visible = !!lit;
-  camera.getWorldPosition(TUTO._c); CRAD.sub.position.set(CRAD.g.position.x - 0.35, CRAD.g.position.y + 0.6, CRAD.g.position.z); const sd = TUTO._c.distanceTo(CRAD.sub.position), sw = clamp(sd * 0.55, 0.8, 3); CRAD.sub.scale.set(sw, sw, 1); CRAD.sub.lookAt(TUTO._c);
+  camera.getWorldPosition(TUTO._c); CRAD.sub.position.set(CRAD.g.position.x, CRAD.g.position.y + 0.1, CRAD.g.position.z); const sd = TUTO._c.distanceTo(CRAD.sub.position), sw = clamp(sd * 0.4, 0.55, 2.2); CRAD.sub.scale.set(sw, sw, 1); CRAD.sub.position.y += sw * 0.1465; CRAD.sub.lookAt(TUTO._c);
   if ((CRAD.t -= dt) > 0) return; CRAD.i++; if (CRAD.i >= CRAD.L.length) { CRAD.on = false; CRAD.lamp.visible = false; cradSub(''); sfx('static'); if (tutS() === 'pete') { sfx('tick'); tutSet('gbook'); } else if (tutS() === 'jobcall') { sfx('tick'); tutSet('board'); } return; }
   const [w, tx] = CRAD.L[CRAD.i], vd = radWho(w) === 'PETE' ? voLine(tx, 'cab') : 0, d = vd ? Math.max(vd, 2.5) : clamp(1.4 + tx.length * 0.058, 2.5, 8); cradSub(tx, w); CRAD.t = d + (vd ? 0.7 : 1.1); if (!vd) radVoice(w, d); if (!CRAD.i) sfx('static'); }   // v1.31.101 Pete's clip sets the pace
 function cradMicW(o) { return CRAD.g.localToWorld(o.set(-0.055, 0.02, 0.2)); }   // v1.31.70 (r5 T1) the hand mic lying in front of the cabin set, world
@@ -15828,7 +15831,7 @@ function tutTargets(s) {
   else if (tutBoxTalkWait()) { if (TUTA.irma && !TUT2.talk.on) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma about the box' : 'Talk to Irma about the box', 80); } }
   else if (s === 'dadbox') { if (TUT2.bx === 'cubu') { const P = cgStrapPoints()[0][1]; tutAddV(P, 0.02, 0.1, renderer.xr.isPresenting ? 'Strap in the box: buckle the seat belt' : 'Strap in the box: /', 20); } else if (TUT2.bx === 'carry' && !tutHome() && !tutCubOpen()) { cdhP.rbg.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.2, 0.4, 'Open the cargo door: grab this handle', 300); } else if (TUT2.bx === 'carry' && !tutHome()) { plane.localToWorld(TUTO._d.copy(TUT_SEATB)); tutAddV(TUTO._d, 0.25, 0.4, 'Put it on the Cub\'s back seat', 300); } else if ((TUT2.bx === 'cub' && tutHome()) || TUT2.bx === 'irma' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') { TUT2.box.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.15, 0.4, 'Take Dad\'s box', 300); } else if (TUT2.bx === 'cub') { if (mode === 'plane') tutAdd(HANGAR.x, HANGAR.y + 6, HANGAR.z, 4, 'Home', 6000); } else if (TUT2.bx === 'carry') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300); tutAdd(TUT_BENCH[0], TUT_BENCH[1] + 0.12, TUT_BENCH[2], 0.35, 'Take it to the cabin bench', 30); } }
   else if (s === 'boxopen') { if (!h.bo) { TUT2.tab.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.1, 'Pull the red tab', 20); } else if (TUT2.open > 0.8) { if (!h.bt) { TUT2.bt.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the torch', 20); } if (!h.bkn) { TUT2.bkn.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the knife', 20); } } }
-  else if (s === 'return') { if (TUTA.irma && !TUTA.irma.f.hide) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma' : 'Walk up to Irma', 80); } if (s === 'supplies' && TUTA.tab.visible) tutAdd(TUT_TB.wx, TUT_TB.wy + 0.1, TUT_TB.wz, 0.8, 'Pack, knife, lunch', 40); }
+  else if (s === 'return') { if (TUTA.irma && !TUTA.irma.f.hide) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, 'Return to Irma', 400); } if (s === 'supplies' && TUTA.tab.visible) tutAdd(TUT_TB.wx, TUT_TB.wy + 0.1, TUT_TB.wz, 0.8, 'Pack, knife, lunch', 40); }
   else if (s === 'sneak') { const W = tutWoods(); if (W) { camera.getWorldPosition(TUTO._c); const dO = hyp(TUTO._c.x - W.O.x, TUTO._c.z - W.O.z); const wp = tutTrailWp(W), i = TUTA.tw; if (i < 2) tutAdd(wp[i].x, groundY(wp[i].x, wp[i].z) + 0.3, wp[i].z, 0.9, i ? 'Follow the trail' : 'Trail to the rocks', 400); else tutAdd(W.O.x, groundY(W.O.x, W.O.z) + 0.4, W.O.z, 1.2, 'Hide by the rocks', 400); } else { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 0.5, S.z, 1.6, 'Sneak to the marked spot', 400); } }   // v1.31.60 (round 4) the rocks at the end of the trail (and its start while you are far off)   // v1.31.53 a glow on the spot itself (it was a label only, 6 m up)   // v1.31.76 (r5 T6) one glow at a time: trail head, the bend, then the rocks (the hiding point)
   else if (s === 'rifle' && TUTA.fox && TUTA.fox.mesh && !TUTA.fled && RFL.place !== 'back' && (RFL.hand != null || RFL.place === 'desk')) { TUTA.fox.mesh.getWorldPosition(TUTO._d); camera.getWorldPosition(TUTO._c); { const dx = TUTO._d.x - TUTO._c.x, dz = TUTO._d.z - TUTO._c.z, L = Math.max(0.1, hyp(dx, dz)), x = TUTO._d.x - dz / L * 0.7, z = TUTO._d.z + dx / L * 0.7; tutAdd(x, groundY(x, z) + 0.08, z, 0.3, 'Aim here: the dirt, not the fox', 120); } }   // v1.31.60 (round 4) shoot to scare: the spot is in the dirt 0.7 m beside the fox (a round within 1.1 m sends it off, unhurt)   // v1.31.53 rifle out: a glow spot on the fox's shoulder (where to aim; the round only scares it)
   else if (s === 'package') { const j = tutJobFind(); if (j && j.st === 'offer') { const S = dlvS('DRYFORK'); tutAdd(S.board[0], groundY(S.board[0], S.board[1]) + 1.5, S.board[1], 0.8, 'Job board', 300); } else { const M = dlvS('MESA'); tutAdd(M.pad[0], groundY(M.pad[0], M.pad[1]) + 1, M.pad[1], 3, 'Yellow pad - Table Mesa', 6000); } }
