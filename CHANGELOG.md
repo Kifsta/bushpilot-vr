@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.87 – Story: Walt's trail, $25,000 and $30,000 – Irma's post cubby and Dad's letter, and Voss
+
+Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (`STORY.said.r_w25`, `r_w30`, `wlet`).
+
+- **$25,000 chalked: Irma, the Dry Fork post** (this one prefers the cabin radio, like Pete's $5,000 call; after about 4 minutes in the air it comes through on the Cub). She has a letter in her cubby in Walt's hand, left on her counter the morning he flew and never posted.
+- **The post cubby** sits on Irma's counter in the Dry Fork store (her new store spot). Walt's letter is in front of it once she has called: pick it up (VR grip, or desktop E). It says he was short on the note, a prospector wanted a cash drop past the north ice (full tanks and two cans), and "When I'm back I'm going to call you." No Gordon. It goes in the journal and on the corkboard card.
+- **$30,000: Eleanor Voss.** "This isn't about the note. Not only." She pushed Walt hard all summer, wishes she'd given him more time, and won't push you the way she pushed him.
+- The goal points you to the letter at Irma's while the next call is still to come.
+
 ## v1.31.86 – Story: Walt's trail, $10,000 to $20,000 – Mae, Dawson, Kowalski, and the Goat Bench dead end
 
 Neil (t416u Story, the Gordon-free storyboard). No story restart; no new save keys (the calls' own `STORY.said.r_w10` / `r_w15` / `r_w20`, and `wbench` for Goat Bench).
