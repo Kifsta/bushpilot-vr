@@ -3,6 +3,10 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.109 – Much darker nights (with the odd moonlit one), a pop-up when the log grows, and places count only when you go there or glass them
+
+Nights are properly dark now: the hemisphere fill, moon light, fog, sky dome, clouds and stars all drop together, with an occasional bright moonlit night (every 3rd to 5th night; the first story night is a bright one). The panel glow, cabin lamps, lanterns and torch are separate lights and are untouched, so the instruments stay readable. A small in-world card (a head-locked canvas, VR and desktop) appears when the compendium gains an animal or a place, and hides while the binoculars are up. Places (landmarks) are added only when you walk up to one, fly its overflight trigger, or hold the binoculars on it with a clear line for about a second. No story restart; no new save keys (reuses `DISC.found`).
+
 ## v1.31.108 – The rifle is rebuilt from Neil's 1892 carbine photo
 
 Neil picked the reference image for the Winchester (the three-quarter, walnut and blued steel 1892 carbine): the old blocky model is replaced. No story restart; no new save keys; the hold frames (`rifle`, `rifleSup`, `rlev`) are unchanged.

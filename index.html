@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.108';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.109';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -4741,7 +4741,7 @@ function updateMap() {   // after the plane pose is set (grips ride the cockpit)
 mapStow('clip');
 
 // ================= v0.13 sky: sun, stars + moon, cockpit panel glow, landing light (v0.45: a fixed time of day - Settings > TIME OF DAY) =================
-const DAY = { h: GFX.tod };
+const DAY = { h: GFX.tod, n: 1, hp: -1, mk: 1, mn: -99 };   // v1.31.109 n: nights counted in free play (story: from the game hours), mk: how bright this night's moon is
 const _skc = new THREE.Color();   // v1.07 the sky / light colours live in GRADE
 const SUN_LOW = new THREE.Color(0xffa060), MOON_C = new THREE.Color(0x9fb3ff);
 const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
@@ -4854,7 +4854,13 @@ gearTog.rotation.x = 0.5;   // (down: as the landing light sits off)
 function gearSet(dn) { if (UPG.gk !== 'floats') return; ac.gdn = dn === undefined ? !ac.gdn : dn; sfx('click'); say(ac.gdn ? 'WHEELS DOWN - FOR LAND (NEVER ON THE WATER)' : 'WHEELS UP - FOR THE WATER (NEVER ON LAND)'); saveSoon(); }
 function dayAngle(h) { return h >= 6 && h <= 19 ? (h - 6) / 13 * Math.PI : Math.PI * (1 + (((h - 19) % 24 + 24) % 24) / 11); }   // v0.96 13 h of day (0..pi), 11 h of night (pi..2 pi): no jump at midnight
 function dayClock(h = DAY.h) { const m = Math.floor(((h % 24) + 24) % 24 * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
-const NIGHT_DK = 0.3;   // v1.12.0 how much darker a full night is (the sky light + moonlight)
+const NIGHT_DK = 0.3;   // v1.12.0 how much darker a full night is (the sky light + moonlight). v1.31.109: kept for reference; nights now run on moonK (below)
+// v1.31.109 (Neil) much darker nights, with the odd bright one. Each night (noon to noon) has its own moon 0..1: the first night of a story is a bright one (an easy first night flight),
+// then about one night in five is moonlit (1), one in eight half lit (0.4), the rest are dark (0.04-0.16). Nothing is saved: the night's number comes from the story's game hours
+// (STORY.gh), or in free play from the noons passed this session. A dark night: sky light x0.14, moonlight x0.12, darker horizon + cloud glow, brighter stars; a bright one: sky light
+// x0.72, moonlight x1.0 (a little brighter than the v1.12 night). The panel glow, the map light, the landing light, the torch, lanterns and the cabin lamps are separate lights and are untouched.
+function moonK(n) { if (n <= 0 && STORY.on) return 1; const u = ((n * 0.618034 + 0.05) % 1 + 1) % 1; return u > 0.82 ? 1 : u > 0.68 ? 0.4 : 0.04 + 0.12 * u / 0.68; }   // (a golden-ratio walk: moonlit nights fall every 3-5 nights, never in a run)
+function nightNo() { return STORY.on ? Math.floor((STORY.gh + 8.25 - 12) / 24) : DAY.n; }
 const CLDC = { m: null, c: null, e: null, fm: null, fc: null, fe: null, um: null, u: null };   // v1.14.3 cached material colours (see frTick / wxTick)
 function cldC() { const m = CLOUDS.im.material; if (CLDC.m !== m) { CLDC.m = m; CLDC.c = m.color; CLDC.e = m.emissive; } return CLDC; }
 function updateDay(dt) {   // sun / sky / fog colour from the time of day, plus the two dynamic lights
@@ -4862,20 +4868,24 @@ function updateDay(dt) {   // sun / sky / fog colour from the time of day, plus 
   if (dt > 0) { SWAY.t.value = (SWAY.t.value + Math.min(dt, 0.1)) % 2400;   // v1.07.2 the breeze
     const W = WX.E || WX.P, on = GFX.wx > 0, f = on ? (FR.f || 0) : 0, w = on && W ? clamp(W.grey * 0.7 + clamp(W.rain + f, 0, 1) * 0.6 + f * 0.5, 0, 1) : 0;   // v1.08 no wind in the sim: overcast / rain / fronts stand in for it (the same rule the life used)
     SWAY.w += (w - SWAY.w) * Math.min(1, dt * 0.4); SWAY.k.value = 1 + 1.6 * SWAY.w; }   // the trees lean harder in a front; calm = the v1.07.2 sway   // v0.96 the clock runs: a whole day + night in GFX.dayl real minutes
+  if (DAY.hp >= 0 && DAY.hp < 12 && DAY.h >= 12 && DAY.h - DAY.hp < 12) DAY.n++;   // v1.31.109 a noon passed: the next night
+  DAY.hp = DAY.h; { const n = nightNo(); if (n !== DAY.mn) { DAY.mn = n; DAY.mk = moonK(n); } }
   const a = dayAngle(DAY.h), el = Math.sin(a);    // sunrise 06:00 east, sunset 19:00 west
   sunDir.set(Math.cos(a), Math.max(el, -1), 0.35).normalize();
   TOD.day = clamp((el + 0.05) / 0.25, 0, 1); TOD.night = 1 - clamp((el + 0.25) / 0.2, 0, 1); TOD.dusk = DAY.h > 12 ? (1 - TOD.day) * (1 - TOD.night) + TOD.night * 0.3 : 0;
-  grLerp(el, 1, _skc); scene.background.copy(_skc); scene.fog.color.copy(_skc);   // v1.07 the colour script (GRADE)
-  grLerp(el, 2, SKYD.z); SKYD.k = 0.62 * (1 - TOD.day) * (1 - TOD.night) + 0.1 * TOD.day; SKYD.u.uS.value.copy(sunDir);   // v0.96 the dome
+  const nDk = TOD.night * (1 - DAY.mk);   // v1.31.109 how much darker than a moonlit night this one is, 0..1
+  grLerp(el, 1, _skc); _skc.multiplyScalar(1 - 0.6 * nDk); scene.background.copy(_skc); scene.fog.color.copy(_skc);   // v1.07 the colour script (GRADE)
+  grLerp(el, 2, SKYD.z); SKYD.z.multiplyScalar(1 - 0.5 * nDk); SKYD.k = 0.62 * (1 - TOD.day) * (1 - TOD.night) + 0.1 * TOD.day; SKYD.u.uS.value.copy(sunDir);   // v0.96 the dome
   camera.getWorldPosition(SKYD.m.position);
-  hemi.intensity = grLerp(el, 5) * (1 - NIGHT_DK * TOD.night);   /* v1.12.0 darker nights */ grLerp(el, 3, hemi.color); grLerp(el, 4, hemi.groundColor);
+  hemi.intensity = grLerp(el, 5) * (1 - (0.86 - 0.58 * DAY.mk) * TOD.night);   /* v1.12.0 darker nights; v1.31.109 by the night's moon */ grLerp(el, 3, hemi.color); grLerp(el, 4, hemi.groundColor);
   if (el > -0.05) { grLerp(el, 6, sun.color); sun.intensity = grLerp(el, 7) * clamp((el + 0.05) / 0.05, 0, 1); sun.position.copy(sunDir).multiplyScalar(500); }
-  if (el <= -0.05 || sun.intensity < 0.45 * (1 - NIGHT_DK) * TOD.night) { moonDir.set(-sunDir.x, 0.15 - 0.85 * sunDir.y, -0.35).normalize(); sun.color.copy(MOON_C); sun.intensity = 0.45 * (1 - NIGHT_DK) * TOD.night; sun.position.copy(moonDir).multiplyScalar(500); }   // v1.07 a little more moonlight
-  { const C = cldC(); grLerp(el, 8, C.c); grLerp(el, 9, C.e); }
+  const moonI = 0.45 * (0.12 + 0.88 * DAY.mk) * TOD.night;   // v1.31.109
+  if (el <= -0.05 || sun.intensity < moonI) { moonDir.set(-sunDir.x, 0.15 - 0.85 * sunDir.y, -0.35).normalize(); sun.color.copy(MOON_C); sun.intensity = moonI; sun.position.copy(moonDir).multiplyScalar(500); }   // v1.07 a little more moonlight
+  { const C = cldC(); grLerp(el, 8, C.c); grLerp(el, 9, C.e); if (nDk > 0) { C.c.multiplyScalar(1 - 0.4 * nDk); C.e.multiplyScalar(1 - 0.75 * nDk); } }
   camera.getWorldPosition(_a);
   stars.visible = moon.visible = TOD.night > 0.02;
-  if (stars.visible) { stars.position.copy(_a); stars.rotation.y = DAY.h / 24 * 6.283; stars.material.opacity = TOD.night;   // v0.96 the sky turns through the night
-    moonDir.set(-sunDir.x, 0.12 - 0.85 * sunDir.y, -0.5).normalize(); moon.position.copy(_a).addScaledVector(moonDir, 6500); moon.lookAt(_a); moon.material.opacity = TOD.night; }   // the moon rises opposite the sun
+  if (stars.visible) { stars.position.copy(_a); stars.rotation.y = DAY.h / 24 * 6.283; stars.material.opacity = TOD.night * (1 - 0.45 * DAY.mk);   // v0.96 the sky turns through the night (v1.31.109 the stars show best on a dark one)
+    moonDir.set(-sunDir.x, 0.12 - 0.85 * sunDir.y, -0.5).normalize(); moon.position.copy(_a).addScaledVector(moonDir, 6500); moon.lookAt(_a); moon.material.opacity = TOD.night * (0.3 + 0.7 * DAY.mk); }   // the moon rises opposite the sun (v1.31.109 a dim thin moon on a dark night)
   SUND.d.visible = SUND.h.visible = el > -0.08;   // v0.96 the sun disc + a soft halo (orange when low)
   skyFx(el);
   if (SUND.d.visible) { const lo = clamp(el / 0.35, 0, 1), f = clamp((el + 0.08) / 0.1, 0, 1); SUND.d.position.copy(_a).addScaledVector(sunDir, 6500); SUND.d.lookAt(_a); SUND.h.position.copy(SUND.d.position); SUND.h.quaternion.copy(SUND.d.quaternion);
@@ -9646,16 +9656,20 @@ function binoSpot() {   // what's in the middle of the view: deer (count + range
   for (const a of DEER.list) if (a.state !== 'gone' && a.cd < DEER.FAR) look(a.x, a.y + 0.9, a.z, { deer: a });
   for (const S of DLV_STRIPS) look(S.x, groundY(S.x, S.z) + 2, S.z, { S });
   emgBino(look); msBino(look);   // v0.58 an overdue party; v1.27.0 board SAR
+  if (STORY.on) for (const id in DISC.reg) { const R = DISC.reg[id]; if (!DISC.found[id] && isFinite(R.x)) look(R.x, groundY(R.x, R.z) + 15, R.z, { lm: R }); }   // v1.31.109 an unfound place in the middle of the view
   const jLook = (x, y, z, f) => { const dx = x - _bv.x, dy = y - _bv.y, dz = z - _bv.z, L = hyp(dx, dy, dz); if (L < 1.5 || L > 4000) return; const a = Math.acos(clamp((dx * _bd.x + dy * _bd.y + dz * _bd.z) / L, -1, 1)); if (a < ba) { ba = a; best = [f, L]; } };
   if (JAY.perch && JAY.perch.visible) { JAY.perch.getWorldPosition(JAY._p); jLook(JAY._p.x, JAY._p.y + 0.15, JAY._p.z, { jay: 'perch' }); }
   if (JAY.fly && JAY.fly.visible) { JAY.fly.getWorldPosition(JAY._p); jLook(JAY._p.x, JAY._p.y, JAY._p.z, { jay: 'fly' }); }
   for (const a of LAWN.items) if (a.mesh) { a.mesh.getWorldPosition(LAWN._p); jLook(LAWN._p.x, LAWN._p.y + a.spotY, LAWN._p.z, { wild: a }); }
-  if (!best) { BINO.last = ''; return; }
+  if (!best) { BINO.last = ''; CMP.lmN = 0; return; }
   const [f, L] = best, rng = L < 1000 ? Math.round(L / 10) * 10 + ' M' : (L / 1000).toFixed(1) + ' KM';
-  let t, key;
+  let t, key; if (!f.lm) CMP.lmN = 0;
   if (f.sar) { emgSpot(f.sar, 'BINOCULARS, ' + rng); BINO.last = 'sar'; return; }   // v0.58
   if (f.msSar) { msSpot(f.msSar, 'BINOCULARS, ' + rng); BINO.last = 'mssar'; return; }   // v1.27.0
-  if (f.jay) { key = 'jay' + f.jay; t = 'BINOCULARS: A STELLER\'S JAY' + (f.jay === 'fly' ? ', IN FLIGHT' : ', PERCHED') + ' - ' + rng; if (typeof jaySpotted === 'function') jaySpotted(); }
+  if (f.lm) { const R = f.lm, ok = (renderer.xr.isPresenting || !CMP.vrOnly) && cmpLos(_bv, _cmP.set(R.x, groundY(R.x, R.z) + 15, R.z));   // v1.31.109 a place goes on your map when you hold the binoculars on it (about 1.2 s, a clear line, VR) or fly / walk up to it; nothing else adds one
+    CMP.lmN = ok ? (CMP.lmI === R.id ? CMP.lmN + 1 : 1) : 0; CMP.lmI = R.id; key = 'l' + R.id + (ok ? CMP.lmN : 'x'); t = 'BINOCULARS: ' + String(R.name).toUpperCase() + ' - ' + rng + (ok ? ' - HOLD STEADY' : ' - NO CLEAR LINE');
+    if (CMP.lmN >= 3) { CMP.lmN = 0; CMP.how = 'B'; discoverLandmark(R.id); CMP.how = ''; BINO.last = key; return; } }
+  else if (f.jay) { key = 'jay' + f.jay; t = 'BINOCULARS: A STELLER\'S JAY' + (f.jay === 'fly' ? ', IN FLIGHT' : ', PERCHED') + ' - ' + rng; if (typeof jaySpotted === 'function') jaySpotted(); }
   else if (f.wild) { cmpBinoSee(f.wild); key = 'w' + f.wild.id; t = 'BINOCULARS: A ' + f.wild.name + ' - ' + rng; }
   else if (f.deer) { const H = DEER_HERDS[f.deer.h], n = DEER.list.filter(a => a.h === f.deer.h && a.state !== 'gone' && a.state !== 'dead').length, st = DEER.list.some(a => a.h === f.deer.h && a.sp === 'stag' && a.state !== 'gone' && a.state !== 'dead');
     key = 'd' + f.deer.h + n; t = 'BINOCULARS: ' + (f.deer.state === 'dead' ? 'YOUR ' + DSP[f.deer.sp].name + ', DOWN' : n + ' DEER' + (st ? ' (A STAG)' : '') + (f.deer.state === 'flee' ? ', RUNNING' : f.deer.head < -1 ? ', GRAZING' : '')) + ' - ' + rng + ' - ' + H.name; }
@@ -11406,7 +11420,7 @@ const CMP = {
     osprey: ['Pandion haliaetus', 'The fish hawk: it hovers over a river or lake, then plunges feet-first and carries its catch head-first. Look for white under the wings, and a dark eye stripe. It nests on tall snags and poles by the water.'],
     golden_eagle: ['Aquila chrysaetos', 'A big dark-brown eagle with a golden nape, soaring on long, wide wings over open high country and cliffs. It hunts hares and marmots, and a pair reuses its cliff nest for years.']
   },
-  seen: {}, n: 0, ver: 0, cl: {}, SU: null, suL: false,
+  seen: {}, n: 0, ver: 0, cl: {}, SU: null, suL: false, how: '', lmN: 0, lmI: '',
   hold: new Float32Array(32), hit: [-1, -1], clock: 0, bI: -1, bT: -9, lock: -1, lockP: 0, q: [], tq: 0, first: false,
   RC: 45, RB: 200, HOLD: 1.0, TARGET: 0.052, vrOnly: true, ring: null,
   P0: 24   // the Field Guide's first wildlife page (0-based): the contents page + chapters 1-11 take its pages 0-23 (v1.31.43; it was 12)
@@ -11448,7 +11462,23 @@ function cmpSpot(rec, how, L) {
 function cmpToast() {   // one at a time, 3 s apart: a chime + a short line
   if (!CMP.q.length || CMP.clock < CMP.tq) return; const i = CMP.q.shift(), rec = LAWN.items[i]; CMP.tq = CMP.clock + 3;
   sfx('spot'); say('NEW SPECIES: ' + rec.name + ' (' + CMP.n + '/' + CMP.n0() + ')' + (CMP.first ? '' : ' - FIELD GUIDE, PAGE ' + (CMP.P0 + rec.i + 1))); CMP.first = true;
+  cmpBox('ADDED TO YOUR FIELD GUIDE', rec.name, 'SPECIES ' + CMP.n + ' / ' + CMP.n0() + '  -  PAGE ' + (CMP.P0 + rec.i + 1));
 }
+// v1.31.109 (Neil) a small text box in front of you (VR) when a species goes into the field guide, or a place onto the map: a card low and a little to the right of centre, on your head
+// like the tutorial's line, fading in, holding ~4.5 s, fading out; the next one waits its turn. One canvas, one quad, no new program. The wrist line and the chime stay as they were.
+const CBOX = { m: null, x: null, t: null, q: [], k: 0, hold: 0, on: false };
+{ const c = document.createElement('canvas'); c.width = 512; c.height = 150; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3 * 150 / 512), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+  m.position.set(0.17, -0.2, -0.8); m.renderOrder = 997; m.visible = false; m.frustumCulled = false; m.userData.noBatch = true; camera.add(m); CBOX.m = m; CBOX.x = c.getContext('2d'); CBOX.t = t; }
+function cmpBox(head, name, foot) { CBOX.q.push([head, name, foot]); if (CBOX.q.length > 4) CBOX.q.shift(); }
+function cmpBoxDraw(e) { const x = CBOX.x; x.clearRect(0, 0, 512, 150); x.fillStyle = 'rgba(18,14,8,0.82)'; x.beginPath(); x.roundRect(6, 6, 500, 138, 22); x.fill(); x.strokeStyle = 'rgba(255,214,120,0.9)'; x.lineWidth = 4; x.stroke();
+  x.textAlign = 'center'; x.fillStyle = '#e8c070'; x.font = 'bold 26px sans-serif'; x.fillText(e[0], 256, 42); x.fillStyle = '#fff4d8'; let f = 52; do x.font = 'bold ' + f + 'px sans-serif'; while (x.measureText(e[1]).width > 460 && --f > 22); x.fillText(e[1], 256, 92);
+  x.fillStyle = '#c8b890'; x.font = '24px sans-serif'; x.fillText(e[2], 256, 128); CBOX.t.needsUpdate = true; }
+function cmpBoxTick(dt) {
+  const m = CBOX.m; if (!CBOX.on) { if (!CBOX.q.length) return; cmpBoxDraw(CBOX.q.shift()); CBOX.on = true; CBOX.k = 0; CBOX.hold = 0; m.visible = true; }
+  if (BINO.on) { m.visible = false; return; }   // (the 7x view would show it off to the side: it waits until the binoculars are down)
+  m.visible = true; CBOX.hold += dt; const a = CBOX.hold < 0.35 ? CBOX.hold / 0.35 : CBOX.hold > 4.5 ? 1 - (CBOX.hold - 4.5) / 0.6 : 1; m.material.opacity = a < 0 ? 0 : a > 1 ? 1 : a; m.position.y = -0.2 + 0.02 * (1 - (a > 1 ? 1 : a));
+  if (CBOX.hold > 5.1) { CBOX.on = false; m.visible = false; m.material.opacity = 0; } }
 // ---- v1.31.4 the pointing gesture: the controller / finger ray only spots while you are POINTING ----
 // Tracked hands: the index finger straight (chord / path of its three bones >= 0.9) with the middle, ring and little fingers curled (<= 0.75); the thumb is ignored (out or tucked).
 // Controllers (the Quest point pose): the grip squeezed (the other three fingers closed) with the index finger OFF the trigger: not pressed and not resting on it (the capacitive
@@ -11592,7 +11622,7 @@ function cmpView(w, i, dt) {   // keep a viewer on species i (-1: none): visible
   const sn = CMP.seen[rec.id] ? 1 : 0; if (w.ri !== i || w.sn !== sn) cmpShow(w, rec);
   if (w.cur) { w.T.rotation.y += dt * 0.45; if (w.cur.mx) w.cur.mx.update(dt); w.k = Math.min(1, w.k + dt * 5); w.V.scale.setScalar(w.k); if (!w.V.visible) w.V.visible = true; } else if (w.V.visible) w.V.visible = false;
 }
-function cmpTick(dt) { CMP.clock += dt; cmpSpotTick(dt); cmpToast(); }
+function cmpTick(dt) { CMP.clock += dt; cmpSpotTick(dt); cmpToast(); cmpBoxTick(dt); }
 // ---- the fuel drums: home's is the v0.45 pump; one each by the job boards at the other three main strips ----
 function ecoDrum(p) { const G = new THREE.Group(), red = mat(0xb02a1c), dk = mat(0x2b2b2b);
   G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 12).translate(0, 0.44, 0), red)); for (const y of [0.29, 0.59]) G.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12).translate(0, y, 0), dk));
@@ -13904,6 +13934,7 @@ function fogSave() { return FOG.on ? FOG.m.toDataURL('image/png') : null; }
 function fogLoad(d) { FOG.mx.clearRect(0, 0, FOG.W, FOG.H); if (typeof d !== 'string' || !/^data:image\/png;base64,/.test(d)) { if (STORY.on) fogStart(); return; }
   const im = new Image(); im.onload = () => { FOG.mx.clearRect(0, 0, FOG.W, FOG.H); FOG.mx.drawImage(im, 0, 0, FOG.W, FOG.H); fogPct(); FOG.ver++; MAP.key = ''; }; im.onerror = () => { if (STORY.on) fogStart(); }; im.src = d; }
 onDiscover((id, R) => { if (isFinite(R.x) && isFinite(R.z)) fogReveal(R.x, R.z, 350); FOG.ver++; });
+onDiscover((id, R) => { if (id.startsWith('north_') || id === 'walt_camp' || id === 'walt_skywagon') return; cmpBox(CMP.how === 'B' ? 'SPOTTED WITH THE BINOCULARS' : 'PLACE FOUND - ON YOUR MAP', String(R.name || id), 'FOUND ' + DISC.n + (CMP.how === 'B' ? '' : ' (YOU WENT THERE)')); });   // v1.31.109 the text box (VR) for a place
 
 // ===================== v1.05 ACT 2: THE NORTH ICE - Walt's ski shelf, the wheel-skis, the search cache =====================
 // v1.31.84 Pete's $35,000 call on Walt's trail starts it: the only flat ice up there is a saddle Walt staked
