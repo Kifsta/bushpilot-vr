@@ -7,6 +7,7 @@ Everything else in v0.45 (the Cub, the cockpit, the valley, the towns) is built 
 
 ## Models (v0.53)
 - **Lever-action carbine** (`assets/winchester.glb`, Winchester 1892 style, low poly, 4,273 tris, one 1K colour map): generated for this project on 3D AI Studio (Prism 3.1 image-to-3D from a project-made reference image, then Smart Low Poly), then cut into body / lever / trigger parts by a script. Generated on the project's own paid plan: no third-party licence applies.
+- **Pete's radio voice** (`assets/vo/pete/*.mp3`, 93 clips): text-to-speech, voice "Bill", generated for this project on 3D AI Studio (generate_speech; outputs are cleared for commercial use), cut per line and re-encoded with ffmpeg. Generated on the project's own paid plan: no third-party licence applies.
 - **Deer and Stag** (`assets/animals/Deer.glb`, `Stag.glb`) are back, from the **Ultimate Animated Animals** pack by [Quaternius](https://quaternius.com/packs/ultimateanimatedanimals.html) (CC0).
 - The binoculars, rifle racks, ammo box and cartridges are built in code.
 

@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.100';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.101';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -13525,6 +13525,150 @@ function radVoice(who, dur) { SND.n.voice = (SND.n.voice || 0) + 1; if (!SND.ok)
   g.gain.linearRampToValueAtTime(0, t + dur); o.start(t); o.stop(t + dur + 0.05);
   const n = A.createBufferSource(), nb = A.createBiquadFilter(), ng = A.createGain(); n.buffer = SND.noise; nb.type = 'bandpass'; nb.frequency.value = 2400; nb.Q.value = 0.8; ng.gain.value = 0.035; n.connect(nb).connect(ng).connect(SND.fx); n.start(t, Math.random(), dur); }
 const radDur = t => Math.max(clamp(1.6 + t.length * 0.055, 2.6, 8), Math.ceil(wrapText('RADIO - E. VOSS (VALLEY CREDIT): ' + t, 22).length / 2) * 2.6 + 0.4);   // v1.16.0 never shorter than its wrist pages
+// ---- v1.31.101 PETE'S VOICE (Neil): every Pete radio line has a recorded clip (assets/vo/pete/*.mp3, voice "Bill" from 3D AI Studio, split per line) played through a radio chain
+// (300-3400 Hz band-pass, soft clip + compressor, a crackling static bed, a squelch click at each end), positional from the Cub's COM radio or the cabin set. The subtitle follows the clip.
+// A subtitle is matched to its clip by its text (the pilot's name and $ amounts folded out; lines with a $ or a day count have a spoken version without it). No clip / no audio: the old burble.
+// In memory only: no save keys. Clips go through the Effects bus (Master x Effects volume).
+const VO_BASE = 'assets/vo/pete/';
+const VO_PETE = [
+  ["c1a", ["cabin, this is pete. that you, {p}? welcome back. i'm sorry it's for this. your dad would have been glad you came."], 0, 5],
+  ["c1b", ["the cub is on the pad, and she's yours now. fix her up, fit the radio, then refuel her and fly over to dry fork: i've put your gear together at irma's store."], 0, 2],
+  ["c1c", ["first, give her a daily: walk round and look her over. anything that needs fixing, the tools are in the hangar. use whatever you need."], 0, 3],
+  ["c1d", ["there's a com radio for the cub on the hangar bench, too. bolt it into her panel so i can talk to you in the air - i'll help you down when you land."], 0, 2],
+  ["c1e", ["and if you're rusty, there's an old guide book of your dad's lying about the cabin. on the bookshelf, i think. have a look through it."], 0, 3],
+  ["c1f", ["i'll be on the radio. pete out."], 0, 2],
+  ["j1", ["cabin, this is pete again. you got his box open? good. those were meant for you."], 0, 4],
+  ["j2", ["you've seen the bank letter: forty thousand before the first snow, or they take the strip. if you want to keep the business, you need to start making money."], 0, 2],
+  ["j3", ["the job board is on the hangar wall. walk over, pick a job, and fly it. i'll be on the radio. pete out."], 0, 4],
+  ["tf1", ["cub, home. i see you up, {p}. nice and easy."], 0, 3],
+  ["tf2", ["first one circuit of home at three hundred feet, east side, and a touch-and-go on the strip. then dry fork, east, about four kilometres."], 0, 2],
+  ["tf3", ["don't worry about the landings: i'll talk you round and help you down, both times. home standing by."], 0, 2],
+  ["te1", ["cub, home. there you go, {p}. you've been shown the ropes."], 0, 3],
+  ["te2", ["now start earning back that money. the bank won't wait for the snow."], 0, 2],
+  ["te3", ["key the mic any time you want guidance. i'm always on. home out."], 0, 3],
+  ["th1", ["cub, home. how's the new radio, {p}? you just did the hard part of talking to me."], 0, 3],
+  ["th2", ["irma says she gave you your dad's box. take it up to the cabin and open it there. i packed it myself."], 0, 3],
+  ["th3", ["good. key the mic any time you want a word: i'll tell you what's owed and where to look next. home out."], 0, 3],
+  ["rc1", ["cub, home. read you five by five, {p}. she sounds sweet."], 0, 3],
+  ["rc2", ["brake off when you're ready to roll. i'll be listening the whole way."], 0, 2],
+  ["he1", ["home to walt's cub. that you up there, {p}?"], 0, 2],
+  ["he3", ["sounds like his old bird. fly the boards, kid - and read his logbook if you haven't. it's on the desk."], 0, 3],
+  ["pa1", ["mail plane says voss got a payment off you. first one on time since walt was your age."], 0, 2],
+  ["ha_a", ["halfway to the snow."], 0, 1],
+  ["ha_o", [], "^you still owe \\$\\{n\\}\\.$", 1],
+  ["ha_b1", ["you're ahead of where walt ever was."], 0, 1],
+  ["ha_b2", ["the lodge pays well, and medevac calls pay best."], 0, 1],
+  ["sn_a", ["first flakes on the ridge. the season's turned."], 0, 2],
+  ["sn_b", ["voss will be calling."], 0, 1],
+  ["sn_c", ["and the hangar's yours. walt would've liked that."], 0, 2],
+  ["as1", ["home to the cub. dawson says he saw you go down on the shelf. tell me you're on your skis."], 0, 3],
+  ["as3", ["then walt was right about that ice."], 0, 1],
+  ["as3a", ["walk it careful."], 0, 1],
+  ["as3b", ["now get the cache up there."], 0, 1],
+  ["ac1", ["cache is pitched? two cans up there is a whole extra search day. pour them in when you need them."], 0, 3],
+  ["ac2a", ["now walk off the north end of the shelf, kid. where bill saw the cream and red."], 0, 2],
+  ["ac2b", ["that's as far north as anybody's landed since walt. now we wait on word."], 0, 2],
+  ["w5_1", ["cabin, it's pete. i finally pulled your dad's fuel book. should have done it in september."], 0, 3],
+  ["w5_2", ["august twenty-eighth, first light. he filled the skywagon to the brim and signed out two extra cans. no job on the board. nothing in his log."], 0, 4],
+  ["w5_3", ["that's not a feed run to dry fork. he was short on the bank, kid. he took a cash job off the books, somewhere a long way out."], 0, 3],
+  ["w35_1", ["macrae, home. i've been up all night with walt's old chart tube."], 0, 2],
+  ["w35_2", ["there's a snow bench under the ridge on the north ice. walt staked it with orange wands. only flat ice up there. land it uphill, to the north, and shut down. the skis freeze in."], 0, 5],
+  ["w35_4", ["and nobody searches that ice without a cache. fuel, a tent, grub. i'll stack it on the pad. fly it up and leave it inside the wands."], 0, 4],
+  ["w35_3a", ["you've got the wheel-skis on. good."], 0, 2],
+  ["w35_3b", ["you've got the wheel-skis. have the crew fit them."], 0, 2],
+  ["w35_3c1", ["wheels won't do it. the ice eats wheels."], 0, 2],
+  ["w35_3c2", [], "^i'm putting in half on the wheel-skis - \\$\\{n\\} to you at the hangar catalog\\.$", 1],
+  ["w40_1", ["macrae, home. trapper bill has been on to the lodge, and the lodge has been on to me."], 0, 2],
+  ["w40_2", ["he was up on the north ice chasing a wounded elk. says there's cream and red in the trees off the north end of walt's wands. not rock, not snow."], 0, 3],
+  ["w40_3", ["cream and red, kid. that's the skywagon."], 0, 2],
+  ["w40_3a", ["you know the way. walk it."], 0, 2],
+  ["w40_3b", ["get the skis on, get up on that shelf, and walk the north end."], 0, 1],
+  ["ck_a", ["read you five by five, {p}. boards are full. fly safe."], 0, 3],
+  ["ck_b1", [], "^read you\\. day \\d+, snow's here, and you owe \\$\\{n\\}\\.$", 2],
+  ["ck_b2", [], "^read you\\. day \\d+, \\d+ days? to the snow, and you owe \\$\\{n\\}\\.$", 2],
+  ["ck_b3", ["read you. the note's paid. fly for fun for once."], 0, 3],
+  ["hi_1", ["you brought him home, kid."], 0, 1],
+  ["hi_1a", ["fly for fun for once."], 0, 1],
+  ["hi_1b", ["now go and finish that note."], 0, 1],
+  ["hi_2", ["bring his notes home. pin them on his corkboard in the hangar."], 0, 2],
+  ["hi_3", ["his camp, kid. read his notes on the log table."], 0, 2],
+  ["hi_4", ["he walked out. follow him - his note says the prospector's camp."], 0, 2],
+  ["hi_5", ["bill saw cream and red in the trees off the north end of the shelf. walk it, kid."], 0, 2],
+  ["hi_6", ["the cache is in. now we wait on word - keep chalking on his board, somebody always saw something."], 0, 2],
+  ["hi_7", ["the north ice - walt staked a ski shelf up there. orange wands. you'll want skis and a cache."], 0, 3],
+  ["hi_8", ["fit the wheel-skis at the hangar catalog before you go north. wheels sink up there."], 0, 2],
+  ["hi_9a", ["the wheel-skis are on the hangar catalog."], 0, 1],
+  ["hi_9b", [], "^i put in half - \\$\\{n\\} to you\\. the crew fits them\\.$", 2],
+  ["hi_10a", [], "^you've got \\d+ of the cache aboard\\.$", 1],
+  ["hi_10b", ["land inside walt's wands on the north shelf and set it down in the snow."], 0, 1],
+  ["hi_11a", ["the cache gear is on the home pad - two cans, the tent, the grub."], 0, 1],
+  ["hi_11b", ["fly it to walt's wands on the north shelf."], 0, 1],
+  ["hi_w2", ["somebody's been trying to raise you on the cabin radio about walt. go and answer it."], 0, 2],
+  ["hi_w3", ["somebody's been trying to raise you about walt. keep the radio on."], 0, 2],
+  ["hi_w4a", ["every five thousand you chalk on his board, folk remember a little more."], 0, 1],
+  ["hi_w4b", [], "^\\$\\{n\\} to go till the next\\.$", 1],
+  ["hi_w5", ["walt's board says it all. off the north end of his shelf."], 0, 2],
+  ["hi_w1", ["you brought walt home. he'd be proud of you, kid."], 0, 2],
+  ["fl_1", ["while it's quiet on downwind - find your flap lever, up on your left by the window."], "^while it's quiet on downwind - find your flap lever, up on your left by the window\\.", 1],
+  ["fl_2", [], "^that's the flap lever\\. one notch at a time", 2],
+  ["as_0", [], "^now the airspeed indicator, top left of the panel: the white arc", 1],
+  ["as_1", [], "^now the airspeed indicator, top left of the panel: the green arc", 1],
+  ["as_2", [], "^now the airspeed indicator, top left of the panel: the yellow arc", 1],
+  ["as_3", [], "^now the airspeed indicator, top left of the panel: and the red line", 1],
+  ["fc_x", [], "^turn (right|left) onto crosswind - fly to the glow at 300 ft\\.$", 1],
+  ["fc_d", [], "^downwind at 300 ft, the strip off your (right|left) side\\. fly to the glow past its end\\.$", 2],
+  ["fc_b", ["turn base - throttle back, one notch of flap, start down to the glow at 200 ft."], 0, 1],
+  ["fc_f1", ["final - line up with the strip and touch down. it's a touch-and-go: wheels on, keep rolling."], 0, 2],
+  ["fc_f2", ["keep her rolling straight."], 0, 1],
+  ["fc_t", ["touch-and-go - flaps up, carb heat cold, full power, fly her off again."], 0, 1],
+  ["fa_1", ["reduce speed - throttle back to about 60 mph."], 0, 1],
+  ["fa_2", [], "^flaps down - one notch", 1],
+  ["fa_3", ["land heading north today - fly round to the glowing gate south of the strip, then line up through it along the centreline."], 0, 1]];
+const VO = { buf: {}, p: {}, bad: {}, act: [], until: 0, log: [], map: null, rx: [], g: null, src: '', wt: 0, set: '' };
+const _voV = new THREE.Vector3();
+const voNorm = t => { let s = String(t).replace(/^\(static\)\s*\.{3}\s*/i, '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim(); const p = PILOT.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (p.length > 2) s = s.replace(new RegExp('\\b' + p + '\\b', 'g'), '{p}'); return s.replace(/\$-?[\d,]+/g, '${n}'); };
+const voIdx = () => { if (VO.map) return; VO.map = new Map(); for (const u of VO_PETE) { const o = { id: u[0], n: u[3] }; for (const k of u[1]) VO.map.set(voNorm(k), o); if (u[2]) { o.rx = new RegExp(u[2]); VO.rx.push(o); } } };
+function voFind(tx) {   // the clips for a subtitle: the longest run of sentences that has one, then on; a sentence with no clip (an instruction, a number) is skipped
+  voIdx(); const S = voNorm(tx).split(/(?<=[.?!])\s+/).filter(Boolean), R = []; let i = 0;
+  while (i < S.length) { let hit = null, L = Math.min(6, S.length - i);
+    for (; L >= 1 && !hit; L--) { const j = S.slice(i, i + L).join(' '); hit = VO.map.get(j) || null; if (!hit) for (const o of VO.rx) if (o.n === L && o.rx.test(j)) { hit = o; break; } if (hit) { R.push(hit); i += L; } }
+    if (!hit) i++; }
+  return R; }
+const voTut = id => /^(c1|j\d|tf|te|th|rc|fl_|as_|fc_|fa_)/.test(id);
+function voLoad(id) { if (VO.buf[id]) return Promise.resolve(VO.buf[id]); if (VO.bad[id]) return Promise.resolve(null);
+  return VO.p[id] || (VO.p[id] = (async () => { try { const r = await fetch(VO_BASE + id + '.mp3', { cache: 'force-cache' }); if (!r.ok) throw new Error(id + ' ' + r.status); VO.buf[id] = await actx.decodeAudioData(await r.arrayBuffer()); return VO.buf[id]; }
+    catch (e) { VO.bad[id] = 1; console.warn('Pete voice clip', e.message); return null; } finally { delete VO.p[id]; } })()); }
+function voWarm() {   // the set that is about to be needed (the tutorial's, then the story's), one clip at a time, in the background; the other set comes once the first is in
+  if (!SND.ok || !actx || VO.busy) return; const tut = tutOn(), want = VO_PETE.map(u => u[0]).filter(id => !VO.buf[id] && !VO.bad[id] && voTut(id) === tut); if (!want.length) return;
+  VO.busy = 1; (async () => { for (const id of want) await voLoad(id); VO.busy = 0; })(); }
+function voGraph() {
+  if (VO.g) return; const A = actx, f = (type, fr, q, g) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = fr; b.Q.value = q; if (g) b.gain.value = g; return b; };
+  const inp = A.createGain(), ws = A.createWaveShaper(), cm = A.createDynamicsCompressor(), out = A.createGain(), cv = new Float32Array(1024); inp.gain.value = 1.5;
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); } ws.curve = cv; ws.oversample = '2x';
+  cm.threshold.value = -26; cm.knee.value = 10; cm.ratio.value = 6; cm.attack.value = 0.003; cm.release.value = 0.16; out.gain.value = 1.15;
+  inp.connect(f('highpass', 300, 0.8)).connect(f('highpass', 300, 0.6)).connect(f('lowpass', 3400, 0.8)).connect(f('lowpass', 3400, 0.6)).connect(f('peaking', 1700, 0.9, 4)).connect(ws).connect(cm).connect(out);
+  const pan = mkPanner(2.5, 0.8); out.connect(pan); pan.connect(SND.fx); VO.g = { inp, pan, out }; }
+function voSquelch(t, up) {   // the carrier click as the key goes down (hard, short) and the tail as it lets go (a hiss that dies)
+  const A = actx, n = A.createBufferSource(), b = f2(A, 'bandpass', up ? 2600 : 1900, 0.9), g = A.createGain(), len = up ? 0.045 : 0.09; n.buffer = SND.noise;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(up ? 0.5 : 0.36, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + len); n.connect(b).connect(g).connect(VO.g.pan); n.start(t, Math.random() * 1.5, len + 0.02);
+  const o = A.createOscillator(), og = A.createGain(); o.type = 'square'; o.frequency.value = up ? 1200 : 800; og.gain.setValueAtTime(0.0001, t); og.gain.linearRampToValueAtTime(0.05, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.03); o.connect(og).connect(VO.g.pan); o.start(t); o.stop(t + 0.04); }
+const f2 = (A, type, fr, q) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = fr; b.Q.value = q; return b; };
+function voBed(t0, t1) {   // the open-channel static under the voice: band-passed noise, its level jittering like a weak signal
+  const A = actx, n = A.createBufferSource(), g = A.createGain(); n.buffer = SND.noise; n.loop = true; n.connect(f2(A, 'highpass', 500, 0.6)).connect(f2(A, 'bandpass', 1800, 0.45)).connect(g).connect(VO.g.pan);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.05, t0 + 0.05); for (let t = t0 + 0.08; t < t1; t += 0.045 + Math.random() * 0.05) g.gain.linearRampToValueAtTime(0.028 + Math.random() * 0.06, t);
+  g.gain.linearRampToValueAtTime(0.05, t1); g.gain.linearRampToValueAtTime(0, t1 + 0.12); n.start(t0, Math.random() * 1.5); n.stop(t1 + 0.15); VO.act.push(n); n.onended = () => { const i = VO.act.indexOf(n); if (i >= 0) VO.act.splice(i, 1); }; }
+function voStop() { for (const s of VO.act.splice(0)) { try { s.onended = null; s.stop(); } catch (e) { /* already stopped */ } } VO.until = 0; }
+function voLine(tx, src) {   // Pete says this subtitle: returns its length in seconds, or 0 = nothing to play (no clip, no audio, clip not in yet): the caller keeps the old behaviour
+  const R = voFind(tx); if (!R.length) return 0; SND.n.vo = (SND.n.vo || 0) + 1; VO.log.push(R.map(o => o.id).join('+')); if (VO.log.length > 60) VO.log.shift();
+  if (!SND.ok || !actx) return 0; if (!R.every(o => VO.buf[o.id])) { for (const o of R) voLoad(o.id); return 0; }
+  voStop(); voGraph(); const A = actx, t0 = A.currentTime + 0.05; let t = t0 + 0.07; VO.src = src; voSquelch(t0, 1);
+  for (const o of R) { const b = VO.buf[o.id], s = A.createBufferSource(); s.buffer = b; s.connect(VO.g.inp); s.start(t); VO.act.push(s); s.onended = () => { const i = VO.act.indexOf(s); if (i >= 0) VO.act.splice(i, 1); }; t += b.duration + 0.14; }
+  t -= 0.14; voBed(t0, t + 0.05); voSquelch(t + 0.06, 0); VO.until = t + 0.4; voTick(); return t - t0 + 0.1; }
+function voTick() {   // the radio moves with the Cub: the voice stays at its set
+  if (!VO.g || A_now() > VO.until) return; if (VO.src === 'cab' && CRAD.g) CRAD.g.getWorldPosition(_voV); else if (UPG.radio && UPG_M.radio) plane.localToWorld(_voV.copy(UPG_M.radio.p)); else plane.getWorldPosition(_voV); setPos(VO.g.pan, _voV); }
+const A_now = () => actx ? actx.currentTime : 0;
+const radPg = t => Math.ceil(wrapText('RADIO - E. VOSS (VALLEY CREDIT): ' + t, 22).length / 2) * 2.6 + 0.4;   // the wrist pages of a line (the subtitle never shorter than they need)
 const RADP = { on: true, arm: [1, 1], K: new THREE.Vector3(), lcd: null };   // v1.31.62 round 4 (5): the COM radio's power knob (its left knob). In memory only (not saved): on unless the tutorial's engine start turns it off for you to switch on
 function radOn() { return mode === 'plane' && ENG.master && RADP.on; }
 function radPwr(on) { if (!UPG.radio) return false; RADP.on = on ?? !RADP.on; sfx('click'); say(RADP.on ? (ENG.master ? 'COM RADIO ON' : 'COM RADIO ON - NO POWER TILL THE MASTER IS ON') : 'COM RADIO OFF'); return true; }
@@ -13562,9 +13706,10 @@ addEventListener('keydown', e => radKey(e, true)); addEventListener('keyup', e =
 function radTick(dt) {
   const g = MIC.g, tv = g ? g.userData.src?.gamepad?.buttons[0]?.value || 0 : 0, p = RAD.kd || tv > 0.6;   // VR: the trigger of the hand holding the mic; desktop: '
   radPwrTick(); if (p && !RAD.ptt) radPtt(); RAD.ptt = p; RAD.chk = Math.max(0, RAD.chk - dt);
-  if (RAD.cur) { if (!radOn()) { radSetMiss(RAD.cur); if (RAD.cur.id !== 'checkin' && !RAD.cur.ask) radDone(RAD.cur); RAD.cur = null; return; }   // engine/master off or out of the Cub: cut off
+  voTick(); if ((VO.wt -= dt) <= 0) { VO.wt = 4; voWarm(); }   // v1.31.101 the voice follows the radio; the next clips load in the background
+  if (RAD.cur) { if (!radOn()) { voStop(); radSetMiss(RAD.cur); if (RAD.cur.id !== 'checkin' && !RAD.cur.ask) radDone(RAD.cur); RAD.cur = null; return; }   // engine/master off or out of the Cub: cut off
     if ((RAD.t -= dt) > 0) return; RAD.i++; if (RAD.i >= RAD.L.length) { sfx('static'); const c = RAD.cur; RAD.cur = null; RAD.gap = 40; if (c.id !== 'checkin') radDone(c); return; }
-    const [w, tx] = RAD.L[RAD.i], d = radDur(tx); say('RADIO - ' + radName(w) + ': "' + tx + '"'); msgT = Math.max(msgT, d + 0.4); RAD.t = d + 0.5; radVoice(radWho(w), d); return; }
+    const [w, tx] = RAD.L[RAD.i], vw = radWho(w), vd = vw === 'PETE' ? voLine(tx, 'plane') : 0, d = vd ? Math.max(vd, radPg(tx)) : radDur(tx); say('RADIO - ' + radName(w) + ': "' + tx + '"'); msgT = Math.max(msgT, d + 0.4); RAD.t = d + 0.5; if (!vd) radVoice(vw, d); return; }   // v1.31.101 Pete's recorded line, else the burble
   if (RAD.ring) { if (!radOn()) { radSetMiss(RAD.ring); RAD.ring = null; return; } RAD.ringT += dt; if (RAD.ringT > 12 && RAD.ringT - dt <= 12) { sfx('static'); say('RADIO - ' + radName(radWho(RAD.ring.L()[0][0])) + ' CALLING ... (KEY THE MIC TO ANSWER)'); }
     if (RAD.ringT > 30) { radSetMiss(RAD.ring); RAD.ring = null; RAD.gap = 60; say('MISSED CALL FROM ' + radName(radWho(RAD.miss.L()[0][0])) + ' - KEY THE MIC TO CALL BACK, OR WAIT AND HE\'LL RING AGAIN'); } return; }
   if (RAD.miss) { const down = mode !== 'plane' || (ac.out && ac.out.wow > 0 && acGS() < 2.5); if (!down) RAD.air = 1; else if (RAD.air) { RAD.mt = Math.min(RAD.mt, 0.8); RAD.air = 0; }   // v1.16.1 next landing, or 90 s, he rings again
@@ -14941,7 +15086,7 @@ function tutFlyTick(dt) {
   for (let i = 0; i < 9; i++) { if (!tutFlyDone(f, G)) break; const n = TUT_FLY.indexOf(f) + 1; if (n >= TUT_FLY.length) { tutSet('supplies'); return; } f = TUT_FLY[n]; moved = true; if (f === 'stop') TUTF.still = 0; }
   if (moved) { if (T.f === 'mods' && !UPG.radio) tutRadioSkip(); T.f = f; saveSoon(); sfx('tick'); TUTF.hint = 0; TUTF.msg = ''; if (f === 'land') TUTF.cp = 0; if (f === 'roll' || f === 'lift') TUTF.u = 0; if (f === 'tng') { sfx('ping'); say('TOUCH-AND-GO'); } }
   const line = tutFlyLine(); TUTF.hint -= step;
-  if (/^Pete: /.test(line) && line !== TUTF.pl) { TUTF.pl = line; if (UPG.radio && ENG.master) { sfx('static'); say('RADIO - PETE: "' + line.slice(6).toUpperCase() + '"'); } }   // v1.31.53 each circuit call comes over the radio too (the message screen)
+  if (/^Pete: /.test(line) && line !== TUTF.pl) { TUTF.pl = line; if (UPG.radio && ENG.master) { sfx('static'); say('RADIO - PETE: "' + line.slice(6).toUpperCase() + '"'); const vd = voLine(line.slice(6), 'plane'); if (vd) msgT = Math.max(msgT, vd + 0.4); } }   // v1.31.101 and he says it   // v1.31.53 each circuit call comes over the radio too (the message screen)
   if (line !== TUTF.msg && (moved || f === 'start' || f === 'land' || f === 'down' || TUTF.hint <= 0)) { TUTF.msg = line; TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, f === 'land' || f === 'start' ? 6 : 8); }
   else if (TUTF.hint <= 0) { TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, 7); TUTF.msg = line; } }
 function tutFlyNext() { const T = STORY.said.tut; if (!T || T.s !== 'fly') return false; if (T.f === 'mods' && !UPG.radio) tutRadioSkip(); const n = TUT_FLY.indexOf(T.f || 'walk') + 1; if (n >= TUT_FLY.length) tutSet('supplies'); else { T.f = TUT_FLY[n]; TUTF.msg = ''; TUTF.hint = 0; TUTF.still = 0; saveSoon(); tutCue(tutLine(), 7); } return true; }
@@ -15643,7 +15788,7 @@ function cradTick(dt) {   // the call: one line at a time, the lamp blinking, Pe
   if (!CRAD.on) return; const lit = Math.floor(performance.now() / 380) & 1; CRAD.lamp.visible = !!lit;
   camera.getWorldPosition(TUTO._c); CRAD.sub.position.set(CRAD.g.position.x - 0.35, CRAD.g.position.y + 0.6, CRAD.g.position.z); const sd = TUTO._c.distanceTo(CRAD.sub.position), sw = clamp(sd * 0.55, 0.8, 3); CRAD.sub.scale.set(sw, sw, 1); CRAD.sub.lookAt(TUTO._c);
   if ((CRAD.t -= dt) > 0) return; CRAD.i++; if (CRAD.i >= CRAD.L.length) { CRAD.on = false; CRAD.lamp.visible = false; cradSub(''); sfx('static'); if (tutS() === 'pete') { sfx('tick'); tutSet('gbook'); } else if (tutS() === 'jobcall') { sfx('tick'); tutSet('board'); } return; }
-  const [w, tx] = CRAD.L[CRAD.i], d = clamp(1.4 + tx.length * 0.058, 2.5, 8); cradSub(tx, w); CRAD.t = d + 1.1; radVoice(w, d); if (!CRAD.i) sfx('static'); }
+  const [w, tx] = CRAD.L[CRAD.i], vd = radWho(w) === 'PETE' ? voLine(tx, 'cab') : 0, d = vd ? Math.max(vd, 2.5) : clamp(1.4 + tx.length * 0.058, 2.5, 8); cradSub(tx, w); CRAD.t = d + (vd ? 0.7 : 1.1); if (!vd) radVoice(w, d); if (!CRAD.i) sfx('static'); }   // v1.31.101 Pete's clip sets the pace
 function cradMicW(o) { return CRAD.g.localToWorld(o.set(-0.055, 0.02, 0.2)); }   // v1.31.70 (r5 T1) the hand mic lying in front of the cabin set, world
 function tutHandNear(P, r) { for (let h = 0; h < 2; h++) { const g = grips[h]; if (!g || !g.visible) continue; g.getWorldPosition(TUT2._w); if (TUT2._w.distanceTo(P) < r) return true; } return false; }
 function cradStart(lines) { CRAD.L = lines || CRAD_L(); CRAD.i = -1; CRAD.t = 0.4; CRAD.on = true; sfx('static'); }

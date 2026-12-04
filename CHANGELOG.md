@@ -3,6 +3,17 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.101 – Pete has a voice: every radio line recorded, played through a radio
+
+Neil: "Go with Bill. Can you add all his lines and add some radio static over the top?" No story restart; no new save keys.
+
+- **Clips:** 93 clips (457 s, mono 24 kHz 64 kbps, 3.5 MB) in `assets/vo/pete/`, voice "Bill" from 3D AI Studio (stability 0.4), one take per call and then cut per line on the pauses (checked by transcribing every clip). `assets/vo/pete/manifest.json` lists each clip with its spoken text, the subtitle it belongs to and where it fires. 95 credits.
+- **Which lines:** the cabin call, the job-board call, the tutorial flight calls (first call, flap lever, airspeed arcs, circuit and approach calls, radio check, radio-fitted call, last call), Walt's trail ($5K / $35K / $40K), the in-flight story calls (first hello, first payment, halfway, first snow, north shelf, cache), and the mic-keyed check-in and hint lines.
+- **Reworded for speech:** where the subtitle carries the pilot's name, a $ amount, a day count or a control hint, the clip drops it ("That you, kid?", "You still owe a fair bit", "I put in half"); the subtitle keeps the full text. A sentence with no clip (e.g. "Point at it.") is just shown.
+- **Radio chain (WebAudio, no new asset):** 300-3,400 Hz band-pass, soft clip + compressor, a crackling static bed under the voice, a squelch click as the key goes down and a hiss tail when it lets go. Positional: from the Cub's COM radio (follows the Cub) or the cabin set. On the Effects bus (Master x Effects volume); cut mid-clip if the radio goes off.
+- **Timing:** the subtitle and the pause before the next line follow the clip length (never shorter than the wrist pages need). No audio running, a clip not loaded or missing, or a line with no clip: the old burble and timing, unchanged. Clips are fetched in the background (the tutorial set first, then the story set).
+- QA: `vo` test (every Pete line variant has a clip, all 93 load, no 404 but the favicon, band, triggers, cut-off, fallback); `q40` unchanged.
+
 ## v1.31.100 – Round 9: a new low-poly 1892 carbine replaces the Winchester
 
 Neil: "Do you think we can replace the new Winchester model?" (and "very stubby": long barrel, slim stock). No story restart; no new save keys.
