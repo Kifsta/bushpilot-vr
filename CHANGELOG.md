@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.62 – Tutorial round 4, item 4: point at the cowl, FIX by hand, the book faces you
+
+Neil (round 4, item 4). No restart; no new save keys (the "cowl pointed at" flag is STORY.said.tut.h.cp).
+
+- **Point at the cowl.** After the walkaround, "something is wrong with the cowl. Point at it." Aim at it (VR: the pointing hand; desktop: the middle of the view). A circle closes on it over 1.2 s, fading from yellow to red as it shrinks. Then: "Dented and loose... pick up the hangar book and press FIX".
+- **No auto-fix.** The tutorial's REPAIR: COWL row shows a **FIX** button (Pete's account, no charge). It works only once the cowl has been pointed at and the book has been in your hand (or held up on desktop) for half a second. A press with the book on its stand, or as you pick it up, does nothing but say what to do. Desktop: E holds it up, then 3.
+- **The book faces you.** Held in a VR hand, the open pages turn to your face every frame. They stay where your hand holds them. Held up on desktop, it already faced the camera.
+
 ## v1.31.61 – Tutorial round 4, items 1 + 3: the cabin radio on the desk, the guide on the right hip, the Cub's radio from the hangar, a flush com box
 
 Neil (round 4, items 1 and 3). No restart; no new save keys (tutorial state stays in STORY.said.tut).
