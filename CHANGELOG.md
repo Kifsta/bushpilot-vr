@@ -3,6 +3,18 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.67 – Round 5 G1 + G5: cockpit guard for the knobs; tree flicker (far forest edges, sub-pixel fade dither, LOD overlap, per-eye fades)
+
+Neil (round 5, G1 and G5). No restart; no new save keys.
+
+- **G1 knobs disappearing.** I probed the real game loop along the Home → Dry Fork route (light rain, 250 m up, 3–7 head angles at 3–6 points, with and without the tutorial flight state and the radio fitted): every knob, switch and lever (49 small cockpit parts) was drawn in every view; removing any one of them changed 30–160 pixels. The cause could not be reproduced on desktop. What changed: the knobs, throttle, flap lever, trim crank and stick are never frustum-culled (they are always in front of you, and XR culls with a combined two-eye frustum), and a **cockpit guard** checks them every 15 frames. If one is hidden, its material switched off, moved to a stray layer, left on a dead batch or given a broken (NaN) matrix, it is put back at once and logged once with the mode, XR/desktop, weather and version (console + the boot-log store `bp_bootlog`, key `guard`; not the save). The next headset run that hits it will name the cause.
+- **G5 tree flicker.** Measured with a flicker counter (pixels that jump up then down by >40/255 over three frames, trees only, walking 2 cm a frame with a slow head turn, 960x540, MSAA on). Causes found and fixed in `wildlife/tree3d.js`:
+  - The far forest (impostors, 270 m to 2.8 km) had alpha-to-coverage switched on but wrote alpha 1 after a hard 0.5 cut, so every far tree had aliased cut-out edges that shimmered as the head moved. The soft edge and the fade now go out as sample coverage.
+  - The LOD fade dither used 32 cm world cells. Past ~120 m those go sub-pixel and sparkled. Past 120 m the fade is now sample coverage (MSAA on); nearer, the dither stays (its cells are several pixels there). The dither also uses the un-swayed surface, so the breeze no longer slides leaves through the cells.
+  - While a LOD dithered out, the next LOD stood solid behind it at almost the same depth and z-fought. The incoming LOD (and the impostor) is now drawn 0.5 % deeper until the outgoing one is gone.
+  - In VR each eye computed its own fade distance and billboard facing (cameraPosition is per eye). They now use one head-centre point, so both eyes agree.
+  - Result: 250 m from a dense stand −60 %, 110 m −17 %, from 40 m up −30 %, and +10 % in a ground view at 30 m (more far trees on the horizon are now drawn with soft coverage instead of dropping out). With MSAA off the old dither path is kept.
+
 ## v1.31.66 – Tutorial round 4, item 7.5 (part 2): the shutdown lesson at Dry Fork, with the volts
 
 Neil (round 4, item 7.5). No restart; no new save keys (shut is a new value of STORY.said.tut.f). Goal I now reads "...then fly to Dry Fork, land and shut down."

@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.66';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.67';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -5107,6 +5107,14 @@ function updateSwitches(dt) {
   for (let n = 0; n < SW_PK.length; n++) { const k = SW_PK[n]; if (V[k] !== undefined) S[k].mesh.position.z = SWP.z + V[k]; }
 }
 const SW_PK = ['mix', 'carb', 'prime'];   // v1.14.3
+const CKG = { n: 0, log: {}, L: null };   // v1.31.67 (r5 G1) cockpit guard: every 15 frames the knobs, switches and levers are checked; anything that would stop one being drawn is put right and logged once (bootLog: the headset log names the cause)
+function ckGuard() { if (++CKG.n % 15) return; if (!CKG.L) { CKG.L = Object.keys(SW).map(k => [k, SW[k].mesh]).concat([['throttle', throttleKnob], ['flap', flapLever], ['trim', trimCrank], ['stick', stick]]); for (const [, o] of CKG.L) o.frustumCulled = false; }
+  let inB = null; for (const [k, o] of CKG.L) { let why = '';
+    if (!o.parent) why = 'detached'; else { for (let q = o; q && q !== plane; q = q.parent) if (!q.visible) { why = 'hidden (' + (q === o ? 'itself' : q.name || 'a parent') + ')'; q.visible = true; break; } }
+    const m = o.material; if (!why && m && (m.visible === false || m.opacity === 0 || m.colorWrite === false)) { why = 'material off'; m.visible = true; m.colorWrite = true; if (m.opacity === 0) m.opacity = 1; }
+    if (!why && o.layers.mask !== 1) { if (o.layers.mask === (1 << BATCH.LAYER)) { if (!inB) { inB = new Map(); for (const B of BATCH.list) for (const e of B.mem) inB.set(e.o, B); } const B = inB.get(o); if (!B || !B.mesh.visible || !B.mesh.parent) { why = 'lost batch'; o.layers.mask = 1; } } else { why = 'layer ' + o.layers.mask; o.layers.mask = 1; } }
+    if (!why) { const e = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (!isFinite(e[i])) { why = 'NaN matrix'; if (SW[k]) o.position.copy(SW[k].p).setZ(SWP.z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrixWorld(true); break; } }
+    if (why && !CKG.log[k + why]) { CKG.log[k + why] = 1; const msg = 'COCKPIT GUARD: ' + k + ' was ' + why + ' - restored (mode ' + mode + ', ' + (renderer.xr.isPresenting ? 'XR' : 'desktop') + ', wx ' + WX.s + ', ' + BP_VERSION + ')'; bootLog(msg, true); try { const o = JSON.parse(localStorage.getItem('bp_bootlog') || '{}') || {}; o.guard = (o.guard || []).concat(new Date().toISOString() + ' ' + msg).slice(-20); localStorage.setItem('bp_bootlog', JSON.stringify(o)); } catch (e) { } } } }   // kept in the boot log store (not the save)
 
 // ---- windows: right upper hinges up under the wing (latches), right lower door folds down, left front / rear slide on outer tracks ----
 const WIN = { rup: 0, rlo: 0, lf: 0, lr: 0, rcg: 0, rbg: 0, tgt: {}, open: 0 };   // v1.11.14 rbg: the baggage door
@@ -21402,7 +21410,7 @@ renderer.setAnimationLoop(() => {
   plane.position.fromArray(ac.pos); plane.quaternion.fromArray(ac.q);
   dlvTick(dt); wbWarn(dt); huntTick(dt, xr || HANDS.force); h2Tick(dt, xr || HANDS.force); fishTick(dt, xr || HANDS.force); htagTick(dt, xr || HANDS.force); storyTick(dt); cbTick(dt); glintTick(dt); act2Tick(dt); act3Tick(dt); discTick(dt); radTick(dt); golTick(dt); fogTick(dt); musTick(dt); trustTick(dt); mhTick(dt); dropTick(dt); ecoTick(dt); crxTick(dt); upgTick(dt); emgTick(dt);   // v0.53 rifle, deer, binoculars; v0.54 bundles in the air, the signal smoke   // v0.50 delivery: game clock, falling / loose cargo, job boards
   GV.update(dt); kitTick(dt); flxTick(dt);   // v0.20 gear legs / tyres / tail wheel (v0.90 + the gear kits)
-  updateMap(); updateCockpitV19(dt);
+  updateMap(); updateCockpitV19(dt); ckGuard();   // v1.31.67 (r5 G1)
   propTick(dt, ENG.rpm);
   stick.rotation.set(ctl.elev * STICK_MAX, 0, -ctl.ail * STICK_MAX);
   throttleKnob.position.z = THR_Z0 + CK.z - ctl.throttle * THR_ZT;
