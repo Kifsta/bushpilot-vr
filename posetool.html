@@ -161,9 +161,12 @@ function gloveBuild() {   // -> { pos, sk, reg } (non-indexed triangles, right h
 }
 function gloveMat() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); m.userData.hSk = { value: Array.from({ length: HN }, () => new THREE.Matrix4().makeScale(0, 0, 0)) };
-  m.onBeforeCompile = sh => { sh.uniforms.hSk = m.userData.hSk;
-    sh.vertexShader = 'attribute vec3 sk;\nuniform mat4 hSk[' + HN + '];\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec4 p0 = vec4(transformed, 1.0); transformed = (sk.z * (hSk[int(sk.x + 0.5)] * p0) + (1.0 - sk.z) * (hSk[int(sk.y + 0.5)] * p0)).xyz; }'); };
-  m.customProgramCacheKey = () => 'glove49'; return m;
+  // v1.31.4 the gauntlet follows the FOREARM, the wrist hinges at the glove's own wrist: the palm-only vertices behind the wrist (bind y < 0 along the palm bone) blend from the palm skin to hCuff (the same
+  // skin with the wrist's swing taken out, about the wrist point; set by the body each frame, off = the old rigid glove bit for bit). Nothing in hSk is touched (Pose Lab / handsexact unchanged).
+  m.userData.hCuff = { value: new THREE.Matrix4() }; m.userData.hCuffOn = { value: 0 }; m.userData.hCuffPl = { value: new THREE.Vector4(0, -1, 0, 0.05) };
+  m.onBeforeCompile = sh => { sh.uniforms.hSk = m.userData.hSk; sh.uniforms.hCuff = m.userData.hCuff; sh.uniforms.hCuffOn = m.userData.hCuffOn; sh.uniforms.hCuffPl = m.userData.hCuffPl;
+    sh.vertexShader = 'attribute vec3 sk;\nuniform mat4 hSk[' + HN + '];\nuniform mat4 hCuff;\nuniform float hCuffOn;\nuniform vec4 hCuffPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec4 p0 = vec4(transformed, 1.0); transformed = (sk.z * (hSk[int(sk.x + 0.5)] * p0) + (1.0 - sk.z) * (hSk[int(sk.y + 0.5)] * p0)).xyz;\n    if (hCuffOn > 0.5 && abs(sk.x - 1.0) < 0.1 && abs(sk.y - 1.0) < 0.1) { float ly = dot(p0.xyz, hCuffPl.xyz) + hCuffPl.w; if (ly < 0.0) transformed = mix(transformed, (hCuff * p0).xyz, 1.0 - smoothstep(-0.055, 0.0, ly)); } }'); };
+  m.customProgramCacheKey = () => 'glove49c'; return m;
 }
 function gloveColours() {   // (re)paint both gloves from Settings > GLOVES
   const p = clamp(GFX.glove | 0, 0, 2); if (p === GLOVE.pal) return; GLOVE.pal = p; const C = GLOVE_PAL[p].map(h => new THREE.Color(h)), _gc2 = new THREE.Color();

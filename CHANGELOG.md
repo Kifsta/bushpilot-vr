@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.106 – A realistic low-poly hunting knife
+
+Neil: "low poly but realistic: true proportions, a slim blade about 10-12 cm, a proper handle about 11-12 cm, a guard, a natural texture". No story restart; no new save keys.
+
+- **The drawn knife** (the one in your fist, and in the Pose Lab as `pk_knife`) is a new model: a drop-point hunting knife, 23 cm long (11.4 cm walnut handle with two brass pins and a brass pommel cap, a brass finger guard, an 11.6 cm steel blade with a bevel and a fuller shadow), 2,029 triangles, colours from the reference painting baked per triangle (62 colours, no texture), soft normals with creases at the edges. The grip frame is unchanged (pommel at y = -0.062, guard at the index finger at y = +0.052, edge to the -z side), so Neil's saved holds (`pk_knifeL` / `R`) fit as they were; the handle is a little slimmer (2.1 cm x 2.7 cm, was 2.5 x 2.9). Slicing points moved onto the shorter blade (`H2_BLADE`).
+- **The sheathed knife** (chest holder, pack, shelf, ground) keeps its leather sheath; the handle on it is now the same walnut and brass (two pins, pommel cap), a simple cylinder to fit the pack's vertex budget.
+- The held-item buffers grow from 2,000 to 6,200 vertices (the new mesh is flat-shaded 6,087); memory about 0.4 MB more.
+- The model came from 3D AI Studio (reference image Nano Banana 2.1, mesh Polygen 3.0 at a 1,900-triangle target); a 1K-colour-map copy with the same mesh is `assets/knife.glb` (251 KB; the source for the viewer, not loaded by the game). Credits note updated.
+- Pose Lab refreshed (knife mesh and the default pose). QA: close-ups (`r9-knife-*`), the h2 slicing tests, hands exact hash unchanged unless noted below.
+
 ## v1.31.105 – Irma's voice and your voice
 
 Neil: Irma and the pilot get voices, like Pete. No story restart; no new save keys.
