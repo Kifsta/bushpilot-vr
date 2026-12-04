@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.111';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.112';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -7508,6 +7508,7 @@ function jbAccept(S, i) {
   if (S.lock) { say('HALVORSEN: NO CIVILIAN CONTRACTS - DRY FORK HAS TO VOUCH FOR YOU (REP ' + repOf('DRYFORK') + '/' + REP_UNL + ')'); sfx('tick'); return; }   // v0.56
   const j = DLV.offers[S.id][i]; if (!j) return;
   if (tutJobHid(S, j)) { say('NOTHING TO TAKE HERE YET - THE BOARD OPENS UP ONCE YOU HAVE FINISHED YOUR FIRST DAYS'); sfx('tick'); return; }   // v1.31.110 the tutorial offers one task
+  if (j.st === 'offer' && dspOn() && DPT.ok !== j.id) { say('JOBS COME OVER THE COM RADIO NOW - KEY THE MIC IN THE CUB TO ASK DISPATCH'); sfx('tick'); return; }   // v1.31.112
   if (j.st === 'offer') {
     if (dlvActive().length >= DLV_MAX) { say('THREE JOBS ON THE GO ALREADY - DELIVER ONE FIRST'); sfx('tick'); return; }
     j.st = 'active'; j.due = j.dl ? DLV.gt + j.dl : 0; dlvSpawn(j); sfx('clack'); saveSoon();
@@ -7565,7 +7566,7 @@ function jbDraw(S) {
   x.fillStyle = '#2a1e12'; x.textAlign = 'left'; { const t = S.site ? S.name + ' - ' + S.B.cust : S.name + ' - JOBS'; let f = 25; do x.font = 'bold ' + f-- + 'px sans-serif'; while (x.measureText(t).width > 360 && f > 14); x.fillText(t, 20, 40); }
   x.textAlign = 'right'; x.fillStyle = '#1e6a2a'; x.fillText('$' + DLV.cash.toLocaleString('en-US'), JB_W - 20, 40); x.textAlign = 'left';
   for (let i = 0; i < 3; i++) { const j = L[i], Y = 54 + i * 86, mine = j.st === 'active';
-    if (tutJobHid(S, j)) continue;   // v1.31.110 the tutorial's board shows its one job
+    if (tutJobHid(S, j) || (dspOn() && j.st === 'offer')) continue;   // v1.31.110 the tutorial's board shows its one job; v1.31.112 with the dispatch set only your taken jobs
     jbSheet(x, 16, Y, JB_W - 32, 78, mine ? '#e4efd6' : i === 1 ? '#f7f0dc' : '#fbf7ea', 0);   // v1.21.0 a pinned paper notice
     x.fillStyle = '#' + DLV_COL[j.id % DLV_COL.length].toString(16).padStart(6, '0'); x.globalAlpha = 0.85; x.fillRect(16, Y, 10, 78); x.globalAlpha = 1;   // its coloured tape
     if (mine) { x.save(); x.translate(JB_W - 200, Y + 50); x.rotate(-0.16); x.strokeStyle = 'rgba(176,40,30,0.3)'; x.lineWidth = 3; x.strokeRect(-46, -16, 92, 26); x.fillStyle = 'rgba(176,40,30,0.3)'; x.font = 'bold 20px sans-serif'; x.textAlign = 'center'; x.fillText('TAKEN', 0, 4); x.restore(); x.textAlign = 'left'; }
@@ -7586,14 +7587,15 @@ function jbDraw(S) {
     else { x.fillStyle = j.req ? '#8a6008' : j.sp ? '#8a1a6a' : j.dl ? '#9a4a10' : '#555'; x.font = (j.sp || j.req ? 'bold ' : '') + '14px sans-serif';
       fitText(x, j.ch ? [mhSub(j), mhSub(j, 1)] : j.ms ? [msSub(j), msSub(j)] : [j.req ? '"ASK FOR ' + PILOT + '" - ' + (REP_NAME[repKey(j)] || repWho(repKey(j))) + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.drop ? 'DROP ON THE SMOKE - PAID BY AIM + CONDITION' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.hunt ? 'HUNTING JOB - ' + (j.dl ? 'DEADLINE ' + j.dl + ' MIN' : 'NO DEADLINE') + ' - KEEPS ' + j.life + ' MIN DRESSED' : (T.site ? BUSH_T[T.B.type] + ' ' + T.B.len + ' M - ' : '') + (j.sp === 'fragile' ? 'FRAGILE - KNOCKS + G DOCK PAY (+30%)' : j.sp === 'perish' ? 'PERISHABLE - FRESH ' + j.life + ' MIN (+25%)' : j.sp === 'live' ? 'LIVE ANIMALS - FLY SMOOTH (+35%)' : j.dl ? 'DEADLINE ' + j.dl + ' MIN (+40% PAY)' : 'NO DEADLINE'), j.req ? '"ASK FOR ' + PILOT + '"' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.drop ? 'DROP ON THE SMOKE' + (j.dl ? ' - ' + j.dl + ' MIN' : '') : j.hunt ? (j.dl ? 'HUNT - ' + j.dl + ' MIN' : 'HUNT - NO DEADLINE') + ' - KEEPS ' + j.life + ' MIN' : (T.site ? BUSH_T[T.B.type] + ' ' + T.B.len + ' M - ' : '') + (j.sp === 'fragile' ? 'FRAGILE (+30%)' : j.sp === 'perish' ? 'PERISHABLE ' + j.life + ' MIN (+25%)' : j.sp === 'live' ? 'LIVE ANIMALS (+35%)' : j.dl ? 'DEADLINE ' + j.dl + ' MIN (+40%)' : 'NO DEADLINE')], 34, Y + 68, JB_W - 170);
       x.fillStyle = act >= DLV_MAX ? '#9a9a90' : '#2a7a2a'; jbStub(x, Y); x.font = 'bold 15px sans-serif'; x.textAlign = 'center'; x.fillText('ACCEPT', JB_W - 76, Y + 68); x.textAlign = 'left'; } }
+  if (dspOn() && !tutOn() && L.every(j => j.st !== 'active' || tutJobHid(S, j))) { jbSheet(x, 16, 140, JB_W - 32, 78, '#fbf7ea', 0); x.fillStyle = '#4a3a22'; x.font = 'bold 21px sans-serif'; x.textAlign = 'center'; x.fillText('JOBS COME BY RADIO NOW', JB_W / 2, 176); x.font = '15px sans-serif'; x.fillText('KEY THE MIC IN THE CUB: DISPATCH RINGS, OR ASK FOR WORK', JB_W / 2, 200); x.textAlign = 'left'; }
   if (L.every(j => tutJobHid(S, j))) { jbSheet(x, 16, 140, JB_W - 32, 78, '#fbf7ea', 0); x.fillStyle = '#4a3a22'; x.font = 'bold 21px sans-serif'; x.textAlign = 'center'; x.fillText('NO JOBS POSTED YET', JB_W / 2, 176); x.font = '15px sans-serif'; x.fillText('THE BOARD FILLS UP ONCE YOU HAVE FINISHED YOUR FIRST DAYS', JB_W / 2, 200, JB_W - 60); x.textAlign = 'left'; }   // v1.31.110
   const inb = dlvActive().filter(j => j.to === S.id && !j.drop && !j.emg);
   { const v = repOf(S.id), T = repTier(v); x.fillStyle = T[2]; x.font = 'bold 14px sans-serif'; x.fillText('REP: ' + repWho(S.id) + '  ' + repStars(v) + '  ' + T[1] + ' (' + v + ')' + (repPayX(v) >= 1.01 ? ' - PAY +' + Math.round((repPayX(v) - 1) * 100) + '%' : ''), 20, JB_H - 30, JB_W - 40); }   // v0.56
   x.fillStyle = '#3a2a1a'; x.font = '13px sans-serif';
-  x.fillText(inb.length ? 'DELIVER HERE: ' + inb.map(j => j.title).join(', ') + ' - SET IT ON THE YELLOW PAD' : 'JOBS ' + act + '/' + DLV_MAX + ' - POKE ACCEPT (DESKTOP 1-3) - DELIVER TO THE YELLOW PAD', 20, JB_H - 13, JB_W - 40);
+  x.fillText(inb.length ? 'DELIVER HERE: ' + inb.map(j => j.title).join(', ') + ' - SET IT ON THE YELLOW PAD' : 'JOBS ' + act + '/' + DLV_MAX + (dspOn() ? ' - NEW WORK OVER THE CUB RADIO' : ' - POKE ACCEPT (DESKTOP 1-3)') + ' - DELIVER TO THE YELLOW PAD', 20, JB_H - 13, JB_W - 40);
   texDirty(S.tex);
 }
-function jbKey(S) { const L = DLV.offers[S.id]; let k = (tutJobHid(S, {}) ? 'T' + L.map(j => tutJobHid(S, j) ? 0 : 1).join('') : '') + DLV.cash + '|' + (S.lock ? 'L' + repOf('DRYFORK') : repOf(S.id)) + '|' + dlvActive().length + '|' + dlvRoom() + '|'; for (const j of L) k += j.id + j.st + (j.st === 'active' ? jbStatus(j).join() : '') + ';';
+function jbKey(S) { const L = DLV.offers[S.id]; let k = (dspOn() ? 'D' : '') + (tutJobHid(S, {}) ? 'T' + L.map(j => tutJobHid(S, j) ? 0 : 1).join('') : '') + DLV.cash + '|' + (S.lock ? 'L' + repOf('DRYFORK') : repOf(S.id)) + '|' + dlvActive().length + '|' + dlvRoom() + '|'; for (const j of L) k += j.id + j.st + (j.st === 'active' ? jbStatus(j).join() : '') + ';';
   for (const j of dlvActive()) if (j.to === S.id) k += 'i' + j.id; return k; }
 const _jbL = new THREE.Vector3();
 function jbHit(S, w) {   // world point -> [row, onButton] on the paper, or null
@@ -8557,7 +8559,7 @@ const RACK = { cabin: { p: GV3(35.05, 0, -15.7), ry: Math.PI }, cub: { p: GV3(0.
   RACK.latch = new THREE.Group(); RACK.latch.position.set(0.085, 0.014, -0.5); C.add(RACK.latch); box(0.13, 0.01, 0.03, mat(0x6a5a40), -0.065, 0, 0, RACK.latch); box(0.02, 0.02, 0.034, mat(0xb03020), -0.13, 0, 0, RACK.latch);   // the latch strap over the barrel (red tab), hinged on the wall side
 }
 // ---- v0.70 Dry Fork hardware counter (in the strip hangar): .44-40 by the box. Poke / grab the bell (desktop: Z) to buy, the box lands on the counter, take it into your pouch ----
-const OWN = { r: 0, b: 0 }, GEAR = { r: { nm: 'WINCHESTER .44-40 RIFLE', pr: 180 }, b: { nm: 'BINOCULARS 7x', pr: 45 }, sync: null, at: null };   // v1.18.0 what you own (saved), the shop's stock
+const OWN = { r: 0, b: 0, d: 0 }, DPT = { it: null, t: 25, w: null, ok: 0, skip: {}, pr: 350 }, GEAR = { r: { nm: 'WINCHESTER .44-40 RIFLE', pr: 180 }, b: { nm: 'BINOCULARS 7x', pr: 45 }, sync: null, at: null };   // v1.18.0 what you own (saved), the shop's stock
 const STORE = { price: 35, rounds: 20, max: 3, n: 0, boxes: [], hint: '' };
 { const o = DFSTORE.o, c = Math.cos(o.a), sn = Math.sin(o.a), L = (lx, ly, lz) => GV3(o.x + lx * c + lz * sn, o.y + ly, o.z - lx * sn + lz * c);
   STORE.at = L(5.4, 1.15, 1.2); STORE.bell = L(5.25, 1.17, 0.35); STORE.slot = [0, 1, 2].map(i => L(5.3, 1.205, 1.45 + i * 0.3)); STORE.ry = o.a;
@@ -10114,6 +10116,11 @@ function shfTick(dt) {
     const hh = PK_K[k][3][1] / 2, it = shxAdd(s, { nm: PK_K[k][0], m, pr: () => pr, owned: () => k === 'polaroid' && shfOwnPk(k), why: () => 'YOU HAVE THE ' + PK_K[k][0], buy: g => shfBuyPk(k, pr, g), r: 0.12, ax: [0, 1, 0], t0: 0, len: 0,
       stg: [5.2, 1.15 + hh + 0.012, 3.3 + (SHF_PK.findIndex(e => e[0] === k) % 5) * 0.28, 0, 0] });
     it.pkk = k; it.tl = PK_K[k][0]; it.desc = desc; shfPlace(it, uid, lv, t); SHF.items.push(it); }
+  { const P = [['b', 0.15, 0.07, 0.1, 0, 0, 0, 0x4a5240], ['b', 0.15, 0.012, 0.102, 0, 0.03, 0, 0x2a2e33], ['b', 0.06, 0.04, 0.004, -0.035, 0.0, 0.052, 0x1a1c1e], ['c', 0.016, 0.014, 10, 0.045, 0.0, 0.056, 0xc8a040, Math.PI / 2, 0, 0], ['c', 0.003, 0.14, 6, 0.06, 0.1, -0.03, 0x1a1c1e], ['b', 0.02, 0.008, 0.004, 0.0, -0.02, 0.052, 0xb02a20]];   // v1.31.112 the dispatch radio set: a plug-in channel for the Cub's COM radio
+    const gs2 = P.map(partGeo), m = new THREE.Mesh(mergeGeometries(gs2), ITEM_VM); for (const g of gs2) g.dispose(); m.userData.noBatch = true; G.add(m);
+    const it = shxAdd(s, { nm: 'DISPATCH RADIO SET', m, pr: () => DPT.pr, owned: () => !!OWN.d, why: () => 'YOU HAVE THE DISPATCH RADIO SET', buy: g => dspBuy(g), r: 0.12, ax: [0, 1, 0], t0: 0.04, len: 0, stg: [5.2, 1.15 + 0.04, 3.3 + 5 * 0.28, 0, 0] });
+    it.vanish = true; it.gk = 'd'; it.tl = 'DISPATCH RADIO SET'; it.desc = 'A dispatch channel for the Cub\'s COM radio (fit the COM radio first). Once you own it new jobs come only over the radio: key the mic to ask for work, key it again to take the job. The boards stop posting new work.'; shfPlace(it, 'gen', 1, 0.0); SHF.items.push(it); DPT.it = it;
+    GEAR.sync = (o => function () { o(); if (DPT.it) { DPT.it.m.visible = !OWN.d; if (OWN.d && DPT.it.state) shxDrop(DPT.it); } })(GEAR.sync); GEAR.sync(); }
   shfTagBuild(); shfCardBuild();
   const fs = FISH.shop.find(F => F.name === 'DRY FORK'); if (fs) { for (const fi of fs.items) fi.p.copy(fi.m.position).add(GV3(0, 0.04, 0)); fs.at = fs.items.reduce((a, fi) => a.add(fi.p), GV3(0, 0, 0)).multiplyScalar(1 / fs.items.length); }
   GEAR.spot = { r: SHF.items.find(i => i.gk === 'r').hp.clone(), b: SHF.items.find(i => i.gk === 'b').hp.clone() }; }
@@ -10851,11 +10858,11 @@ function fScaleGrab(g, p) { for (const S of FISH.shop) if (S.scale && p.distance
 fOrderNew();
 function huntExit() { binoPut('hip'); }
 function huntTick(dt, vrOn) { rflTick(dt, vrOn); deerTick(dt); if (typeof faunaTick === 'function') faunaTick(dt); jayTick(dt); lawnTick(dt); binoTick(dt, vrOn); }
-function huntSave() { return { ow: (OWN.r ? 1 : 0) | (OWN.b ? 2 : 0), rp: RFL.place === 'desk' || RFL.place === 'vr' ? 'back' : RFL.place, gp: RFL.place === 'ground' ? RFL.gp.map(r3) : undefined, gry: RFL.place === 'ground' ? r3(RFL.gry) : undefined,
+function huntSave() { return { ow: (OWN.r ? 1 : 0) | (OWN.b ? 2 : 0) | (OWN.d ? 4 : 0), rp: RFL.place === 'desk' || RFL.place === 'vr' ? 'back' : RFL.place, gp: RFL.place === 'ground' ? RFL.gp.map(r3) : undefined, gry: RFL.place === 'ground' ? r3(RFL.gry) : undefined,
   tube: RFL.tube, ch: RFL.ch ? 1 : 0, ck: RFL.cocked ? 1 : 0, sp: RFL.spare, k: HUNT.kills, sb: STORE.n }; }   // v0.70 sb: boxes waiting on the Dry Fork counter
 function huntLoad(d) {
   RFL.tube = 6; RFL.ch = false; RFL.cocked = false; RFL.spare = 20; HUNT.kills = 0; if (!d) { HUNT.shots = 0; HUNT.hits = 0; } STORE.n = clamp((d && d.sb) | 0, 0, STORE.max); storeSync(); let pl = 'cabin';
-  { const w = d && typeof d === 'object' ? (d.ow === undefined ? 3 : d.ow | 0) : 0; OWN.r = w & 1; OWN.b = (w >> 1) & 1; if (GEAR.sync) GEAR.sync(); }   // v1.18.0 a save from before this keeps both
+  { const w = d && typeof d === 'object' ? (d.ow === undefined ? 3 : d.ow | 0) : 0; OWN.r = w & 1; OWN.b = (w >> 1) & 1; OWN.d = (w >> 2) & 1; if (GEAR.sync) GEAR.sync(); }   // v1.18.0 a save from before this keeps both
   if (d && typeof d === 'object') { if (['cabin', 'cub', 'back', 'ground'].includes(d.rp)) pl = d.rp; RFL.tube = clamp(d.tube | 0, 0, GUN.tube); RFL.ch = !!d.ch; RFL.cocked = !!d.ck; RFL.spare = clamp(d.sp | 0, 0, GUN.pouch); HUNT.kills = d.k | 0;
     if (pl === 'ground' && !(d.gp?.length === 3 && d.gp.every(isFinite))) pl = 'cabin'; if (pl === 'ground') { RFL.gp = d.gp.slice(); RFL.gry = +d.gry || 0; } }
   if (pl === 'back' && mode === 'plane') pl = 'cub';
@@ -13832,14 +13839,16 @@ function radSwVis(R) {   // v1.31.69 (r5 G2) the power switch you can read at a 
   RADP.sw.visible = RADP.led.visible = RADP.lab.visible = true; const a = RADP.on ? -0.55 : 0.55; RADP.sw.rotation.x += (a - RADP.sw.rotation.x) * 0.5; if (Math.abs(a - RADP.sw.rotation.x) < 0.01) RADP.sw.rotation.x = a;
   RADP.led.material.color.setHex(RADP.on && ENG.master ? 0x3dff62 : RADP.on ? 0x23331f : 0x2a1414); }
 function radPlay(c) { RAD.cur = c; RAD.L = c.L(); RAD.i = -1; RAD.t = 0.35; RAD.ring = null; RAD.miss = null; sfx('static'); }
-function radSetMiss(c) { RAD.miss = c && c.id !== 'checkin' && c.ask && !c.tut ? c : null; RAD.mt = 90; RAD.air = 0; }   // v1.16.1 he'll ring again in 90 s, or on the next landing
+function radSetMiss(c) { RAD.miss = c && c.id !== 'checkin' && c.ask && !c.tut && !c.disp ? c : null; RAD.mt = 90; RAD.air = 0; }   // v1.16.1 he'll ring again in 90 s, or on the next landing
 function radPtt() {   // the mic was keyed (a press)
   if (mode !== 'plane') return false; sfx('click'); if (!ENG.master) { say('THE RADIO IS DEAD - MASTER SWITCH ON (O)'); return false; }
   if (!RADP.on) { say('THE RADIO IS OFF - TURN ITS LEFT KNOB (DESKTOP SHIFT+C)'); return false; }
   if (RAD.cur) return false;
   if (typeof tutRcWant === 'function' && tutRcWant()) { radPlay(TUT_RC); return true; }   // v1.31.62 the tutorial's radio check
+  if (DPT.w) { dspAccept(); return true; }   // v1.31.112 keyed again after the offer: you take the job
   if (RAD.ring) { radPlay(RAD.ring); return true; }
   if (RAD.miss) { const c = RAD.miss; RAD.cur = c; RAD.L = [['YOU', (radWho(c.L()[0][0]) === 'VOSS' ? 'VALLEY CREDIT' : 'HOME') + ', MACRAE CUB. MISSED YOUR CALL.'], ...c.L().filter((l, i) => !(i === 1 && l[0] === 'YOU'))]; RAD.i = -1; RAD.t = 0.35; RAD.miss = null; sfx('static'); return true; }
+  if (dspOn()) { if (RAD.chk > 0) { say('RADIO - (STATIC) ... DISPATCH IS BUSY. TRY AGAIN IN A MINUTE'); return true; } const j = dspPick(); if (j) { RAD.chk = 20; radPlay(dspCall(j, true)); return true; } }   // v1.31.112 keying the mic asks dispatch for work
   if (RAD.chk > 0) { say('RADIO - (STATIC) ... HOME\'S NOT ANSWERING. TRY AGAIN IN A MINUTE'); return true; }
   RAD.chk = 45; RAD.cur = { id: 'checkin' }; RAD.i = -1; RAD.t = 0.35; sfx('static'); RAD.L = radCheckIn(); return true; }
 function radCheckIn() {
@@ -13858,16 +13867,49 @@ function radTick(dt) {
     const [w, tx] = RAD.L[RAD.i], vw = radWho(w); if (voBusy() && vxHas(vw, tx)) { RAD.i--; RAD.t = 0.25; return; }   // v1.31.103 never over another call
     const vd = vw === 'PETE' ? voLine(tx, 'plane') : vxRadio(vw, tx, 'plane'), d = vd ? Math.max(vd, radPg(tx)) : radDur(tx); say('RADIO - ' + radName(w) + ': "' + tx + '"'); msgT = Math.max(msgT, d + 0.4); RAD.t = d + 0.5; if (!vd) radVoice(vw, d); return; }   // v1.31.101 Pete's recorded line, else the burble
   if (RAD.ring) { if (!radOn()) { radSetMiss(RAD.ring); RAD.ring = null; return; } RAD.ringT += dt; if (RAD.ringT > 12 && RAD.ringT - dt <= 12) { sfx('static'); say('RADIO - ' + radName(radWho(RAD.ring.L()[0][0])) + ' CALLING ... (KEY THE MIC TO ANSWER)'); }
-    if (RAD.ringT > 30) { radSetMiss(RAD.ring); RAD.ring = null; RAD.gap = 60; say('MISSED CALL FROM ' + radName(radWho(RAD.miss.L()[0][0])) + ' - KEY THE MIC TO CALL BACK, OR WAIT AND HE\'LL RING AGAIN'); } return; }
+    if (RAD.ringT > 30) { const dd = RAD.ring.disp; radSetMiss(RAD.ring); RAD.ring = null; RAD.gap = 60; say(dd ? 'MISSED CALL FROM DISPATCH - KEY THE MIC TO ASK FOR WORK' : 'MISSED CALL FROM ' + radName(radWho(RAD.miss.L()[0][0])) + ' - KEY THE MIC TO CALL BACK, OR WAIT AND HE\'LL RING AGAIN'); } return; }
   if (RAD.miss) { const down = mode !== 'plane' || (ac.out && ac.out.wow > 0 && acGS() < 2.5); if (!down) RAD.air = 1; else if (RAD.air) { RAD.mt = Math.min(RAD.mt, 0.8); RAD.air = 0; }   // v1.16.1 next landing, or 90 s, he rings again
     if ((RAD.mt -= dt) <= 0 && STORY.on && radOn() && !(typeof EMG !== 'undefined' && EMG.call)) { const c = RAD.miss; RAD.miss = null; RAD.ring = c; RAD.ringT = 0; sfx('static');
       say('RADIO - ' + radName(radWho(c.L()[0][0])) + ' CALLING AGAIN - KEY THE MIC TO ANSWER'); msgT = Math.max(msgT, 6); return; } }
+  if (dspTick(dt)) return;   // v1.31.112 dispatch rings (with the dispatch set)
   if (!STORY.on || !radOn() || (RAD.gap -= dt) > 0 || (typeof EMG !== 'undefined' && EMG.call)) return; RAD.gap = 3;
   const c = RAD_CALLS.find(c => !STORY.said['r_' + c.id] && (!RAD.miss || RAD.miss.id !== c.id) && c.k()); if (!c) return;
   if (!c.ask) { radPlay(c); return; }
   RAD.ring = c; RAD.ringT = 0; sfx('static'); const w = radWho(c.L()[0][0]);
   say('RADIO - ' + radName(w) + ' CALLING THE MACRAE CUB - KEY THE MIC TO ANSWER (' + (renderer.xr.isPresenting ? 'GRAB THE HAND MIC, SQUEEZE THE TRIGGER' : 'HOLD \' TO TALK') + ')'); msgT = Math.max(msgT, 6); }
-function radDone(c) { if (c.tut) { c.then(); return; } STORY.said['r_' + c.id] = 1; RAD.n++; if (c.then) c.then(); saveSoon(); }   // v1.31.62 tut: a tutorial exchange keeps no r_ flag (no new save keys)
+function radDone(c) { if (c.disp) { if (c.then) c.then(); return; } if (c.tut) { c.then(); return; }   // v1.31.112 a dispatch call keeps no r_ flag either
+  STORY.said['r_' + c.id] = 1; RAD.n++; if (c.then) c.then(); saveSoon(); }   // v1.31.62 tut: a tutorial exchange keeps no r_ flag (no new save keys)
+// ---- v1.31.112 the dispatch radio set: with it fitted (and the COM radio) new jobs come only over the Cub radio ----
+function dspOn() { return !!OWN.d && !!UPG.radio && !tutOn(); }
+function dspBuy(g) {
+  if (OWN.d) { say('YOU HAVE THE DISPATCH RADIO SET'); return false; } if (mode !== 'foot') return false;
+  if (DLV.cash < DPT.pr) { say('NOT ENOUGH CASH - THE DISPATCH RADIO SET IS $' + DPT.pr + ' (WALLET $' + DLV.cash + ')'); if (g) HX.pulse(g, 0.2, 10, 'ui'); return false; }
+  DLV.cash -= DPT.pr; DLV.spent = (DLV.spent || 0) + DPT.pr; OWN.d = 1; DPT.t = 15; DPT.skip = {}; sfx('cash'); if (g) HX.pulse(g, 0.5, 25, 'buy'); if (GEAR.sync) GEAR.sync();
+  say('BOUGHT THE DISPATCH RADIO SET -$' + DPT.pr + ' (WALLET $' + DLV.cash + ') - ' + (UPG.radio ? 'JOBS NOW COME OVER THE CUB RADIO: KEY THE MIC TO ASK FOR WORK' : 'FIT THE COM RADIO AT THE HANGAR: UNTIL THEN THE BOARDS STAY OPEN'));
+  saveSoon(); for (const S of DLV_STRIPS) S.key = ''; return true; }
+function dspPick() {   // the best paying open job (not one you just passed on)
+  for (let pass = 0; pass < 2; pass++) { let best = null;
+    for (const S of DLV_STRIPS) { if (S.lock || (S.site && !S.found)) continue; for (const j of DLV.offers[S.id] || []) if (j.st === 'offer' && !DPT.skip[j.id] && !tutJobHid(S, j) && (!best || (j.req ? 1 : 0) > (best.req ? 1 : 0) || ((j.req ? 1 : 0) === (best.req ? 1 : 0) && j.pay > best.pay))) best = j; }
+    if (best) return best; DPT.skip = {}; }
+  return null; }
+function dspLine(j) { const F = dlvS(j.from), T = dlvS(j.to), lb = j.hunt ? 0 : dlvLb(j); return j.title + ' OUT OF ' + F.name + (j.to !== j.from && !j.drop && !j.ms ? ' TO ' + T.name : '') + (lb ? ', ' + lb + ' LB' : '') + ', $' + j.pay + (j.dl ? ', ' + j.dl + ' MINUTES' : '') + '. KEY THE MIC IF YOU WANT IT.'; }
+function dspCall(j, asked) {   // an offer: lines, then 20 s to key the mic again
+  return { id: 'disp', disp: 1, ask: 1, j, L: () => (asked ? [['YOU', 'DRY FORK DISPATCH, MACRAE CUB. ANY WORK?'], ['MAE', 'GOT ONE FOR YOU. ' + dspLine(j)]] : [['MAE', 'DRY FORK DISPATCH TO THE MACRAE CUB. ' + dspLine(j)]]),
+    then: () => { if (j.st !== 'offer') return; DPT.w = { j, t: 20 }; say('KEY THE MIC WITHIN 20 S TO TAKE IT: ' + j.title + ' $' + j.pay); msgT = Math.max(msgT, 5); } }; }
+function dspAccept() {
+  const j = DPT.w.j; DPT.w = null; if (j.st !== 'offer') { say('DISPATCH: THAT ONE\'S GONE'); return; }
+  radPlay({ id: 'disp_ok', disp: 1, L: () => [['YOU', 'DISPATCH, CUB. I\'LL TAKE IT.'], ['MAE', 'COPY. IT\'S ON THE PAD AT ' + dlvS(j.from).name + '. FLY SAFE.']], then: () => dspTake(j) }); }
+function dspTake(j) {
+  const S = dlvS(j.from), L = DLV.offers[j.from], i = L ? L.indexOf(j) : -1; if (i < 0 || j.st !== 'offer') return;
+  DPT.ok = j.id; try { jbAccept(S, i); } finally { DPT.ok = 0; } if (j.st !== 'active') DPT.skip[j.id] = 1; DPT.t = 90 + Math.random() * 60; }
+function dspTick(dt) {   // true: it rang (so the story's own calls wait)
+  if (DPT.w && (DPT.w.t -= dt) <= 0) { DPT.skip[DPT.w.j.id] = 1; DPT.w = null; say('DISPATCH: NO ANSWER - THEY OFFERED IT TO SOMEONE ELSE'); }
+  if (!dspOn() || !radOn() || (typeof EMG !== 'undefined' && EMG.call) || DPT.w) return false;
+  if ((DPT.t -= dt) > 0) return false; DPT.t = 30;
+  if (dlvActive().length >= DLV_MAX) return false;
+  const j = dspPick(); if (!j) { DPT.t = 90; return false; }
+  DPT.t = 120 + Math.random() * 90; RAD.ring = dspCall(j, false); RAD.ringT = 0; sfx('static');
+  say('RADIO - MAE (DRY FORK DISPATCH) CALLING THE MACRAE CUB - KEY THE MIC TO ANSWER (' + (renderer.xr.isPresenting ? 'GRAB THE HAND MIC, SQUEEZE THE TRIGGER' : 'HOLD \' TO TALK') + ')'); msgT = Math.max(msgT, 6); return true; }
 
 // ===================== v1.03 THE MAP FILLS IN: Walt's paper map, fog of war, pins, Walt's notes, discoveries =====================
 // Story mode: Walt's map starts mostly blank paper - only the country round Home is drawn in. Everything you fly over (wider the higher you are) or walk
