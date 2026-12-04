@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.70 – Round 5 T1: the cabin radio is off the logbook, and picking up the mic answers Pete
+
+Neil (round 5, tutorial T1). No restart; no new save keys.
+
+- **What was wrong:** the cabin radio stood on the edge of Walt's green logbook. The two z-fought, and the hand mic lay on the book, so in VR a grip there could pick up the logbook instead of answering. The radio kept ringing and Pete stayed silent.
+- **Fix:** the radio moved 14 cm along the desk (between the logbook and the lantern), clear of every story item (checked by bounding box). Picking up the mic answers at once: grip on the mic or the set (or a trigger with your hand on the mic), or E on desktop. Pete starts his first line straight away, with no separate key. The old point-and-trigger and look-for-a-moment answers still work.
+- The ring now sits on the mic and reads "Pick up the mic to answer". The objective reads "Pick up the radio mic to answer (grip it / E)."
+
 ## v1.31.69 – Round 5 G2 + G3: COM radio power switch you can read, and the hand mic on a bracket
 
 Neil (round 5, G2, G3). No restart; no new save keys.
