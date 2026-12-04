@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.97';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.98';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -5164,6 +5164,11 @@ const rupH = new THREE.Object3D(); rupH.position.set(-0.03, -0.51, -0.2); win.ad
 const rloH = new THREE.Object3D(); rloH.position.set(-0.035, 0.525, -0.2); door.add(rloH);
 box(0.034, 0.025, 0.08, dark, -0.035, 0.525, -0.2, door);
 const rcgH = new THREE.Object3D(); rcgH.position.set(-0.035, 0.515, 0.72); cdoor.add(rcgH); box(0.034, 0.025, 0.08, dark, -0.035, 0.515, 0.72, cdoor);   // v0.77.13 cargo door handle (inside, near its top edge)
+// v1.31.98 (r8 8) real outside pull handles for the two right-side rear doors (a bar on two posts, 12 cm): the passenger door (rcg) had none, the cargo / baggage door (rbg) a 2 cm stub.
+const cdhP = { rcg: new THREE.Object3D(), rbg: new THREE.Object3D() };
+{ const hm = mat(0x9a9ea3), pm = mat(0x3a3a3a);
+  cdhP.rcg.position.set(0.034, 0.515, 0.72); cdoor.add(cdhP.rcg); box(0.016, 0.016, 0.12, hm, 0.034, 0.515, 0.72, cdoor); for (const dz of [-0.05, 0.05]) box(0.026, 0.02, 0.012, pm, 0.02, 0.515, 0.72 + dz, cdoor);
+  cdhP.rbg.position.set(0.034, 0.36, BAG_Z0 + 0.05 - BAG_Z1); bdoor.add(cdhP.rbg); box(0.016, 0.13, 0.016, hm, 0.034, 0.36, BAG_Z0 + 0.05 - BAG_Z1, bdoor); for (const dy of [-0.055, 0.055]) box(0.026, 0.012, 0.02, pm, 0.02, 0.36 + dy, BAG_Z0 + 0.05 - BAG_Z1, bdoor); }
 function winSet(k, v) { WIN[k] = clamp(v, 0, 1); }
 // v0.44 latch handles: one instanced lever beside each window / door handle (1 draw call), turned by wrist roll. v0.66: x (handle frame) puts the right-side pivots on their panes
 const LATCH_K = ['rup', 'rlo', 'lf', 'lr', 'rcg'], LATCH_LK = { rup: 'Lrup', rlo: 'Lrlo', lf: 'Llf', lr: 'Llr', rcg: 'Lrcg' };   // v1.11.15 the latch keys + their CKX.vis names, made once
@@ -5200,6 +5205,7 @@ function pedalDraw() { if (mode !== 'plane') { PEDAL.mesh.visible = false; retur
   PEDAL.mesh.instanceMatrix.needsUpdate = true; }
 const WIN_K = ['rup', 'rlo', 'lf', 'lr', 'rcg', 'rbg'];
 function updateWindows(dt) {
+  cdhTick();   // v1.31.98 a Cub door handle held on foot
   for (const k of LATCH_K) { if (WIN.tgt[k] > 0 || WIN[k] > 0.03) LATCH[k] = 0;   // v0.44: keys 1-4 / the exit work the latch for you
     else if (!LATCH[k] && WIN[k] === 0 && WIN.tgt[k] === undefined && !ckhHas(k)) { LATCH[k] = 1; if (mode === 'plane') sfx('clack'); }
     LATCHV.a[k] = CKX.vis[LATCH_LK[k]] ?? (LATCH[k] ? 0 : 1.0); }
@@ -6183,7 +6189,8 @@ function handTargets(i, g, st) {                 // decide pose + world matrix f
       }
       st.mode = 'ck';
     }
-  } else if (trkHandK(i)) { gripOn(st, trkHandK(i), right ? 1 : -1); st.mode = 'ck'; }   // v1.20.1 the truck's wheel / key / lever / knob / switch / horn / door handles
+  } else if (cdhHandK(i)) { gripOn(st, cdhHandK(i), right ? 1 : -1); st.mode = 'ck'; }   // v1.31.98 (r8 8) a fist round the Cub's outside door handle
+  else if (trkHandK(i)) { gripOn(st, trkHandK(i), right ? 1 : -1); st.mode = 'ck'; }   // v1.20.1 the truck's wheel / key / lever / knob / switch / horn / door handles
   else if (paperHandK(g)) { gripOn(st, paperHandK(g), right ? 1 : -1); st.mode = 'ck'; }   // v0.77.3 the map held on foot: its corner pinch
   else if (HOSE.held === g && HOSE.noz.visible) { gripOn(st, 'noz', right ? 1 : -1); st.mode = 'ck'; st.jx = 0.35 * trig; }   // v0.77.7 the nozzle's pistol grip, the index on the lever
   else if (huntHandK(g) || binoHandK(g)) { const hk = huntHandK(g) || binoHandK(g); gripOn(st, hk, right ? 1 : -1); st.mode = 'ck'; st.jx = hk === 'rgrip' ? 0.3 * trig : 0; }   // v0.67 the trigger finger squeezes   // v0.53 rifle grips, v0.65 binoculars
@@ -14652,8 +14659,27 @@ exitPlane = (o => function () { const r = o.apply(this, arguments); if (TRK.in &
 updateFoot = (o => function (dt) { if (TRK.in) { trkSeat(); return; } return o(dt); })(updateFoot);
 footXR = (o => function (dt) { if (TRK.in) return trkXR(dt); return o(dt); })(footXR);
 footDesktop = (o => function (dt) { if (TRK.in) return trkDesk(dt); return o(dt); })(footDesktop);
-handGrab = (o => function (g) { if (!TRK.in && mode === 'foot' && trkGrab(g, g === grips[0] ? 0 : 1)) return; return o(g); })(handGrab);   // v1.20.1 the outside handles: held (the door swings with your hand)
-handRelease = (o => function (g) { const i = g === grips[0] ? 0 : 1; if (TRK.hold[i]) trkRelease(i); return o(g); })(handRelease);
+handGrab = (o => function (g) { if (cdhGrab(g, g === grips[0] ? 0 : 1)) return; if (!TRK.in && mode === 'foot' && trkGrab(g, g === grips[0] ? 0 : 1)) return; return o(g); })(handGrab);   // v1.20.1 the outside handles: held (the door swings with your hand)
+handRelease = (o => function (g) { const i = g === grips[0] ? 0 : 1; if (CDH.hold[i]) cdhRelease(i); if (TRK.hold[i]) trkRelease(i); return o(g); })(handRelease);
+// ---- v1.31.98 (r8 8) the Cub's outside door handles on foot: squeeze within 15 cm of the bar and the door is YOURS: it follows your hand through its whole swing (the hand is posed round the bar and rides it),
+// let go past a quarter open and it settles on its stop, below that it swings shut. The passenger door (rcg, hinged along its bottom edge) and the cargo / baggage door (rbg, hinged on its aft edge).
+Object.assign(GDEF, {
+  cdhR: { o: () => cdhP.rcg, sh: 'box', c: GV3(0, 0, 0), b: GV3(0.012, 0.012, 0.06), st: 'wrap', wa: 2, wr: 0.013, tl: 0.03, wz: -0.01 },   // a fist round the bar (along z)
+  cdhB: { o: () => cdhP.rbg, sh: 'box', c: GV3(0, 0, 0), b: GV3(0.012, 0.065, 0.012), st: 'wrap', wa: 1, wr: 0.013, tl: 0.03, wz: -0.01 } });   // a fist round the upright bar (along y)
+const CDH = { hold: [null, null], a0: [0, 0], v0: [0, 0], v: new THREE.Vector3(), w: new THREE.Vector3(), REACH: 0.15, LOSE: 0.4 };
+const cdhHandK = i => CDH.hold[i] === 'rcg' ? 'cdhR' : CDH.hold[i] === 'rbg' ? 'cdhB' : null;
+const cdhAng = (k, v) => k === 'rcg' ? hingeAng('rlo', v) : Math.atan2(v.x - 0.35, BAG_Z1 - v.z);   // the hand's angle about the hinge (drawing frame)
+function cdhNear(p) { let best = null, bd = CDH.REACH; for (const k of ['rcg', 'rbg']) { cdhP[k].getWorldPosition(CDH.w); const d = p.distanceTo(CDH.w); if (d < bd) { bd = d; best = k; } } return best; }
+function cdhGrab(g, i) {
+  if (mode !== 'foot' || TRK.in) return false; g.updateMatrixWorld(true); g.getWorldPosition(CDH.v); const k = cdhNear(CDH.v); if (!k || CDH.hold[1 - i] === k) return false;
+  cubD.updateWorldMatrix(true, false); cubD.worldToLocal(CDH.v); CDH.hold[i] = k; CDH.a0[i] = cdhAng(k, CDH.v); CDH.v0[i] = WIN[k]; delete WIN.tgt[k]; HX.pulse(g, 0.3, 18, 'cargo'); sfx('clack'); return true; }
+function cdhRelease(i) { const k = CDH.hold[i]; if (!k) return; CDH.hold[i] = null; if (CDH.hold[1 - i] === k) return;
+  const was = WIN[k]; WIN.tgt[k] = was > 0.25 ? 1 : 0; if (was > 0.25 !== CDH.v0[i] > 0.25) sfx('clack'); }
+function cdhTick() {
+  for (let i = 0; i < 2; i++) { const k = CDH.hold[i]; if (!k) continue; const g = grips[i], src = g.userData.src, sq = src && src.gamepad && src.gamepad.buttons[1] ? src.gamepad.buttons[1].pressed : true;
+    if (mode !== 'foot' || !sq) { cdhRelease(i); continue; }
+    g.updateMatrixWorld(true); g.getWorldPosition(CDH.v); cdhP[k].getWorldPosition(CDH.w); if (CDH.v.distanceTo(CDH.w) > CDH.LOSE) { cdhRelease(i); continue; }
+    cubD.updateWorldMatrix(true, false); cubD.worldToLocal(CDH.v); delete WIN.tgt[k]; winSet(k, CDH.v0[i] + (cdhAng(k, CDH.v) - CDH.a0[i]) / WIN_MAX[k]); } }
 
 // ===================== v1.31.30 THE TUTORIAL (build one): letters, a quiet objective line, a state machine that lives inside the story's existing save =====================
 // Neil (t390u): an interactive tutorial, Stardew-gentle, then the story. Build one: Walt's letter on the truck's seat, drive to the strip and park, read the logbook / look at the photo / study the clue board,
@@ -15390,6 +15416,7 @@ function tutLine2(s) {
   if (s === 'home') return 'Fly home. Dad\'s box is on the back seat.';
   if (tutBoxTalkWait()) return TUT2.talk.on ? 'Pick a reply.' : renderer.xr.isPresenting ? 'Talk to Irma about Dad\'s box: wave at her.' : 'Talk to Irma about Dad\'s box (look at her, E).';
   if (s === 'dadbox' && TUT2.bx === 'irma') return 'Take Dad\'s box from Irma\'s table' + (renderer.xr.isPresenting ? ': grab it, or point at it.' : ': E.');   // v1.31.55
+  if (s === 'dadbox' && TUT2.bx === 'carry' && !tutHome() && !tutCubOpen()) return 'Open the Cub\'s cargo door' + (renderer.xr.isPresenting ? ': grab the handle at the back of the Cub and swing it open.' : ': E by its handle.');   // v1.31.98 (r8 8)
   if (s === 'dadbox' && TUT2.bx === 'carry' && !tutHome()) return 'Put it on the Cub\'s back seat' + (renderer.xr.isPresenting ? ' (the ghost shows where).' : ' (E by the Cub).');
   if (s === 'dadbox' && TUT2.bx === 'cubu') return renderer.xr.isPresenting ? 'Strap in the box: grab the rear seat belt buckle and pull it across.' : 'Strap in the box: / does the straps.';
   if (s === 'dadbox' && TUT2.bx === 'cub' && mode === 'foot' && !tutHome()) return 'Strapped in. Fly it home.';
@@ -15659,7 +15686,7 @@ function tutTargets(s) {
   else if (s === 'supplies' && !h.tk) { if (TUTA.irma && !TUTA.irma.f.hide && !TUT2.talk.on) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma to talk' : 'Wave at Irma to talk (E)', 80); } }
   else if (s === 'supplies') { tutAddV(PK.mesh.position, 0.25, 0.45, 'Grab the pack and put it on your back', 40); }
   else if (tutBoxTalkWait()) { if (TUTA.irma && !TUT2.talk.on) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma about the box' : 'Talk to Irma about the box', 80); } }
-  else if (s === 'dadbox') { if (TUT2.bx === 'cubu') { const P = cgStrapPoints()[0][1]; tutAddV(P, 0.02, 0.1, renderer.xr.isPresenting ? 'Strap in the box: buckle the seat belt' : 'Strap in the box: /', 20); } else if (TUT2.bx === 'carry' && !tutHome()) { plane.localToWorld(TUTO._d.copy(TUT_SEATB)); tutAddV(TUTO._d, 0.25, 0.4, 'Put it on the Cub\'s back seat', 300); } else if ((TUT2.bx === 'cub' && tutHome()) || TUT2.bx === 'irma' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') { TUT2.box.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.15, 0.4, 'Take Dad\'s box', 300); } else if (TUT2.bx === 'cub') { if (mode === 'plane') tutAdd(HANGAR.x, HANGAR.y + 6, HANGAR.z, 4, 'Home', 6000); } else if (TUT2.bx === 'carry') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300); tutAdd(TUT_BENCH[0], TUT_BENCH[1] + 0.12, TUT_BENCH[2], 0.35, 'Take it to the cabin bench', 30); } }
+  else if (s === 'dadbox') { if (TUT2.bx === 'cubu') { const P = cgStrapPoints()[0][1]; tutAddV(P, 0.02, 0.1, renderer.xr.isPresenting ? 'Strap in the box: buckle the seat belt' : 'Strap in the box: /', 20); } else if (TUT2.bx === 'carry' && !tutHome() && !tutCubOpen()) { cdhP.rbg.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.2, 0.4, 'Open the cargo door: grab this handle', 300); } else if (TUT2.bx === 'carry' && !tutHome()) { plane.localToWorld(TUTO._d.copy(TUT_SEATB)); tutAddV(TUTO._d, 0.25, 0.4, 'Put it on the Cub\'s back seat', 300); } else if ((TUT2.bx === 'cub' && tutHome()) || TUT2.bx === 'irma' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') { TUT2.box.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.15, 0.4, 'Take Dad\'s box', 300); } else if (TUT2.bx === 'cub') { if (mode === 'plane') tutAdd(HANGAR.x, HANGAR.y + 6, HANGAR.z, 4, 'Home', 6000); } else if (TUT2.bx === 'carry') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300); tutAdd(TUT_BENCH[0], TUT_BENCH[1] + 0.12, TUT_BENCH[2], 0.35, 'Take it to the cabin bench', 30); } }
   else if (s === 'boxopen') { if (!h.bo) { TUT2.tab.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.1, 'Pull the red tab', 20); } else if (TUT2.open > 0.8) { if (!h.bt) { TUT2.bt.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the torch', 20); } if (!h.bkn) { TUT2.bkn.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the knife', 20); } } }
   else if (s === 'return') { if (TUTA.irma && !TUTA.irma.f.hide) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma' : 'Walk up to Irma', 80); } if (s === 'supplies' && TUTA.tab.visible) tutAdd(TUT_TB.wx, TUT_TB.wy + 0.1, TUT_TB.wz, 0.8, 'Pack, knife, lunch', 40); }
   else if (s === 'sneak') { const W = tutWoods(); if (W) { camera.getWorldPosition(TUTO._c); const dO = hyp(TUTO._c.x - W.O.x, TUTO._c.z - W.O.z); const wp = tutTrailWp(W), i = TUTA.tw; if (i < 2) tutAdd(wp[i].x, groundY(wp[i].x, wp[i].z) + 0.3, wp[i].z, 0.9, i ? 'Follow the trail' : 'Trail to the rocks', 400); else tutAdd(W.O.x, groundY(W.O.x, W.O.z) + 0.4, W.O.z, 1.2, 'Hide by the rocks', 400); } else { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 0.5, S.z, 1.6, 'Sneak to the marked spot', 400); } }   // v1.31.60 (round 4) the rocks at the end of the trail (and its start while you are far off)   // v1.31.53 a glow on the spot itself (it was a label only, 6 m up)   // v1.31.76 (r5 T6) one glow at a time: trail head, the bend, then the rocks (the hiding point)
@@ -15902,12 +15929,13 @@ const tutGripOpen = g => { const src = g.userData.src, b = src && src.gamepad &&
 function tutBoxHold(g) { const B = TUT2.box; TUT2.bh = g; g.attach(B); sfx('pick'); HX.pulse(g, 0.5, 30, 'cargo'); }   // v1.31.77 (r5 T10) VR: the box is taken in the hand like the Cub's cargo (attached to it, carried where you hold it)
 function tutBoxLetGo() {   // the hand opened: over the Cub's rear seat it loads, on the cabin bench it is put there, over the truck it stows, anywhere else it is set on the ground
   const B = TUT2.box, g = TUT2.bh; TUT2.bh = null; scene.attach(B); B.getWorldPosition(TUT2._v); const P = TUT2._v.clone();
-  if (!tutHome() && P.distanceTo(plane.localToWorld(TUT2._w.copy(TUT_SEATB))) < 0.75) { tutBoxToCub(); return; }
+  if (!tutHome() && P.distanceTo(plane.localToWorld(TUT2._w.copy(TUT_SEATB))) < 0.75) { if (tutCubOpen()) { tutBoxToCub(); return; } tutCue('The cargo door is shut: open it first (its handle, at the back of the Cub), then put the box in.', 6); }
   if (tutInCabin() && hyp(P.x - TUT_BENCH[0], P.z - TUT_BENCH[2]) < 0.9) { tutBoxRemember('bench'); sfx('pick'); tutSet('boxopen'); return; }
   if (!TRK.in && tutHome() && trkCargoDist() < 1.3) { tutBoxStowTrk(trkZonePref()); return; }
   if (!tutHome() && hyp(P.x - TUT_TB.wx, P.z - TUT_TB.wz) < 0.9 && P.y > TUT_TB.wy - 0.3) { tutBoxRemember('irma'); sfx('clack'); return; }   // back on Irma's table
   camera.getWorldPosition(TUT2._w); const fl = hyp(P.x - TUT2._w.x, P.z - TUT2._w.z) < 3 ? footRig.position.y - EYE : groundY(P.x, P.z);   // the floor you stand on (cabin floor or ground)
   TUT2.dp = [P.x, Math.max(P.y, fl + 0.12), P.z, B.rotation.y, fl, 0]; tutBoxRemember('drop'); sfx('clack'); if (g) HX.pulse(g, 0.3, 20, 'cargo'); }
+const tutCubOpen = () => WIN.rbg > 0.5 || WIN.rcg > 0.5;   // v1.31.98 (r8 8) a rear door open (the cargo door is the one to use) before the box goes onto the back seat
 function tutBoxToCub() { tutBoxRemember('cubu'); TUT2.tdw = 0; if (!DLV.items.some(o => o.st === 'cargo' && o.cz === 'rear')) DLV.belt = false; cgStraps(); sfx('pick'); say("DAD'S BOX - ON THE CUB'S BACK SEAT"); saveSoon(); tutCue(renderer.xr.isPresenting ? 'Strap in the box: grab the rear seat belt buckle and pull it across.' : 'Strap in the box: / does the straps.', 9); }   // v1.31.55 Neil: M - strap in the box (the Cub's own rear seat belt)
 function tutBoxStowTrk(zn) {
   const Z = TZ[zn], B = TUT2.box; if (!Z || !B) return false;
@@ -15988,7 +16016,7 @@ function tutTick4(dt, s) {
     if ((TUT2.bx === 'cub' || TUT2.bx === 'irma' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray' || TUT2.bx === 'drop') && mode === 'foot' && !TRK.in && (TUT2.bx !== 'cub' || tutHome())) { B.getWorldPosition(TUT2._v); TUT2._v.y += 0.1; let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true;
       const gh = renderer.xr.isPresenting ? tutGripHand(TUT2._v, 0.3) : null; if (gh) { TUT2.tdw = 0; tutBoxRemember('carry'); tutBoxHold(gh); tutCue(tutHome() ? 'Carry it up to the cabin bench, or set it in the truck (cab or tray) and drive over. The ghosts show where it sits.' : 'Carry it to the Cub\'s back seat and let go over it: the ghost shows where it sits.', 8); } else if ( (tutAim(TUT2._v, 0.3, 3.2) && ((TUT2.tdw += dt) > 0.8 || tg))) { TUT2.tdw = 0; tutBoxRemember('carry'); sfx('pick'); tutCue(tutHome() ? 'Carry it up to the cabin, or put it in the truck (cab or tray) and drive over. The ghosts show where it sits.' : 'Carry it to the Cub\'s back seat: the ghost shows where it sits.', 8); } else if (!tutAim(TUT2._v, 0.3, 3.2)) TUT2.tdw = 0; }
     else if (TUT2.bx === 'carry') { if (mode === 'plane') { tutBoxToCub(); return true; } if (TUT2.bh) { if (tutGripOpen(TUT2.bh)) tutBoxLetGo(); return true; } if (TRK.in) return true; const d = hyp(TUTO._c.x - TUT_BENCH[0], TUTO._c.z - TUT_BENCH[2]);
-      if (!tutHome()) { plane.localToWorld(TUT2._v.copy(TUT_SEATB)); let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true; if (TUTO._c.distanceTo(TUT2._v) < 2.0 && (tg || (TUT2.tdw += dt) > 0.9)) { tutBoxToCub(); return true; } else if (TUTO._c.distanceTo(TUT2._v) >= 2.0 && trkCargoDist() >= 2.6) TUT2.tdw = 0; }
+      if (!tutHome()) { plane.localToWorld(TUT2._v.copy(TUT_SEATB)); let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true; if (TUTO._c.distanceTo(TUT2._v) < 2.0 && !tutCubOpen()) { TUT2.tdw = 0; if (((TUT2.cwT = (TUT2.cwT || 0) + dt)) > 7) { TUT2.cwT = 0; tutCue(renderer.xr.isPresenting ? 'Open the cargo door first: grab its handle at the back of the Cub and swing it open.' : 'Open the cargo door first: E by the Cub\'s rear hatch.', 6); } } else if (TUTO._c.distanceTo(TUT2._v) < 2.0 && (tg || (TUT2.tdw += dt) > 0.9)) { tutBoxToCub(); return true; } else if (TUTO._c.distanceTo(TUT2._v) >= 2.0 && trkCargoDist() >= 2.6) TUT2.tdw = 0; }
       if (d < 1.5 && tutInCabin()) { tutBoxRemember('bench'); sfx('pick'); tutSet('boxopen'); }
       else { let tg = false; for (let i = 0; i < 2; i++) if (tutTrigEdge(i)) tg = true;
         if (trkCargoDist() < 2.6 && (tg || (TUT2.tdw += dt) > 0.9)) { TUT2.tdw = 0; tutBoxStowTrk(trkZonePref()); } else if (trkCargoDist() >= 2.6) TUT2.tdw = 0; } }
@@ -16006,7 +16034,7 @@ function tutKey4(e) { const s = tutS(); if (!s || renderer.xr.isPresenting) retu
   if ((s === 'pete' || s === 'jobcall') && !CRAD.on && CRAD.i < 0) { TUT2._v.set(CAB_P.radio[0], CAB_P.radio[1] + 0.1, CAB_P.radio[2]); if (TUTO._c.distanceTo(TUT2._v) < 3) { TUT.pick = 1; return true; } }
   if (s === 'supplies' && !h.tk) { TUTA.irma.f.g.getWorldPosition(TUT2._v); TUT2._v.y += 1.2; if (TUTO._c.distanceTo(TUT2._v) < 4.5 && tutLook(TUT2._v, 0.9, 4.5)) { talkOpen(); return true; } }
   if (tutBoxTalkWait()) { TUTA.irma.f.g.getWorldPosition(TUT2._v); TUT2._v.y += 1.2; if (TUTO._c.distanceTo(TUT2._v) < 4.5 && tutLook(TUT2._v, 0.9, 4.5)) { talkOpen('r2', 'box'); return true; } return false; }
-  if (s === 'dadbox' && TUT2.bx === 'carry' && mode === 'foot' && !TRK.in) { if (!tutHome() && TUTO._c.distanceTo(plane.localToWorld(TUT2._v.copy(TUT_SEATB))) < 2.2) { tutBoxToCub(); return true; } if (trkCargoDist() < 2.8) { tutBoxStowTrk(trkZonePref()); return true; } }
+  if (s === 'dadbox' && TUT2.bx === 'carry' && mode === 'foot' && !TRK.in) { if (!tutHome() && TUTO._c.distanceTo(plane.localToWorld(TUT2._v.copy(TUT_SEATB))) < 2.2) { if (!tutCubOpen()) { winToggle('rbg'); tutCue('Cargo door open. E again to put the box in.', 6); return true; } tutBoxToCub(); return true; } if (trkCargoDist() < 2.8) { tutBoxStowTrk(trkZonePref()); return true; } }
   if (s === 'dadbox' && (TUT2.bx === 'irma' || (TUT2.bx === 'cub' && tutHome()) || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') && mode === 'foot' && !TRK.in) { TUT2.box.getWorldPosition(TUT2._v); if (TUTO._c.distanceTo(TUT2._v) < 3.2) { tutBoxRemember('carry'); sfx('pick'); tutCue(tutHome() ? 'Carry it up to the cabin, or put it in the truck (cab or tray) and drive over.' : 'Carry it to the Cub\'s back seat (E there).', 8); return true; } }
   if (s === 'gbook' && window.GDE && !GDE.state().cabinTaken) { const C = GDE.cab(); if (TUTO._c.distanceTo(TUT2._v.set(C.x, C.y, C.z)) < 2.5) { GDE.cabTake(-1); return true; } }
   if (s === 'boxopen') { TUT2.box.getWorldPosition(TUT2._v); if (TUTO._c.distanceTo(TUT2._v) < 2.4) { if (!h.bo) { h.bo = 1; saveSoon(); sfx('click'); tutCue('Dad\'s torch, and his old sheath knife. E takes them.', 8); } else if (TUT2.open > 0.8) tutBoxGive(h.bt ? 'knife' : 'torch'); return true; } }

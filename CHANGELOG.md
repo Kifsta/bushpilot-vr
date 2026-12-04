@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.98 – Round 8: open the cargo door before loading Dad's box; real grab handles on the Cub's rear doors
+
+Neil (r8 tutorial 8): "Add opening the cargo door to the tutorial before loading the box, and a handle for the passenger door." No story restart; no new save keys (the step is a sub-state of the existing box step, nothing new is saved).
+
+- **Handles:** the passenger door (the lower rear door + window, `rcg`) had no outside handle at all and the cargo / baggage door (`rbg`, behind the back seat) only a 2 cm stub. Both now have a real 12 cm pull bar on two posts.
+- **Grip (headset, on foot):** squeeze within 15 cm of either bar and the door is yours: the glove is posed in a fist round the bar (a fist round the bar along z for the passenger door, round the upright bar for the cargo door) and rides it, and the door follows your hand through its whole swing (the passenger door about its bottom hinge to 77 deg, the cargo door about its aft hinge to 112 deg; the hand-to-bar gap stays 0 in the test). Let go past a quarter open and it settles on its stop; below that it swings shut. The hand lets go if it gets 40 cm from the bar. The old squeeze-to-toggle (desktop click / E) is unchanged.
+- **Tutorial:** with Dad's box in hand at the Cub the step now says "Open the Cub's cargo door: grab the handle at the back of the Cub and swing it open" (desktop: "E by its handle"), with a floating label on the cargo door handle. The box will not load onto the back seat until a rear door is open (letting go over the seat with the door shut drops a cue; E by the Cub opens the cargo door first and loads on the next E). Once it is open the line goes on to "Put it on the Cub's back seat". Old saves in that step just see the new cue.
+- QA: `q48` (grip, follow through the swing, settle, shut for both doors), `q40` extended (door-first gate).
+
 ## v1.31.97 – Round 8: no more falling through the Cub's wheel when you look around
 
 Neil (r8 bug): "Standing on the wheel while refuelling and looking around, I fall through it, then pop back on when I look at the fuel port." No story restart; no new save keys.
