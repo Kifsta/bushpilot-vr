@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.64 – Tutorial round 4, item 7: a circuit with a touch-and-go at Home, heights in feet, Pete will help you land
+
+Neil (round 4, item 7). No restart; no new save keys (the new sub-steps are values of STORY.said.tut.f; the circuit side is in memory).
+
+- **Circuit first.** After take-off the lesson flies one circuit of the Home strip at **300 ft**, on its east side (toward Dry Fork). The legs are crosswind → downwind → base → final → **touch-and-go** on the Home strip, then the old turn → Dry Fork → land → stop. New sub-steps: xwind, down, base, final, tng.
+- **Glows on every leg.** "Climb to 300 ft" ahead on the climb. Then "Crosswind: 300 ft", "Downwind: turn base here" past the strip's end, "Base: turn final here, 200 ft" on the centreline, and "Touch and go here" on the strip, plus "Home strip" at its threshold on base and final. Each leg's line comes from Pete, and over the radio when it is on.
+- **Pete will help you land.** The climb line says so. His airborne call now goes: "First one circuit of Home at three hundred feet, east side, and a touch-and-go on the strip. Then Dry Fork... Don't worry about the landings: I'll talk you round and help you down, both times." It now fires during the climb, crosswind or downwind.
+- **Feet.** Every tutorial height is now in feet. The climb is done at 230 ft. A reload far from Home skips the circuit.
+- Goal I now reads "Fly a circuit with a touch-and-go at Home, then fly to Dry Fork and land."
+
 ## v1.31.63 – Tutorial round 4, item 5: hover rings on the engine start, the COM radio's power knob, a radio check, the park brake last
 
 Neil (round 4, item 5). No restart; no new save keys (the radio check flag is STORY.said.tut.h.rk; the tutorial's radio exchange keeps no r_ flag).

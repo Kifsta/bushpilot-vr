@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.63';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.64';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14564,7 +14564,7 @@ function tutAckTick(dt) {   // VR: the UI pointer on the OK button, the trigger 
     const px = ((a.x + (e.x - a.x) * t) / W + 0.5) * 1024, py = (0.5 - (a.y + (e.y - a.y) * t) / H) * 200; if (px >= bx - 12 && px <= bx + bw + 12 && py >= by - 10 && py <= by + bh + 10) { hov = h; if (edge) prs = true; } }
   if ((hov >= 0) !== (TUT.ackH >= 0)) { TUT.ackH = hov; TUT.ackDw = 0; tutCueDraw(); } if (hov >= 0 && prs) tutAck(); }   // v1.31.59 (round 4) the trigger on OK only: no dwell
 const TUT_GOAL = { A: 'Read Pete\'s letter, then drive to the airstrip cabin.', B: 'Go through the cabin and see what Dad left behind.', C: 'Answer the radio.', D: 'Find Dad\'s old Field Guide on the bookshelf.',
-  E: 'Check the Cub over and fix anything that\'s damaged.', F: 'Refuel the Cub.', G: 'Fit the radio to the Cub.', H: 'Start the engine using the clipboard checklist.', I: 'Fly to Dry Fork and land.',
+  E: 'Check the Cub over and fix anything that\'s damaged.', F: 'Refuel the Cub.', G: 'Fit the radio to the Cub.', H: 'Start the engine using the clipboard checklist.', I: 'Fly a circuit with a touch-and-go at Home, then fly to Dry Fork and land.',
   J: 'Get your pack from Irma.', K: 'Scare the fox off Irma\'s property: shoot to scare it, not to kill.', L: 'Report back to Irma.', M: 'Take Dad\'s box to the cabin and open it.', N: 'Pick your first job from the job board.' };   // v1.31.51 one goal a chapter (Neil's round 3 list); O (Pete's last call) has none
 function tutChap() { const s = tutS(); if (!s) return '';
   if (s === 'letter' || s === 'drive') return 'A'; if (s === 'cabin') return 'B'; if (s === 'pete') return 'C'; if (s === 'gbook') return 'D';
@@ -14634,8 +14634,17 @@ function tutTick(dt) {
 // ---- v1.31.31 the 'fly' step: a gentle start-and-fly lesson. Sub-steps (T.f): walk, start, roll, lift, climb, turn, nav, land, stop. Each is checked against the live aircraft, so a pilot who already flies
 // skips straight past whatever they have done (or poke SKIP THIS PART in the menu). Prompts are one soft line; nothing is forced and nothing changes the physics. ----
 const TUT_COWL = D2B(0, -1.55, 0.42), tutCowlBad = () => !!window.CRX && CRX.dmg[0] > 0.05;   // the cowl's top, ahead of the windscreen
-const TUT_FLY = ['check', 'fix', 'fuel', 'mods', 'walk', 'clip', 'start', 'roll', 'lift', 'climb', 'turn', 'nav', 'land', 'stop'], TUT_DF = [DRYFORK_STRIP.x, DRYFORK_STRIP.z];
-const TUTF = { id: '', msg: '', t: 0, hint: 0, still: 0, key: '' };
+const TUT_FLY = ['check', 'fix', 'fuel', 'mods', 'walk', 'clip', 'start', 'roll', 'lift', 'climb', 'xwind', 'down', 'base', 'final', 'tng', 'turn', 'nav', 'land', 'stop'], TUT_DF = [DRYFORK_STRIP.x, DRYFORK_STRIP.z];   // v1.31.64 Neil (7): a circuit at Home first (crosswind, downwind, base, final, touch-and-go), then Dry Fork
+// v1.31.64 the Home circuit: the home strip (centre 0, -145, N-S, 310 m) with the pattern on its EAST side (toward Dry Fork), at 300 ft. u = the take-off direction along z (-1 north, as the Cub sits), kept in memory (TUTF.u)
+const TUT_HS = { x: 0, z: -145, hl: 155, hw: 12, W: 550, FT: 0.3048 }, tutFt = ft => ft * TUT_HS.FT;
+const tutU = () => TUTF.u || (TUTF.u = qRot(ac.q, [0, 0, -1])[2] > 0 ? 1 : -1);
+function tutCircPt(k, out) { const H = TUT_HS, u = tutU(), ze = H.z + u * H.hl, zs = H.z - u * H.hl;   // the glow on each leg: [x, z, height ft]
+  if (k === 'xwind') { out[0] = H.W; out[1] = u < 0 ? Math.min(ze - 350, ac.pos[2]) : Math.max(ze + 350, ac.pos[2]); out[2] = 300; }
+  else if (k === 'down') { out[0] = H.W; out[1] = zs - u * 500; out[2] = 300; }
+  else if (k === 'base') { out[0] = 0; out[1] = zs - u * 500; out[2] = 200; }
+  else { out[0] = 0; out[1] = zs + u * 50; out[2] = 0; } return out; }
+const tutFarHome = () => hyp(ac.pos[0] - TUT_HS.x, ac.pos[2] - TUT_HS.z) > 3000;   // (a reload far away: the circuit is skipped)
+const TUTF = { id: '', msg: '', t: 0, hint: 0, still: 0, key: '', u: 0, cpt: [0, 0, 0] };
 const tutWrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 function tutFlyGeo() {   // the Cub against Dry Fork: distance, bearing error (+ = to the left), height above ground, airspeed, sink
   const p = ac.pos, f = qRot(ac.q, [0, 0, -1]), yaw = Math.atan2(-f[0], -f[2]), dx = TUT_DF[0] - p[0], dz = TUT_DF[1] - p[2], d = hyp(dx, dz);
@@ -14666,7 +14675,12 @@ function tutFlyLine() {
   if (f === 'start') return (ENG.running ? 'Engine running. ' : 'Follow the checklist: ') + tutStartNeed()[1];
   if (f === 'roll') return 'Take off: brakes off, ease the throttle in, steer with the rudder (RFM tab for the numbers).';
   if (f === 'lift') return 'Keep her straight. When she feels light, ease the stick back.';
-  if (f === 'climb') return 'Climb to circuit height (100 m).';
+  if (f === 'climb') return 'Climb straight ahead to 300 ft. Pete will talk you round the circuit and help you land.';   // v1.31.64 heights in feet
+  if (f === 'xwind') return 'Pete: turn ' + (tutU() < 0 ? 'right' : 'left') + ' onto crosswind - fly to the glow at 300 ft.';
+  if (f === 'down') return 'Pete: downwind at 300 ft, the strip off your ' + (tutU() < 0 ? 'right' : 'left') + ' side. Fly to the glow past its end.';
+  if (f === 'base') return 'Pete: turn base - throttle back, one notch of flap, start down to the glow at 200 ft.';
+  if (f === 'final') return G.onG ? 'Pete: keep her rolling straight.' : 'Pete: final - line up with the strip and touch down. It\'s a touch-and-go: wheels on, keep rolling.';
+  if (f === 'tng') return 'Pete: touch-and-go - flaps up, carb heat cold, full power, fly her off again.';
   if (f === 'turn') return 'A lazy turn: bank gently and roll out pointing at Dry Fork. Aim east.';
   if (f === 'nav') { const a = Math.abs(G.err) * 57.3, w = a < 12 ? 'dead ahead' : (G.err > 0 ? 'to your left' : 'to your right'); return 'Dry Fork, ' + km + ' km: ' + w + '.'; }
   if (f === 'land') { const c = tutCirc(G); if (c) return c;
@@ -14689,14 +14703,19 @@ function tutFlyDone(f, G) {
   if (f === 'check') { const wa = STORY.said.tut.h.wa || {}; return TUT_WALK.every(r => wa[r[0]]); } if (f === 'fix') return !tutCowlBad(); if (f === 'fuel') return fuel >= FUEL_MAX * 0.95 && (!renderer.xr.isPresenting || HOSE.rest === 'hook' || TUT2.ft > 60);
   if (f === 'mods') return !!UPG.radio; if (f === 'clip') return G.inP && TUT2.clip > 3.5;
   if (f === 'walk') return G.inP; if (f === 'start') return ENG.running && tutStartNeed()[0] === 'done'; if (f === 'roll') return G.gs > 3 || !G.onG; if (f === 'lift') return !G.onG && G.agl > 5;
-  if (f === 'climb') return G.agl > 100; if (f === 'turn') return !G.onG && Math.abs(G.err) < 0.35; if (f === 'nav') return G.d < 1100;
+  if (f === 'climb') return G.agl > tutFt(230) || tutFarHome();
+  if (f === 'xwind') return ac.pos[0] - TUT_HS.x > 350 || tutFarHome();
+  if (f === 'down') { const u = tutU(), zs = TUT_HS.z - u * TUT_HS.hl; return (ac.pos[0] - TUT_HS.x > 250 && (ac.pos[2] - zs) * -u > 380) || tutFarHome(); }
+  if (f === 'base') { const u = tutU(), zs = TUT_HS.z - u * TUT_HS.hl; return (Math.abs(ac.pos[0] - TUT_HS.x) < 160 && (ac.pos[2] - zs) * -u > 60) || tutFarHome(); }
+  if (f === 'final') return (G.onG && Math.abs(ac.pos[0] - TUT_HS.x) < TUT_HS.hw + 15 && Math.abs(ac.pos[2] - TUT_HS.z) < TUT_HS.hl + 40) || tutFarHome();
+  if (f === 'tng') return (!G.onG && G.agl > 15) || tutFarHome(); if (f === 'turn') return !G.onG && Math.abs(G.err) < 0.35; if (f === 'nav') return G.d < 1100;
   if (f === 'land') return G.onG && G.d < 210 && Math.abs(ac.pos[0] - TUT_DF[0]) < 30; if (f === 'stop') return G.onG && G.gs < 1.5 && G.d < 220 && (TUTF.still += 0.25) > 2.2; return false; }
 function tutFlyTick(dt) {
   const T = STORY.said.tut; if (!TUT_FLY.includes(T.f)) { T.f = 'walk'; saveSoon(); }
   TUTF.t += dt; if (TUTF.t < 0.25) return; const step = TUTF.t; TUTF.t = 0; let G = tutFlyGeo(), f = T.f, moved = false;
   if (f !== 'stop') TUTF.still = 0;
   for (let i = 0; i < 9; i++) { if (!tutFlyDone(f, G)) break; const n = TUT_FLY.indexOf(f) + 1; if (n >= TUT_FLY.length) { tutSet('supplies'); return; } f = TUT_FLY[n]; moved = true; if (f === 'stop') TUTF.still = 0; }
-  if (moved) { if (T.f === 'mods' && !UPG.radio) tutRadioSkip(); T.f = f; saveSoon(); sfx('tick'); TUTF.hint = 0; TUTF.msg = ''; if (f === 'land') TUTF.cp = 0; }
+  if (moved) { if (T.f === 'mods' && !UPG.radio) tutRadioSkip(); T.f = f; saveSoon(); sfx('tick'); TUTF.hint = 0; TUTF.msg = ''; if (f === 'land') TUTF.cp = 0; if (f === 'roll' || f === 'lift') TUTF.u = 0; if (f === 'tng') { sfx('ping'); say('TOUCH-AND-GO'); } }
   const line = tutFlyLine(); TUTF.hint -= step;
   if (/^Pete: /.test(line) && line !== TUTF.pl) { TUTF.pl = line; if (UPG.radio && ENG.master) { sfx('static'); say('RADIO - PETE: "' + line.slice(6).toUpperCase() + '"'); } }   // v1.31.53 each circuit call comes over the radio too (the message screen)
   if (line !== TUTF.msg && (moved || f === 'start' || f === 'land' || TUTF.hint <= 0)) { TUTF.msg = line; TUTF.hint = f === 'nav' ? 14 : 22; tutCue(line, f === 'land' || f === 'start' ? 6 : 8); }
@@ -15228,8 +15247,8 @@ const TUT_TOURS = { pre: 'That is the pre-flight list: walk round the Cub before
   note: 'The bank note: what is owed and by when. Pay Miss Voss when you can. Pete will tell you the balance on the radio.',
   bed: 'The cot in the cabin: sleep passes the night and puts the tiredness right. The game saves as you go.',
   wx: 'The windsock points where the wind is going. Land into it.' };
-RAD_CALLS.push({ id: 'tutfly', ask: 0, k: () => tutS() === 'fly' && STORY.said.tut.f === 'climb' && mode === 'plane' && !(ac.out && ac.out.wow > 0) && ac.pos[1] - groundY(ac.pos[0], ac.pos[2]) > 25,   // v1.31.51 chapter I: Pete talks you over to Dry Fork
-  L: () => [['PETE', 'CUB, HOME. I SEE YOU UP, ' + PILOT + '. NICE AND EASY.'], ['PETE', 'DRY FORK IS EAST, ABOUT FOUR KILOMETRES. CLIMB TO CIRCUIT HEIGHT, THEN TURN AND POINT HER AT THE STRIP.'], ['PETE', 'COMING IN, I\'LL TALK YOU DOWN: SPEED BACK, FLAPS DOWN, LINE UP WITH THE MOWN STRIP. HOME STANDING BY.']] });
+RAD_CALLS.push({ id: 'tutfly', ask: 0, k: () => tutS() === 'fly' && ['climb', 'xwind', 'down'].includes(STORY.said.tut.f) && mode === 'plane' && !(ac.out && ac.out.wow > 0) && ac.pos[1] - groundY(ac.pos[0], ac.pos[2]) > 25,   // v1.31.51 chapter I: Pete talks you over to Dry Fork
+  L: () => [['PETE', 'CUB, HOME. I SEE YOU UP, ' + PILOT + '. NICE AND EASY.'], ['PETE', 'FIRST ONE CIRCUIT OF HOME AT THREE HUNDRED FEET, EAST SIDE, AND A TOUCH-AND-GO ON THE STRIP. THEN DRY FORK, EAST, ABOUT FOUR KILOMETRES.'], ['PETE', 'DON\'T WORRY ABOUT THE LANDINGS: I\'LL TALK YOU ROUND AND HELP YOU DOWN, BOTH TIMES. HOME STANDING BY.']] });
 RAD_CALLS.push({ id: 'tutend', ask: 0, k: () => tutS() === 'call' && mode === 'plane' && !(ac.out && ac.out.wow > 0) && ac.pos[1] - groundY(ac.pos[0], ac.pos[2]) > 30,   // v1.31.51 chapter O: Pete's last call ends the tutorial
   then: () => { if (tutS() === 'call') { sfx('ping'); tutSet('done'); say('TUTORIAL COMPLETE - FLY THE BOARDS, PAY THE BANK, FIND WHAT DAD NEVER FINISHED'); msgT = Math.max(msgT, 9); } },
   L: () => [['PETE', 'CUB, HOME. THERE YOU GO, ' + PILOT + '. YOU\'VE BEEN SHOWN THE ROPES.'], ['PETE', 'NOW START EARNING BACK THAT MONEY. THE BANK WON\'T WAIT FOR THE SNOW.'], ['PETE', 'KEY THE MIC ANY TIME YOU WANT GUIDANCE. I\'M ALWAYS ON. HOME OUT.']] });
@@ -15394,7 +15413,10 @@ function tutTargets(s) {
     else if (f === 'walk') { tutWalkW(TUT_WALK[2], TUTO._d); TUTO._d.y += 1.1; tutAddV(TUTO._d, 0, 0.5, 'Get into the Cub', 200); }
     else if (f === 'clip' && mode === 'plane' && KB.m) { KB.m.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.1, 'Open the clipboard', 3); }
     else if (f === 'start' && mode === 'plane') { const n = tutStartNeed(); if (tutStartPos(n[0], TUTO._d)) { plane.localToWorld(TUTO._d); tutAdd(TUTO._d.x, TUTO._d.y, TUTO._d.z, 0.08, n[1].replace(/ \(.*\)$/, '').split(':')[0], 3); } }   // v1.31.62 incl. the radio knob, the mic, the park brake
-    else if (f === 'climb' && mode === 'plane') { const fw = qRot(ac.q, [0, 0, -1]), L = hyp(fw[0], fw[2]) || 1, x = ac.pos[0] + fw[0] / L * 320, z = ac.pos[2] + fw[2] / L * 320; tutAdd(x, groundY(x, z) + 100, z, 10, 'Circuit height 100 m', 6000); }   // v1.31.53 a glow ahead at circuit height
+    else if (f === 'climb' && mode === 'plane') { const fw = qRot(ac.q, [0, 0, -1]), L = hyp(fw[0], fw[2]) || 1, x = ac.pos[0] + fw[0] / L * 320, z = ac.pos[2] + fw[2] / L * 320; tutAdd(x, groundY(x, z) + tutFt(300), z, 10, 'Climb to 300 ft', 6000); }   // v1.31.53 a glow ahead at circuit height (v1.31.64 in feet)
+    else if ((f === 'xwind' || f === 'down' || f === 'base' || f === 'final') && mode === 'plane') { const P = tutCircPt(f, TUTF.cpt), y = groundY(P[0], P[1]) + tutFt(P[2]);   // v1.31.64 a glow on each circuit leg
+      tutAdd(P[0], f === 'final' ? y + 1.5 : y, P[1], f === 'final' ? 6 : 14, { xwind: 'Crosswind: 300 ft', down: 'Downwind: turn base here', base: 'Base: turn final here, 200 ft', final: 'Touch and go here' }[f], 6000);
+      if (f === 'base' || f === 'final') { const u = tutU(), z = TUT_HS.z - u * TUT_HS.hl; tutAdd(TUT_HS.x, groundY(TUT_HS.x, z) + 2, z, 6, 'Home strip', 6000); } }
     else if (f === 'land' && mode === 'plane' && TUTF.cp < 3 && !tutLined(tutFlyGeo())) { const S = DRYFORK_STRIP, e = tutStripEnd(), gz = S.z + e * 650; tutAdd(S.x, groundY(S.x, gz) + 60, gz, 14, 'Line up here', 6000); tutAdd(S.x, groundY(S.x, S.z + e * S.hl) + 2, S.z + e * S.hl, 6, 'Runway', 6000); }   // v1.31.53 the gate on the centreline, then the runway's near end
     else if (f === 'land' && mode === 'plane') { const S = DRYFORK_STRIP, e = tutStripEnd(); tutAdd(S.x, groundY(S.x, S.z + e * (S.hl - 30)) + 1.5, S.z + e * (S.hl - 30), 6, 'Touch down here', 6000); }
     else if (f === 'nav' || f === 'land' || f === 'turn') tutAdd(TUT_DF[0], groundY(TUT_DF[0], TUT_DF[1]) + 25, TUT_DF[1], 30, 'Dry Fork', 6000); }
