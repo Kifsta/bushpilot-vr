@@ -3,6 +3,11 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.77 – Round 5 T9 + T10: Dad's box is there before you arrive, and you grab it like cargo
+- **T9:** Dad's box now sits on Irma's table from the flight on (steps fly to the Irma talk), at the far end of the table clear of your pack, not when the talk ends. It does not show at the cabin/Pete steps.
+- **T10 (VR):** squeeze the grip with your hand on the box to take it, like the Cub's cargo. It stays in your hand (no more floating in front of you). Let go over the Cub's rear seat to load it (the ghost shows where) and strap it in as before. At the cabin: over the bench puts it there (opens the box), over the truck cab/tray stows it. Anywhere else it drops to the floor and can be grabbed again; over Irma's table it goes back there. Pointing at it with the trigger still works as a fallback. Desktop is unchanged (E).
+- No new save keys: the box state lives in STORY.said.tut.bx (a new value 'drop' that falls back to the table or the Cub on reload). No story restart needed.
+
 ## v1.31.76 – Round 5 T6 + T7: the trail glow advances, and the fox runs after the shot
 
 Neil (round 5, tutorial T6, T7). No restart; no new save keys (the waypoint step and the run timer are in memory).
