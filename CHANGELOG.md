@@ -3,6 +3,13 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.104 – Round 9 (5): a slimmer, truer Winchester 1892 carbine
+
+Neil: the Winchester's blocky, stubby low-poly style does not suit the game; he wants it low poly but realistic. No story restart; no new save keys; no credits spent.
+
+- **Mesh reshape (code only, the same GLB):** the barrel and tube magazine are now slim and round, the forend is slim, the receiver and butt are narrower and the buttstock is leaner. Overall length is about 0.995 m (was about 1.03 m). The rifle frame, both hand holds, the lever pivot and the lever loop are unchanged, so the hold still matches the Pose Lab exactly (handsexact hash unchanged).
+- **Sights follow the shorter barrel:** muzzle and front bead moved back about 4 cm (-0.665 / -0.655), so the aim still lines up.
+
 ## v1.31.103 – Round 9 (1.5): Pete's calls queue instead of cutting each other off; praise after the touch-and-go; quieter, more radio
 
 Neil: "Pete cuts himself off when doing the first touch and go circuit when downwind. After the touch and go can Pete praise you then tell you to turn right and head for Dry Fork. Pete's voice volume is a little too loud and can we make it sound more like he's calling on a radio." No story restart; no new save keys; no credits.
