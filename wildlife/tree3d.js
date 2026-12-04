@@ -90,8 +90,6 @@ let lodScale = 1, lodScaleInit = false;
 let tdS = null, lkS = 1;              // slewed tree density (GFX.trees * DYN.tk) and far-reach factor (DYN.lk)
 const distHist = new Float32Array(HB), aheadHist = LOOK_S.map(() => new Float32Array(HB)), farA = LOOK_S.map(() => 0);
 const _cp = new THREE.Vector3();
-const U_HEAD = { value: new THREE.Vector3() };   // v1.31.67 (r5 G5) the head centre: LOD fades, billboards and atlas views use one point for both eyes (cameraPosition is per eye in XR, so the fade bands and dither differed between the eyes)
-const LOD_PUSH = 0.005;   // v1.31.67 (r5 G5) the incoming LOD / impostor is drawn 0.5 % deeper while the LOD it replaces still dithers out: it no longer z-fights with it
 const _look = new THREE.Vector3();
 
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -190,7 +188,7 @@ function makeMeshMaterial() {
     vertexColors: true,
     uniforms: {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
-      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 }, uInE: { value: -1 }, uHead: U_HEAD,
+      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 },
       uSwT: S.t, uSwK: S.k,
       uSwH: { value: 10.5 }, uSwA: { value: 0.09 }, uSwB: { value: 0 }, uSwF: { value: 1.25 },
       toneMappingExposure: { value: 1 },
@@ -205,10 +203,7 @@ function makeMeshMaterial() {
       attribute vec3 aTint;
       attribute float aKeep;
       uniform float uTD;
-      uniform float uOutS, uOutE, uInE;
-      uniform vec3 uHead;
-      varying vec3 vDith;
-      varying float vD;
+      uniform float uOutS, uOutE;
       uniform float uSwT, uSwK, uSwH, uSwA, uSwB, uSwF;
       uniform vec3 vlS, vlG, vlC, vlD;
       varying vec3 vColor;
@@ -231,11 +226,6 @@ function makeMeshMaterial() {
             pos.xz += vec2(sin(swT) + 0.35 * sin(swT * 2.7 + 1.3), 0.55 * cos(swT * 0.83 + 0.4)) * (uSwA * uSwK * swG * swW);
           }
         #endif
-        vec4 wd = vec4(position, 1.0);
-        #ifdef USE_INSTANCING
-          wd = instanceMatrix * wd;
-        #endif
-        vDith = (modelMatrix * wd).xyz;   // v1.31.67 dither on the un-swayed surface: the breeze no longer slides the leaves through the dither cells (sparkle in every fade band)
         vec3 n = normal;
         vec4 wp = vec4(pos, 1.0);
         #ifdef USE_INSTANCING
@@ -250,13 +240,11 @@ function makeMeshMaterial() {
         #ifdef USE_INSTANCING
           origin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         #endif
-        float d = distance(origin, uHead);
+        float d = distance(origin, cameraPosition);
         ${JIT_GLSL}
-        vD = d;
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
         vFade *= clamp((uTD * 1.08 - aKeep) / 0.08, 0.0, 1.0);
         vec4 mvPosition = viewMatrix * wp;
-        if (d < uInE) mvPosition.xyz *= 1.0 + ${LOD_PUSH.toFixed(4)};
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }
@@ -271,8 +259,6 @@ function makeMeshMaterial() {
       varying vec3 vN;
       varying vec3 vWorldPos;
       varying float vFade;
-      varying vec3 vDith;
-      varying float vD;
       vec3 toLinear(vec3 c) {
         bvec3 cutoff = lessThanEqual(c, vec3(0.04045));
         vec3 lo = c / 12.92;
@@ -295,20 +281,14 @@ function makeMeshMaterial() {
       }
       void main() {
         if (vFade < 0.02) discard;
-        #ifdef T3_A2C
-          float fa = 1.0;   // v1.31.67 (r5 G5) past 120 m (MSAA on) the fade is sample coverage: the world dither's 32 cm cells go sub-pixel there and sparkled as the head moved; nearer, the dither's cells are several pixels and stable
-          if (vD > 120.0) fa = vFade; else if (vFade < 0.999 && vFade < worldDither(vDith)) discard;
-        #else
-          if (vFade < 0.999 && vFade < worldDither(vDith)) discard;
-          float fa = 1.0;
-        #endif
+        if (vFade < 0.999 && vFade < worldDither(vWorldPos)) discard;
         vec3 n = normalize(vN);
         float fol = smoothstep(0.02, 0.07, vColor.g - vColor.r);   // v1.31.4 the yellow-green tint is for leaves only; bark (never green-dominant) stays plain
         vec3 albedo = toLinear(vColor * mix(vec3(1.0), vTint, fol));
         vec3 nTerm = mix(vlG, vlS, 0.5 + 0.5 * n.y) + vlC * max(dot(n, vlD), 0.0);
         vec3 upTerm = mix(vlG, vlS, 1.0) + vlC * max(vlD.y, 0.0);
         vec3 lit = albedo * mix(nTerm, upTerm, uFill) * 0.3183099 * uGain;
-        gl_FragColor = vec4(lit, fa);
+        gl_FragColor = vec4(lit, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -317,9 +297,7 @@ function makeMeshMaterial() {
     side: THREE.DoubleSide,
     transparent: false,
     depthWrite: true,
-    alphaToCoverage: !!(G && G.msaa),
   });
-  if (G && G.msaa) mat.defines = Object.assign(mat.defines || {}, { T3_A2C: '' });
   return mat;
 }
 
@@ -339,7 +317,7 @@ function makeImpostorMaterial(tex, ntex) {
     uniforms: {
       vlS: ctx.VL.vlS, vlG: ctx.VL.vlG, vlC: ctx.VL.vlC, vlD: ctx.VL.vlD,
       uMap: { value: tex }, uNMap: { value: ntex },
-      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 }, uInE: { value: -1 }, uHead: U_HEAD,
+      uOutS: { value: 0 }, uOutE: { value: 1 }, uTD: { value: 1 },
       uCols: { value: COLS }, uRows: { value: ROWS },
       uNViews: { value: N_VIEWS }, uNYaw: { value: N_YAW },
       toneMappingExposure: { value: 1 },
@@ -356,8 +334,7 @@ function makeImpostorMaterial(tex, ntex) {
       attribute float aYaw;
       attribute float aKeep;
       uniform float uTD;
-      uniform float uOutS, uOutE, uInE;
-      uniform vec3 uHead;
+      uniform float uOutS, uOutE;
       varying float vSpecies;
       varying vec3 vTint;
       varying float vYaw;
@@ -382,7 +359,7 @@ function makeImpostorMaterial(tex, ntex) {
         #endif
         vTreeCenter = (modelMatrix * vec4(instPos, 1.0)).xyz;
         vec3 worldUp = vec3(0.0, 1.0, 0.0);
-        vec3 toCam = uHead - vTreeCenter;
+        vec3 toCam = cameraPosition - vTreeCenter;
         vec3 toCamXZ = vec3(toCam.x, 0.0, toCam.z);
         float xzLen = length(toCamXZ);
         // Cylindrical billboard: face the camera in yaw only, stay world-upright
@@ -394,17 +371,10 @@ function makeImpostorMaterial(tex, ntex) {
         vBillFwd = billFwd;
         vQuad = position.xy;
         vec3 worldPos = vTreeCenter + position.x * billRight * instSX + position.y * worldUp * instSY;
-        float d = distance(vTreeCenter, uHead);
-        float dj = d;
-        {
-          float d = dj;
-          ${JIT_GLSL}
-          dj = d;
-        }
+        float d = distance(vTreeCenter, cameraPosition);
         vFade = (uOutS > 1.0e8) ? 1.0 : (1.0 - smoothstep(uOutS, uOutE, d));
         vFade *= clamp((uTD * 1.08 - aKeep) / 0.08, 0.0, 1.0);
         vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
-        if (dj < uInE) mvPosition.xyz *= 1.0 + ${LOD_PUSH.toFixed(4)};
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }
@@ -417,7 +387,6 @@ function makeImpostorMaterial(tex, ntex) {
       uniform sampler2D uMap;
       uniform sampler2D uNMap;
       uniform float uCols, uRows, uNViews, uNYaw;
-      uniform vec3 uHead;
       varying float vSpecies;
       varying vec3 vTint;
       varying float vYaw;
@@ -456,7 +425,7 @@ function makeImpostorMaterial(tex, ntex) {
       vec3 sampleN(int viewIndex, vec2 local) { return texture2D(uNMap, cellUv(viewIndex, local)).rgb * 2.0 - 1.0; }
       void main() {
         vec2 local = vQuad + 0.5;
-        vec3 dir = normalize(uHead - vTreeCenter);
+        vec3 dir = normalize(cameraPosition - vTreeCenter);
         float elev = asin(clamp(dir.y, 0.0, 1.0));
         // Atlas views were baked with the tree at identity yaw; subtract the
         // instance yaw so a rotated mesh fades to the matching impostor cell.
@@ -498,21 +467,15 @@ function makeImpostorMaterial(tex, ntex) {
         vec4 tex = mix(mix(sampleView(vA0, lA), sampleView(vA1, lA), yt), mix(sampleView(vB0, lB), sampleView(vB1, lB), yt), et);
         vec3 nc = mix(mix(sampleN(vA0, lA), sampleN(vA1, lA), yt), mix(sampleN(vB0, lB), sampleN(vB1, lB), yt), et);
         float a = clamp((tex.a - 0.38) / max(fwidth(tex.a), 1e-4) + 0.5, 0.0, 1.0);
-        #ifdef T3_A2C
-          a *= vFade;   // v1.31.67 (r5 G5) the soft edge and the fade go out as coverage: the far forest's cut-out edges were hard (alpha 1 after a 0.5 test) and shimmered
-          if (a < 0.02) discard;
-        #else
-          if (vFade < 0.999) a *= step(worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vFade);
-          if (a < 0.5) discard;
-          a = 1.0;
-        #endif
+        if (vFade < 0.999) a *= step(worldDither(vTreeCenter + vec3(vQuad, 0.0) * 4.0), vFade);
+        if (a < 0.5) discard;
         float fol = smoothstep(0.02, 0.07, tex.g - tex.r);   // same leaf-only tint as the meshes, so the dissolve does not change colour
         vec3 albedo = toLinear(tex.rgb * mix(vec3(1.0), vTint, fol));
         vec3 nWorld = normalize(-nc.x * vBillRight - nc.y * vBillUp + nc.z * vBillFwd);
         vec3 nTerm = mix(vlG, vlS, 0.5 + 0.5 * nWorld.y) + vlC * max(dot(nWorld, vlD), 0.0);
         vec3 upTerm = mix(vlG, vlS, 1.0) + vlC * max(vlD.y, 0.0);
         vec3 lit = albedo * mix(nTerm, upTerm, uFill) * 0.3183099 * uGain;
-        gl_FragColor = vec4(lit, a);
+        gl_FragColor = vec4(lit, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -523,7 +486,6 @@ function makeImpostorMaterial(tex, ntex) {
     depthWrite: true,
     alphaToCoverage: !!(ctx.GFX && ctx.GFX.msaa),
   });
-  if (ctx.GFX && ctx.GFX.msaa) mat.defines = Object.assign(mat.defines || {}, { T3_A2C: '' });
   return mat;
 }
 
@@ -1003,7 +965,6 @@ function pack() {
       mats['lod' + l].uniforms.uTD.value = TD;
       mats['lod' + l].uniforms.uOutS.value = bands[l].outS;
       mats['lod' + l].uniforms.uOutE.value = bands[l].outE;
-      mats['lod' + l].uniforms.uInE.value = l > 0 ? bands[l - 1].outE : -1;
     }
   }
   {
@@ -1030,7 +991,6 @@ function pack() {
     mats.imp.uniforms.uTD.value = TD;
     mats.imp.uniforms.uOutS.value = bands[5].outS;
     mats.imp.uniforms.uOutE.value = bands[5].outE;
-    mats.imp.uniforms.uInE.value = bands[4].outE;
   }
   api.draws = draws;
   api.tris = tris;
@@ -1041,7 +1001,7 @@ function pack() {
 function tick(dt) {
   if (!api.ready) return;
   if (!enabled) return;
-  ctx.camera.getWorldPosition(_cp); U_HEAD.value.copy(_cp);
+  ctx.camera.getWorldPosition(_cp);
   packAcc += dt || 0;
   const moved = _cp.distanceToSquared(lastCp) > 12 * 12;   // v1.31.32 was 8 m / 0.15 s: a pack costs ~3-8 ms (x3-4 on a Quest), 6-7 times a second. The per-frame shader fades use the true camera distance, so a 12 m / 0.35 s old list only decides what is drawn (the lists reach 40 m past the far fade)
   if (moved || packAcc > 0.35) {

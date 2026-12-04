@@ -3,6 +3,10 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.78 – Round 6: tree changes from v1.31.67 reverted
+- Neil (round 6): the far-tree and LOD changes of v1.31.67 are reverted (wildlife/tree3d.js is exactly as it was at v1.31.66): far coverage edges and fades, un-swayed dither, the incoming LOD drawn deeper, the single head point. The cockpit guard from v1.31.67 stays. The close-tree flicker (0-100 m) is handled next.
+- No new save keys. No story restart needed.
+
 ## v1.31.77 – Round 5 T9 + T10: Dad's box is there before you arrive, and you grab it like cargo
 - **T9:** Dad's box now sits on Irma's table from the flight on (steps fly to the Irma talk), at the far end of the table clear of your pack, not when the talk ends. It does not show at the cabin/Pete steps.
 - **T10 (VR):** squeeze the grip with your hand on the box to take it, like the Cub's cargo. It stays in your hand (no more floating in front of you). Let go over the Cub's rear seat to load it (the ghost shows where) and strap it in as before. At the cabin: over the bench puts it there (opens the box), over the truck cab/tray stows it. Anywhere else it drops to the floor and can be grabbed again; over Irma's table it goes back there. Pointing at it with the trigger still works as a fallback. Desktop is unchanged (E).
