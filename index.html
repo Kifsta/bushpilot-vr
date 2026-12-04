@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.59';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.60';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -11222,13 +11222,13 @@ function cmpCircles(dt, aim) {   // v1.31.17 the cue: a yellow circle round the 
 function cmpPick(h, nI) {   // v1.31.17 the animal the pointing hand h aims nearest to (inside CONE_DEG): CMP.PT.cand / th, and CMP.hit when the aim passes through it (a small function of its own so it gets optimised: no per-frame garbage)
   let bc = Math.cos(CMP.PT.CONE_DEG * 0.0174533), bi = -1;   // the nearest in angle, inside the cone
   let bl = 1e9;   // the animal nearest the aim in angle among those not yet logged (a logged one only gets in the way when the aim passes through its body, in front of the candidate)
-  for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh || CMP.seen[rec.id]) continue; const vx = rec.p.x - _cmO.x, vy = rec.p.y - _cmO.y, vz = rec.p.z - _cmO.z, L = hyp(vx, vy, vz); if (L < 0.5 || L > (CMP.tutEag && rec.id === 'golden_eagle' ? 280 : CMP.RC)) continue;   // v1.31.53 the tutorial's circling eagle can be pointed at out to 280 m
+  for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh || CMP.seen[rec.id]) continue; const vx = rec.p.x - _cmO.x, vy = rec.p.y - _cmO.y, vz = rec.p.z - _cmO.z, L = hyp(vx, vy, vz); if (L < 0.5 || L > (CMP.RC)) continue;   // v1.31.53 the tutorial's circling eagle can be pointed at out to 280 m
     const cs = (vx * _cmD.x + vy * _cmD.y + vz * _cmD.z) / L; if (cs > bc) { bc = cs; bi = i; bl = L; } }
   if (bi >= 0) for (let i = 0; i < nI; i++) { const rec = LAWN.items[i]; if (!rec.mesh || !CMP.seen[rec.id]) continue; const L = hyp(rec.p.x - _cmO.x, rec.p.y - _cmO.y, rec.p.z - _cmO.z); if (L < bl && cmpAim(_cmO, _cmD, rec.p, rec.r, bl)) { bi = -1; break; } }
   if (bi >= 0) { const rec = LAWN.items[bi], L = bl; CMP.PT.th[h] = Math.acos(clamp(bc, -1, 1)) * 57.2958;
     _cmP.copy(rec.p); const P = CMP.PT;   // the clear-line test (8 terrain samples through the wrapped groundY, which boxes its results) is cached per hand for LOS_S seconds, so pointing costs next to no garbage
     if (P.lk[h] !== bi || CMP.clock - P.lt[h] > P.LOS_S || CMP.clock < P.lt[h]) { P.lo[h] = cmpLos(_cmE, _cmP); P.lk[h] = bi; P.lt[h] = CMP.clock; }
-    if (P.lo[h]) { CMP.PT.cand[h] = bi; const t = cmpAim(_cmO, _cmD, rec.p, Math.max(rec.r, L * Math.tan(CMP.PT.CENTRE_DEG * 0.0174533)), CMP.tutEag && rec.id === 'golden_eagle' ? 280 : CMP.RC); if (t > 0) { CMP.hit[h] = bi; CMP.PT.t[h] = t; } } }
+    if (P.lo[h]) { CMP.PT.cand[h] = bi; const t = cmpAim(_cmO, _cmD, rec.p, Math.max(rec.r, L * Math.tan(CMP.PT.CENTRE_DEG * 0.0174533)), CMP.RC); if (t > 0) { CMP.hit[h] = bi; CMP.PT.t[h] = t; } } }
 }
 // v1.31.28 THE AIM ORIGIN. A person points with the line from ONE eye (the dominant one) through the fingertip, but the head pose is the point halfway between the eyes (EYE_X was 0): the line from there through the same fingertip lands about 3 cm / half a metre away at the animal's range (~3.7 degrees at arm's length)
 // Now the origin is the dominant eye (the dominant hand's side, 3.2 cm: EYE_X) plus the player's own nudge (GFX.aimx / aimy in cm, in the existing bp_gfx settings; CALIBRATE AIM in the menu solves them from one pointed-at marker). A test ray override is a fingertip already on the line from the head centre (window.__eyeX moves its eye).
@@ -11274,7 +11274,7 @@ function cmpSpotTick(dt) {
       if (L < (CMP.tutEag && rec.id === 'golden_eagle' ? 280 : CMP.RB) && L > 0.5 && (dx * _cmF.x + dy * _cmF.y + dz * _cmF.z) / L > 0.5) {   // inside your view (60 degrees)
         if (CMP.hit[0] === i || CMP.hit[1] === i) how = 'R';
         else if (CMP.bI === i && CMP.clock - CMP.bT < 0.9) how = 'B';
-        if (how === 'B' && !cmpLos(_cmE, _cmP)) how = ''; if (how === 'B' && (rec.id === 'red_fox' || rec.id === 'golden_eagle') && tutNoBino()) how = ''; }   // v1.31.53 tutorial: point at these two   // (a pointed-at animal's line was checked in cmpPick)
+        if (how === 'B' && !cmpLos(_cmE, _cmP)) how = ''; if (how === 'B' && rec.id === 'red_fox' && tutNoBino()) how = ''; }   // v1.31.53 tutorial: point at the fox (v1.31.60 round 4: the eagle is spotted with the binoculars again)   // (a pointed-at animal's line was checked in cmpPick)
       if (how) { CMP.hold[i] += dt; if (how === 'B' && CMP.hold[i] > lp) { lp = CMP.hold[i]; lock = i; } if (CMP.hold[i] >= (how === 'R' ? CMP.PT.SPOT_S : CMP.HOLD)) { CMP.hold[i] = 0; cmpSpot(rec, how, L); lock = -1; } }
       else CMP.hold[i] = Math.max(0, CMP.hold[i] - dt * 2); } }
   if (!aim) { CMP.PT.on[0] = CMP.PT.on[1] = false; CMP.PT.dw[0] = CMP.PT.dw[1] = 0; CMP.hit[0] = CMP.hit[1] = -1; }
@@ -14553,7 +14553,7 @@ function tutAckTick(dt) {   // VR: the UI pointer on the OK button, the trigger 
   if ((hov >= 0) !== (TUT.ackH >= 0)) { TUT.ackH = hov; TUT.ackDw = 0; tutCueDraw(); } if (hov >= 0 && prs) tutAck(); }   // v1.31.59 (round 4) the trigger on OK only: no dwell
 const TUT_GOAL = { A: 'Read Pete\'s letter, then drive to the airstrip cabin.', B: 'Go through the cabin and see what Dad left behind.', C: 'Answer the radio.', D: 'Find Dad\'s old Field Guide on the bookshelf.',
   E: 'Check the Cub over and fix anything that\'s damaged.', F: 'Refuel the Cub.', G: 'Fit the radio to the Cub.', H: 'Start the engine using the clipboard checklist.', I: 'Fly to Dry Fork and land.',
-  J: 'Get your pack from Irma.', K: 'Deal with the fox on Irma\'s property.', L: 'Report back to Irma.', M: 'Take Dad\'s box to the cabin and open it.', N: 'Pick your first job from the job board.' };   // v1.31.51 one goal a chapter (Neil's round 3 list); O (Pete's last call) has none
+  J: 'Get your pack from Irma.', K: 'Scare the fox off Irma\'s property: shoot to scare it, not to kill.', L: 'Report back to Irma.', M: 'Take Dad\'s box to the cabin and open it.', N: 'Pick your first job from the job board.' };   // v1.31.51 one goal a chapter (Neil's round 3 list); O (Pete's last call) has none
 function tutChap() { const s = tutS(); if (!s) return '';
   if (s === 'letter' || s === 'drive') return 'A'; if (s === 'cabin') return 'B'; if (s === 'pete') return 'C'; if (s === 'gbook') return 'D';
   if (s === 'fly') { const f = STORY.said.tut.f || 'check'; return f === 'check' || f === 'fix' ? 'E' : f === 'fuel' ? 'F' : f === 'mods' ? 'G' : (f === 'walk' || f === 'clip' || f === 'start' || f === 'roll' || f === 'lift') ? 'H' : 'I'; }
@@ -15048,12 +15048,39 @@ shkLine = (o => function (K) {
     if (s === 'supplies') return STORY.said.tut.h.tk ? 'THE PACK ON THE TABLE, {P}. IT\'S ALL IN THERE.' : 'THERE YOU ARE, {P}! COME HERE A MINUTE.';
     if (s === 'log' || s === 'guide') return 'I SAW IT RUN FROM HERE. WRITE IT UP, THEN COME AND SEE ME, {P}.';
     if (s === 'eagle' || s === 'sneak' || s === 'fox') return 'LOOK EAST OVER THE FLATS: IF THE EAGLE\'S STILL CIRCLING, THAT\'S WHERE CLOVER WENT. GO QUIETLY.';
-    if (s === 'rifle') return 'KEEP THE MUZZLE DOWNRANGE AND YOUR FINGER OFF THE TRIGGER TILL YOU\'RE ON IT. I JUST WANT IT SCARED OFF.';
+    if (s === 'rifle') return 'A SHOT IN THE DIRT BESIDE IT, NOT AT IT: I JUST WANT IT SCARED OFF, NOT HURT. MUZZLE DOWNRANGE, FINGER OFF THE TRIGGER TILL YOU\'RE ON IT.';
     if (s === 'return') return 'YOU\'RE BACK. I SAW IT RUN. THANK YOU, {P}.';
     return 'MIND THE PROP, {P}. COFFEE\'S ON AT THE DINER.'; }
   if (K.k === 'hardware' && tutS() === 'supplies') return 'IRMA\'S GOT YOUR PACK ON HER TABLE OUT FRONT, RIFLE AND ALL. GO SEE HER FIRST.';
   return o(K); })(shkLine);
 // ---- the animals (the existing golden eagle and red fox, moved here for these steps) ----
+const TUTW = { g: null, O: null, T0: null, trL: 0 };   // v1.31.60 (round 4) the fox's wood: dense spruce round Clover's clearing, a rocky outcrop to sneak to, a trail to it (tutorial only)
+function tutWoods() { if (TUTW.g) return TUTW; const S = tutSite(), H = DFSTORE.o; if (!S || !H) return null;
+  let dx = H.x - S.x, dz = H.z - S.z; const dl = Math.max(1, hyp(dx, dz)); dx /= dl; dz /= dl; const px = -dz, pz = dx;   // toward the store (where you come from), and across it
+  const O = { x: S.x + dx * 30, z: S.z + dz * 30 }, T0 = { x: S.x + dx * 88 + px * 6, z: S.z + dz * 88 + pz * 6 }, CP = { x: S.x + dx * 60 - px * 9, z: S.z + dz * 60 - pz * 9 }; TUTW.O = O; TUTW.T0 = T0;
+  const TR = []; for (let i = 0; i <= 26; i++) { const t = i / 26, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t, E = { x: O.x + dx * 2.5, z: O.z + dz * 2.5 }; TR.push({ x: a * T0.x + b * CP.x + c * E.x, z: a * T0.z + b * CP.z + c * E.z }); }
+  for (let i = 1; i < TR.length; i++) TUTW.trL += hyp(TR[i].x - TR[i - 1].x, TR[i].z - TR[i - 1].z); TUTW.TR = TR;
+  const segD = (x, z, A, B) => { const ux = B.x - A.x, uz = B.z - A.z, L2 = ux * ux + uz * uz || 1, t = clamp(((x - A.x) * ux + (z - A.z) * uz) / L2, 0, 1); return hyp(x - A.x - ux * t, z - A.z - uz * t); };
+  const trD = (x, z) => { let m = 1e9; for (let i = 1; i < TR.length; i++) m = Math.min(m, segD(x, z, TR[i - 1], TR[i])); return m; };
+  let sd = 0x5eed1; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // its own seed: the world rand() stream is untouched
+  const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const C = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const tree = mergeGeometries([col(new THREE.CylinderGeometry(0.12, 0.2, 1.6, 6).translate(0, 0.8, 0), 0x4a3424), col(new THREE.ConeGeometry(1.9, 4.2, 7).translate(0, 3.2, 0), 0x1f3d26), col(new THREE.ConeGeometry(1.45, 3.6, 7).translate(0, 5.4, 0), 0x234529), col(new THREE.ConeGeometry(0.95, 3.2, 7).translate(0, 7.5, 0), 0x284d2e)]);
+  const P = []; for (let k = 0; k < 5000 && P.length < 280; k++) { const a = r() * Math.PI * 2, rr = 10 + Math.sqrt(r()) * 52; let x = S.x + Math.cos(a) * rr, z = S.z + Math.sin(a) * rr;
+    if (k % 3 === 0) { const i = 1 + Math.floor(r() * (TR.length - 1)), side = r() < 0.5 ? -1 : 1, off = 3.2 + r() * 9; x = TR[i].x + px * side * off; z = TR[i].z + pz * side * off; }   // a third line the trail
+    if (hyp(x - S.x, z - S.z) < 9 || hyp(x - O.x, z - O.z) < 6 || trD(x, z) < 2.6 || segD(x, z, O, S) < 4.5 || hyp(x - H.x, z - H.z) < 32 || onStrip(x, z, 18)) continue;
+    if (P.some(q => (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z) < 5.3)) continue; P.push([x, z, 0.75 + r() * 0.65, r() * 6.3]); }
+  const g = new THREE.Group(); g.visible = false; g.userData.noBatch = true;
+  const im = new THREE.InstancedMesh(tree, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), P.length); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  P.forEach((p, i) => { q.setFromAxisAngle(up, p[3]); sc.set(p[2], p[2] * (0.9 + 0.25 * ((i * 7) % 5) / 4), p[2]); ps.set(p[0], groundY(p[0], p[1]) - 0.15, p[1]); im.setMatrixAt(i, m4.compose(ps, q, sc)); }); im.castShadow = true; im.receiveShadow = true; im.userData.noBatch = true; g.add(im);
+  const RK = [[0, 0.5, 0, 1.9, 1.5, 1.6, 0.2], [1.6, 0.35, 0.9, 1.3, 1.1, 1.2, 1.1], [-1.5, 0.3, 0.6, 1.2, 0.9, 1.4, 2.3], [0.4, 0.25, -1.4, 1.1, 0.8, 1.0, 0.7], [-0.6, 1.35, -0.2, 0.9, 0.8, 0.9, 1.7], [2.4, 0.2, -0.6, 0.8, 0.6, 0.7, 2.9]];
+  const rg = mergeGeometries(RK.map(k => col(new THREE.DodecahedronGeometry(1, 0).scale(k[3], k[4], k[5]).rotateY(k[6]).translate(k[0], k[1], k[2]), k[1] > 1 ? 0x8d8a82 : 0x77746d)));
+  const rock = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); rock.position.set(O.x, groundY(O.x, O.z) - 0.2, O.z); rock.rotation.y = Math.atan2(dx, dz); rock.castShadow = rock.receiveShadow = true; rock.userData.noBatch = true; g.add(rock);
+  const v = [], hw = 0.65; for (let i = 0; i < TR.length; i++) { const A = TR[Math.max(0, i - 1)], B = TR[Math.min(TR.length - 1, i + 1)], tx = B.x - A.x, tz = B.z - A.z, tl = hyp(tx, tz) || 1, nx = -tz / tl * hw, nz = tx / tl * hw, T = TR[i];
+    v.push(T.x + nx, groundY(T.x + nx, T.z + nz) + 0.06, T.z + nz, T.x - nx, groundY(T.x - nx, T.z - nz) + 0.06, T.z - nz); }
+  const idx = []; for (let i = 0; i < TR.length - 1; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); tg.setIndex(idx); tg.computeVertexNormals();
+  const trail = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ color: 0x7a6142, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })); trail.receiveShadow = true; trail.userData.noBatch = true; g.add(trail);
+  scene.add(g); TUTW.g = g; TUTW.n = P.length; return TUTW; }
 function tutAnimals(on) {
   const fox = LAWN.items.find(r => r.id === 'red_fox'), eag = LAWN.items.find(r => r.id === 'golden_eagle'); if (!fox || !eag) return false; TUTA.fox = fox; TUTA.eag = eag;
   const S = tutSite(), R = eag.rap, W = fox.W; if (!R || !W || !fox.mesh || !R.fly || !R.fly.isObject3D || !R.perch || !R.perch.isObject3D) return false;
@@ -15062,10 +15089,10 @@ function tutAnimals(on) {
     R.cx = S.x; R.cz = S.z; R.R = 38; R.H = 48; R.spd = 14; R.circS = 1e9; R.bank = Math.atan(R.spd * R.spd / (R.R * RAP_BANK_G)); R.yc = groundY(S.x, S.z) + R.H; R.st = 'circuit'; R.t = 0; R.ang = 0; R.perch.visible = false; R.fly.visible = true;
     if (R.actGlide) R.actGlide.stop(); if (R.actFlap) R.actFlap.reset().setEffectiveWeight(1).play(); R.mode = 'flap'; eag.A.position.set(S.x + R.R, R.yc, S.z);
     W.hx = S.x + 1.7; W.hz = S.z + 0.9; TUTA.B = Object.assign({}, W.B, { fl: 6 }); W.B = TUTA.B; fox.mesh.position.set(W.hx, groundY(W.hx, W.hz), W.hz); W.yaw = W.hdg = Math.atan2(-1.7, -0.9) + 0.3; W.st = 'graze'; W.t = 0; W.v = 0; TUTA.fled = 0;
-    const g = TUTA.goat; g.position.set(S.x, groundY(S.x, S.z) + 0.02, S.z); g.rotation.y = 0.5; g.scale.setScalar(1.35); g.visible = true; TUTA.on = true; }
+    const g = TUTA.goat; g.position.set(S.x, groundY(S.x, S.z) + 0.02, S.z); g.rotation.y = 0.5; g.scale.setScalar(1.35); g.visible = true; TUTA.on = true; const Wd = tutWoods(); if (Wd) Wd.g.visible = true; }   // v1.31.60 + the fox's wood
   else if (!on && TUTA.on) {
     const O = TUTA.orig; R.cx = O.cx; R.cz = O.cz; R.R = O.R; R.H = O.H; R.yc = O.yc; R.spd = O.spd; R.circS = O.circS; R.bank = O.bank; R.st = 'perch'; R.t = 0; eag.A.position.set(R.px, R.py, R.pz); eag.A.rotation.set(0, R.yaw, 0); R.fly.visible = false; R.perch.visible = true;
-    W.hx = O.hx; W.hz = O.hz; W.B = O.B; fox.mesh.position.set(O.fx, groundY(O.fx, O.fz), O.fz); W.st = 'idle'; W.t = 0; W.v = 0; TUTA.goat.visible = false; TUTA.on = false; }
+    W.hx = O.hx; W.hz = O.hz; W.B = O.B; fox.mesh.position.set(O.fx, groundY(O.fx, O.fz), O.fz); W.st = 'idle'; W.t = 0; W.v = 0; TUTA.goat.visible = false; TUTA.on = false; if (TUTW.g) TUTW.g.visible = false; }
   return true; }
 lawnStep = (o => function (rec, dt, px, pz, pgy) {
   if (rec !== TUTA.fox || !TUTA.on) return o(rec, dt, px, pz, pgy);
@@ -15082,14 +15109,14 @@ function tutLine2(s) {
   if (s === 'guide') { const G = window.GDE && GDE.state ? GDE.state() : null, op = G && (G.bookOpen || G.desk === 1), v = renderer.xr.isPresenting;   // v1.31.43 the guide is the Field Guide book in your pack (not the clipboard)
     if (!op) return v ? 'Your Field Guide is the book in your pack: reach over your shoulder for the pack, take the book out, trigger opens it.' : 'Your Field Guide is the book in your pack: L takes it out and opens it.';
     return v ? 'Page through it: trigger turns the page, or point at a chapter tab on the edge.' : 'Page through it: , and . turn the pages, L puts it away.'; }
-  if (s === 'eagle') return renderer.xr.isPresenting ? 'Spot the eagle by pointing at it (circling to the east) - fingertip over it, hold.' : 'Spot the eagle: centre it and hold still (circling to the east).';
-  if (s === 'sneak') return 'Sneak to the marked spot: crouch, slow right down.';
-  if (s === 'fox') return renderer.xr.isPresenting ? 'Point at the fox to spot it.' : 'Spot the fox: keep it centred and hold still.';
+  if (s === 'eagle') return renderer.xr.isPresenting ? 'Spot the eagle with your binoculars: take them off your belt, raise them to your eyes and hold the eagle in the middle (it is circling to the east).' : 'Spot the eagle with your binoculars: V raises them; hold the eagle in the middle (circling to the east).';
+  if (s === 'sneak') return 'Follow the trail through the spruce to the rocks: crouch and slow right down, or the fox will bolt.';
+  if (s === 'fox') return renderer.xr.isPresenting ? 'From the rocks, point at the fox to spot it: fingertip over it, hold.' : 'Spot the fox: keep it centred and hold still.';
   if (s === 'rifle') { const v = renderer.xr.isPresenting;
     if (!RFL.hand) return v ? 'Take the rifle off your back: reach over your right shoulder.' : 'Take the rifle off your back (T).';
     if (RFL.tube < 1 && !RFL.ch) return v ? 'Load it: press B on the rifle hand (or rounds from the belt pouch into the side gate).' : 'Load it: Z puts a round through the gate.';   // v1.31.53 B loads + chambers one round in the tutorial
     if (!RFL.ch || !RFL.cocked) return v ? 'Work the lever down and back up to chamber a round.' : 'Work the lever (X) to chamber a round.';
-    return 'Muzzle away from people, finger off the trigger. Put the sights on the glowing spot and squeeze.'; }
+    return 'Shoot to SCARE, not to kill: put the sights on the glowing spot in the dirt beside the fox and squeeze. The bang sends it running, unhurt.'; }
   if (s === 'return') return renderer.xr.isPresenting ? 'Wave at Irma.' : 'Walk up to Irma.';
   if (s === 'package') return tutPkgLine(); if (s === 'tour') return tutTourLine();
   if (s === 'radio') return mode !== 'plane' ? 'Back to the Cub: the new radio is blinking.' : 'The radio lamp is blinking: switch the master on and answer the call.';
@@ -15123,7 +15150,7 @@ function tutIdle() {   // no tutorial: the animals go home, the prices come back
   if (TUTO.anch || TUTO.G[0].visible) { for (const g of TUTO.G) g.visible = false; for (const L of TUTO.L) L.m.visible = false; TUTO.anch = false; } if (CRAD.sub.visible && !CRAD.on) cradSub('');
   if (TUT2.box.visible || TUT2.ghost.visible || TUT2.gbox.visible || TUT2.rif.visible || TUT2.talk.on) { TUT2.box.visible = TUT2.ghost.visible = TUT2.gbox.visible = TUT2.rif.visible = false; talkClose(); }
   if (TUT.free) tutFreeSync(); if (TUTA.on) tutAnimals(false); if (TUTA.tab.visible) TUTA.tab.visible = false; if (!TUTA.irma.f.hide) TUTA.irma.f.hide = true; if (TEDGE.m.visible) { TEDGE.m.visible = false; TEDGE.a = 0; } if (TUT.ack) TUT.ack = false; }
-const tutNoBino = () => { const s = tutOn() ? tutS() : ''; return s === 'eagle' || s === 'sneak' || s === 'fox' || s === 'rifle'; };   // v1.31.53 Neil: the tutorial's eagle and fox are spotted by pointing only (the binoculars don't log them)
+const tutNoBino = () => { const s = tutOn() ? tutS() : ''; return s === 'eagle' || s === 'sneak' || s === 'fox' || s === 'rifle'; };   // v1.31.53 the tutorial's fox is spotted by pointing only (v1.31.60: the eagle by the binoculars, round 4)
 function tutSpotAssist(rec, how, range, dt) {   // desktop: nothing points or raises binoculars, so the crosshair held on it counts
   if (renderer.xr.isPresenting || !rec || !rec.mesh || CMP.seen[rec.id]) return; if (how === 'B' && !BINO.on && !BINO.desk) { TUTA.sp = 0; return; }
   camera.getWorldPosition(TUT._p); camera.getWorldDirection(TUT._q2 || (TUT._q2 = new THREE.Vector3())); const P = rec.mesh.getWorldPosition(TUTA._v || (TUTA._v = new THREE.Vector3())); P.y += rec.spotY;
@@ -15139,13 +15166,13 @@ function tutTick2(dt, s) {
     else if (s === 'guide') { const G = window.GDE && GDE.state ? GDE.state() : null, op = G && (G.bookOpen || G.desk === 1);   // v1.31.43 the Field Guide out of the pack, open, two pages turned (or a chapter tab)
       if (op) { if (!(TUT2.gp >= 0)) { TUT2.gp = G.spread; TUT2.gn = 0; sfx('tick'); tutCue(tutLine2('guide'), 8); } else if (G.spread !== TUT2.gp) { TUT2.gn++; TUT2.gp = G.spread; if (TUT2.gn >= 2) { sfx('ping'); tutCue('Birds, animals, plants, the strips: what you spot goes in here. Now back to Irma at the Dry Fork hangar.', 9); tutSet('return', true); return; } } } }
     else if (TUT_SEQ.indexOf(s) >= TUT_SEQ.indexOf('eagle') && TUT_SEQ.indexOf(s) <= TUT_SEQ.indexOf('rifle')) { if (!TUTA.on) { if (tutAnimals(true)) TUTA.ens = 1; } } }
-  CMP.tutEag = s === 'eagle'; if (s === 'eagle') { tutSpotAssist(TUTA.eag, 'R', 280, dt);   // v1.31.53 pointing (desktop: the crosshair), not the binoculars
-  if (CMP.seen.golden_eagle) { sfx('ping'); tutCue('Spotted. It is in the Field Guide now. Go and see what it has found.', 7); tutSet('sneak'); } }
+  CMP.tutEag = s === 'eagle'; if (s === 'eagle') { tutSpotAssist(TUTA.eag, 'B', 280, dt);   // v1.31.60 (round 4) the binoculars (desktop: V, the eagle held in the middle); CMP.tutEag stretches the binocular range to 280 m
+  if (CMP.seen.golden_eagle) { sfx('ping'); tutSet('sneak'); TUT.txt = ''; tutCue('Spotted. Your Field Guide keeps a compendium of every species you spot: the eagle is in it now. Now follow the trail to the rocks and see what it has found.', 9); } }
   else if (s === 'sneak' || s === 'fox' || s === 'rifle') {
     const f = TUTA.fox; if (!f || !f.mesh) return; const d = hyp(TUT._p.x - f.mesh.position.x, TUT._p.z - f.mesh.position.z);
     if (TUTA.fled) { TUTA.fledT += dt; if (TUTA.fledT > 8 && d > 60) { tutFoxHome(); tutCue('It has crept back to its meal. Slower this time: crouch.', 7); } }
-    else if (s === 'sneak') { if (d < 50 && (f.W.st === 'graze')) { tutCue(tutLine2('fox'), 8); tutSet('fox'); } else if (d < 70 && TUTA.spd > 2.3 && (TUT.rt = (TUT.rt || 0) + dt) > 6) { TUT.rt = 0; tutCue('Easy: crouch and slow down, or it will bolt.', 6); } }
-    if (s === 'sneak' || s === 'fox') { if (CMP.seen.red_fox) { sfx('ping'); tutCue('Spotted: a red fox, at Clover. Irma wants it gone: take the rifle.', 8); tutSet('rifle'); } else tutSpotAssist(f, 'R', 45, dt); }
+    else if (s === 'sneak') { const Wd = tutWoods(), dO = Wd ? hyp(TUT._p.x - Wd.O.x, TUT._p.z - Wd.O.z) : 1e9; if ((dO < 4.5 || d < 22) && (f.W.st === 'graze')) { tutCue(tutLine2('fox'), 8); tutSet('fox'); } else if (d < 70 && TUTA.spd > 2.3 && (TUT.rt = (TUT.rt || 0) + dt) > 6) { TUT.rt = 0; tutCue('Easy: crouch and slow down, or it will bolt.', 6); } }
+    if (s === 'sneak' || s === 'fox') { if (CMP.seen.red_fox) { sfx('ping'); tutSet('rifle'); TUT.txt = ''; tutCue('Spotted: a red fox, at Clover (in the compendium now too). Irma wants it scared off, not killed: take the rifle and put a shot in the dirt beside it.', 9); } else tutSpotAssist(f, 'R', 45, dt); }
     if (s === 'rifle') {
       if (HUNT.shots !== TUTA.shots) { const n = HUNT.shots - TUTA.shots; TUTA.shots = HUNT.shots; if (n > 0 && !tutFoxShot(f)) tutCue('Missed. Breathe out, hold on its shoulder, squeeze.', 5); }
       for (const b of RFL.bullets) { if (b.tf) continue; if (tutSegNear(b.o, b.p, f.mesh.position, 1.1)) { b.tf = 1; tutFoxHit(f); break; } }
@@ -15348,8 +15375,8 @@ function tutTargets(s) {
   else if (s === 'dadbox') { if (TUT2.bx === 'cubu') { const P = cgStrapPoints()[0][1]; tutAddV(P, 0.02, 0.1, renderer.xr.isPresenting ? 'Strap in the box: buckle the seat belt' : 'Strap in the box: /', 20); } else if (TUT2.bx === 'carry' && !tutHome()) { plane.localToWorld(TUTO._d.copy(TUT_SEATB)); tutAddV(TUTO._d, 0.25, 0.4, 'Put it on the Cub\'s back seat', 300); } else if ((TUT2.bx === 'cub' && tutHome()) || TUT2.bx === 'irma' || TUT2.bx === 'tcab' || TUT2.bx === 'ttray') { TUT2.box.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0.15, 0.4, 'Take Dad\'s box', 300); } else if (TUT2.bx === 'cub') { if (mode === 'plane') tutAdd(HANGAR.x, HANGAR.y + 6, HANGAR.z, 4, 'Home', 6000); } else if (TUT2.bx === 'carry') { if (!tutInCabin()) tutAdd(32, 2.2, -15, 2.4, 'Dad\'s cabin', 300); tutAdd(TUT_BENCH[0], TUT_BENCH[1] + 0.12, TUT_BENCH[2], 0.35, 'Take it to the cabin bench', 30); } }
   else if (s === 'boxopen') { if (!h.bo) { TUT2.tab.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.1, 'Pull the red tab', 20); } else if (TUT2.open > 0.8) { if (!h.bt) { TUT2.bt.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the torch', 20); } if (!h.bkn) { TUT2.bkn.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, 'Take the knife', 20); } } }
   else if (s === 'return') { if (TUTA.irma && !TUTA.irma.f.hide) { TUTA.irma.f.g.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 2.0, 0.5, renderer.xr.isPresenting ? 'Wave at Irma' : 'Walk up to Irma', 80); } if (s === 'supplies' && TUTA.tab.visible) tutAdd(TUT_TB.wx, TUT_TB.wy + 0.1, TUT_TB.wz, 0.8, 'Pack, knife, lunch', 40); }
-  else if (s === 'sneak') { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 0.5, S.z, 1.6, 'Sneak to the marked spot', 400); }   // v1.31.53 a glow on the spot itself (it was a label only, 6 m up)
-  else if (s === 'rifle' && TUTA.fox && TUTA.fox.mesh && !TUTA.fled && RFL.place !== 'back' && (RFL.hand != null || RFL.place === 'desk')) { TUTA.fox.mesh.getWorldPosition(TUTO._d); tutAdd(TUTO._d.x, TUTO._d.y + 0.32, TUTO._d.z, 0.3, 'Aim here', 120); }   // v1.31.53 rifle out: a glow spot on the fox's shoulder (where to aim; the round only scares it)
+  else if (s === 'sneak') { const W = tutWoods(); if (W) { camera.getWorldPosition(TUTO._c); const dO = hyp(TUTO._c.x - W.O.x, TUTO._c.z - W.O.z); tutAdd(W.O.x, groundY(W.O.x, W.O.z) + 0.4, W.O.z, 1.2, 'Sneak to the rocks', 400); if (dO > W.trL * 0.6) tutAdd(W.T0.x, groundY(W.T0.x, W.T0.z) + 0.3, W.T0.z, 0.9, 'Trail to the rocks', 400); } else { const S = tutSite(); tutAdd(S.x, groundY(S.x, S.z) + 0.5, S.z, 1.6, 'Sneak to the marked spot', 400); } }   // v1.31.60 (round 4) the rocks at the end of the trail (and its start while you are far off)   // v1.31.53 a glow on the spot itself (it was a label only, 6 m up)
+  else if (s === 'rifle' && TUTA.fox && TUTA.fox.mesh && !TUTA.fled && RFL.place !== 'back' && (RFL.hand != null || RFL.place === 'desk')) { TUTA.fox.mesh.getWorldPosition(TUTO._d); camera.getWorldPosition(TUTO._c); { const dx = TUTO._d.x - TUTO._c.x, dz = TUTO._d.z - TUTO._c.z, L = Math.max(0.1, hyp(dx, dz)), x = TUTO._d.x - dz / L * 0.7, z = TUTO._d.z + dx / L * 0.7; tutAdd(x, groundY(x, z) + 0.08, z, 0.3, 'Aim here: the dirt, not the fox', 120); } }   // v1.31.60 (round 4) shoot to scare: the spot is in the dirt 0.7 m beside the fox (a round within 1.1 m sends it off, unhurt)   // v1.31.53 rifle out: a glow spot on the fox's shoulder (where to aim; the round only scares it)
   else if (s === 'package') { const j = tutJobFind(); if (j && j.st === 'offer') { const S = dlvS('DRYFORK'); tutAdd(S.board[0], groundY(S.board[0], S.board[1]) + 1.5, S.board[1], 0.8, 'Job board', 300); } else { const M = dlvS('MESA'); tutAdd(M.pad[0], groundY(M.pad[0], M.pad[1]) + 1, M.pad[1], 3, 'Yellow pad - Table Mesa', 6000); } }
   else if (s === 'radio' && mode === 'plane') { const k = GDEF.master.o(); if (k) { k.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.08, ENG.master ? 'Hand mic: squeeze to answer' : 'Master switch', 3); } }
   else if (s === 'home') tutAdd(HANGAR.x, HANGAR.y + 6, HANGAR.z, 4, 'Home', 6000);
@@ -15463,7 +15490,7 @@ const TALK_IRMA = {
   b: ['It\'s all in the pack on the table: lunch, glasses, a box of shells, and the rifle strapped on the side. No torch or knife, mind. Pete says your dad\'s are about somewhere.', [['I\'ll take it. Thank you, Irma.', ''], ['A rifle?', 'd']]],
   d: ['Bears, mostly. And I may have a favour to ask once you\'re kitted out. Grab the pack first.', [['Right. The pack.', '']]],
   q: ['Now, that favour. Something took Clover last night, my little nanny goat with the red collar, right out of the pen. Look east over the flats: eagles circle where there\'s something to find.', [['I\'ll go and look.', ''], ['How do I find it?', 'q2']]],   // v1.31.43 the pest quest, in her talk card
-  q2: ['Point at that bird and hold your finger on it till it\'s marked. Once you\'ve spotted it, it goes in your Field Guide. Then go quietly. If it\'s a fox, I only want it scared off.', [['On my way.', '']]],
+  q2: ['Glass that bird with your binoculars and hold it in the middle till it\'s marked. Everything you spot goes in your Field Guide: it keeps a compendium of every species you\'ve seen. Then take the trail through the spruce to the rocks, go quietly, and point at whatever it\'s found. If it\'s a fox, I only want it scared off with a shot beside it, not killed.', [['On my way.', '']]],
   r: ['There you are, {P}. I saw it run: all tail and opinions. Clover\'s back in her pen, sulking, which is how I know she\'s well. {C} for a day\'s work.', [['Thank you, Irma.', 'r2']]],   // v1.31.43 the reward and Dad's box, in her talk card
   r2: ['And Pete left this with me: a box of your dad\'s things from the strip office. It\'s there on my table. Put it on the Cub\'s back seat and strap it in. Take it home, {P}. Open it at the cabin, not here. Some things you open at home.', [['I will. Thank you.', '']]] };
 const talkTxt = t => t.replace(/\{P\}/g, tutName()).replace(/\{C\}/g, $o(TUT_CASH));

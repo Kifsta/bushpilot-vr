@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.60 – Tutorial round 4, item 9: the eagle by binoculars, the fox's spruce wood, shoot to scare
+
+Neil (round 4, item 9). No restart; no new save keys (tutorial state stays in STORY.said.tut).
+
+- **Eagle by binoculars.** Binocular spotting of the eagle is back (v1.31.53 had turned it off). The tutorial stretches the binocular range to 280 m for it. Pointing no longer reaches it (the 45 m finger range is back). Desktop: V raises the binoculars; hold the eagle in the middle. The **fox** is still spotted by **pointing** only.
+- **Compendium.** Irma's "how do I find it" reply and the "Spotted" lines say the Field Guide keeps a compendium of every species you spot. The Spotted line now comes after the step change, so it is no longer replaced at once by the next step's line.
+- **The fox's wood.** Dense spruce (280 trees, own seed, one instanced draw) round Clover's clearing. A **rocky outcrop** 30 m from the fox, on the side you come from. A dirt **trail** (about 57 m) winds through the trees to it. Glows: "Trail to the rocks" at the trail head while you are far off, and "Sneak to the rocks" on the outcrop. The sneak step ends at the rocks (within 4.5 m, or 22 m from the fox) while the fox is still grazing. The wood shows only while the fox chapter is on.
+- **Shoot to scare, not kill.** Goal K: "Scare the fox off Irma's property: shoot to scare it, not to kill." Irma, the radio line and the rifle line all say so. The aim glow sits **in the dirt 0.7 m beside the fox** ("Aim here: the dirt, not the fox"), inside the 1.1 m line that sends it running. The fox stays unhurt, as before.
+- q40 (A–O): the eagle is not spotted by the crosshair alone and is spotted by the binoculars (the line names the compendium), the wood and its glows, still sneaking 45 m out on the trail, the fox at the rocks, the aim spot in the dirt. ALL PASS.
+
 ## v1.31.59 – Tutorial round 4, items 2, 6, 8: panels at the top of the view, no lag, OK by trigger
 
 Neil (round 4, items 2, 6 and 8). No restart; no new save keys.
