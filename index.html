@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.70';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.71';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -14674,6 +14674,7 @@ function tutStartNeed() {   // the next thing the engine start wants, in the Cub
   if (E.running) { const h = STORY.said.tut.h;   // v1.31.62 Neil (5): after the start, the COM radio on, a radio check to Pete (second last), the park brake off (last)
     if (UPG.radio && !RADP.on) return ['rpw', k('COM radio ON: flip its power switch UP (grip or poke)', 'Shift+C')];
     if (UPG.radio && !h.rk) return ['rcheck', vr ? 'Radio check: grab the hand mic, squeeze the trigger and call Pete' : 'Radio check: hold \' to key the mic and call Pete'];
+    if (!h.rf) return ['rfm', vr ? 'Before the brake comes off, read the RFM: lift your clipboard, open the RFM tab, TAKE-OFF chapter' : 'Before the brake comes off, read the RFM: N for the clipboard, RFM tab, TAKE-OFF chapter (, and . turn pages)'];   // v1.31.71 (r5 T2) the RFM before the park brake
     if (PB.on) return ['pbrk', k('Park brake OFF: push the T-handle in', '\\')];
     return ['done', 'Ready to roll.']; }
   if (!E.valve) return ['valve', k('Fuel valve ON', 'U')]; if (!E.master) return ['master', k('Master switch ON', 'O')]; if (E.mix < 0.5) return ['mix', k('Mixture RICH: knob all the way in', 'Y')];
@@ -15660,15 +15661,16 @@ function tutStartPos(id, out) {   // plane-local point of the control a start st
   if (k === 'rpw') { out.copy(RADP.K); return true; }
   if (k === 'rcheck') { if (MIC.g) return false; MIC.m.getWorldPosition(out); plane.worldToLocal(out); return true; }
   if (k === 'pbrk') { PB.H.getWorldPosition(out); plane.worldToLocal(out); return true; }
+  if (k === 'rfm') { if (clipboardOpen()) return false; KB.m.getWorldPosition(out); plane.worldToLocal(out); return true; }   // v1.31.71 (r5 T2) the ring on the clipboard till you lift it
   return false; }
 function tutStartRing(on) { if (!on) { if (TSR.visible) TSR.visible = false; return; }
   const n = STORY.said.tut.f === 'shut' ? tutShutNeed() : tutStartNeed(); if (!tutStartPos(n[0], TSR.position)) { TSR.visible = false; return; } const k = n[0] === 'starter' ? 'mags' : n[0];
-  TSR.scale.setScalar((k === 'master' ? 0.021 : k === 'pbrk' ? 0.04 : k === 'thr' || k === 'rcheck' ? 0.03 : k === 'rpw' ? 0.014 : 0.017) * (1.1 + 0.25 * Math.sin(TUT.ph * 6)));
+  TSR.scale.setScalar((k === 'master' ? 0.021 : k === 'pbrk' ? 0.04 : k === 'thr' || k === 'rcheck' ? 0.03 : k === 'rpw' ? 0.014 : k === 'rfm' ? 0.07 : 0.017) * (1.1 + 0.25 * Math.sin(TUT.ph * 6)));
   if (SW[k]) TSR.rotation.set(0, 0, 0); else { camera.getWorldPosition(TUTO._c); plane.worldToLocal(TUTO._c); TSR.lookAt(plane.localToWorld(TUTO._c)); }
   TSR.material.opacity = 0.6 + 0.3 * Math.sin(TUT.ph * 6); TSR.visible = true; }
 const tutRcWant = () => tutOn() && tutS() === 'fly' && STORY.said.tut.f === 'start' && ENG.running && !STORY.said.tut.h.rk;
 const TUT_RC = { id: 'tutrc', tut: 1, ask: 1, k: () => false, L: () => [['YOU', 'HOME, MACRAE CUB. RADIO CHECK.'], ['PETE', 'CUB, HOME. READ YOU FIVE BY FIVE, ' + PILOT + '. SHE SOUNDS SWEET.'], ['PETE', 'BRAKE OFF WHEN YOU\'RE READY TO ROLL. I\'LL BE LISTENING THE WHOLE WAY.']],
-  then: () => { const h = STORY.said.tut.h; if (!h.rk) { h.rk = 1; saveSoon(); sfx('ping'); tutCue('Pete reads you five by five. Last item: the park brake off.', 7); } } };
+  then: () => { const h = STORY.said.tut.h; if (!h.rk) { h.rk = 1; saveSoon(); sfx('ping'); tutCue('Pete reads you five by five. Next: the RFM\'s TAKE-OFF page, then the park brake off.', 7); } } };
 function tutRadioHeld() { if (UPG.desk && UPG.desk.k === 'radio') return true; for (const P of UPG.held.values()) if (P.k === 'radio') return true; return false; }
 function tutRadioGive() {   // v1.31.41 Pete paid: the radio waits on the bench; you carry it to the mount and bolt it (the existing parts flow)
   if (UPG.radio || UPG.own.radio) return; UPG.own.radio = 1; STORY.said.tut.h.rg = 1; upgPartFloor('radio'); UPB.key = ''; saveSoon();   // v1.31.61 round 4 (Neil): the Cub's radio waits on the HANGAR bench (the cabin set stays on the desk)
@@ -15704,6 +15706,12 @@ function tutBoxGive(k) { const h = STORY.said.tut.h; if (k === 'torch') { h.bt =
   else { h.bkn = 1; let w = 'IN YOUR RIGHT CHEST HOLDER'; if (!tutHasKnife()) { if (!RIG.k[1]) RIG.k[1] = 'knife'; else if (!RIG.k[0]) { RIG.k[0] = 'knife'; w = 'IN YOUR LEFT CHEST HOLDER'; } else { PK.it.push('knife'); w = 'IN YOUR PACK'; } slWrite(); pkContents(); pkWeigh(); } sfx('pick'); say('DAD\'S SHEATH KNIFE - ' + w); }   // v1.31.52 the right chest holder
   saveSoon(); if (h.bt && h.bkn) { sfx('ping'); tutCue('His torch and his knife. Whatever else he left, these he meant you to have.', 10); tutSet('board', true); } }
 // ---- the per-frame part (from tutTickNew) ----
+function tutRfmTick(dt, h) {   // v1.31.71 (r5 T2) Neil: viewing the RFM is required before the park brake comes off - its TAKE-OFF page up on the clipboard for 2 s; the brake won't stay off before that
+  const want = ENG.running && tutStartNeed()[0] === 'rfm';
+  if (want && !TUT2.rfh) { TUT2.rfh = 1; tutApi('highlightClipboardTab', 'RFM', true); }
+  if (!PB.on && !PBH.on && ENG.running) { PB.on = true; sfx('clack'); say('NOT YET - READ THE RFM FIRST: THE CLIPBOARD\'S RFM TAB, TAKE-OFF CHAPTER. THEN THE BRAKE COMES OFF'); msgT = Math.max(msgT, 6); }
+  if (want && clipboardOpen() && KB_PAGES[KB.page] === 'RFM' && KB.rfm === 3) { if ((TUT2.rft = (TUT2.rft || 0) + dt) > 2) { h.rf = 1; TUT2.rft = 0; TUT2.rfh = 0; saveSoon(); sfx('ping'); tutApi('highlightClipboardTab', 'RFM', false); say('RFM READ - LINE UP, BRAKES OFF, SMOOTH FULL POWER, TAIL UP, EASE BACK AT ABOUT 50 MPH. LAST ITEM: THE PARK BRAKE OFF'); msgT = Math.max(msgT, 8); } }
+  else TUT2.rft = 0; }
 function tutTick4(dt, s) {
   const T = STORY.said.tut, h = T.h; tutBoxPlace();
   if (CRAD.g && !CRAD.g.visible) CRAD.g.visible = true;   // v1.31.61 the cabin set stays on the desk (it is not the Cub's radio)
@@ -15727,6 +15735,7 @@ function tutTick4(dt, s) {
     else tutGhostNoz(-1, false);
     if (f === 'mods' && mode === 'foot' && !UPG.radio) tutRadioGive();
     tutStartRing((f === 'start' || f === 'shut') && mode === 'plane');
+    if (f === 'start' && mode === 'plane' && !h.rf) tutRfmTick(dt, h); else TUT2.rft = 0;
     if (f === 'clip') { TUT2.clip += dt; } }
   else { tutGhostNoz(-1, false); tutWalkRing(null, 0, dt); tutStartRing(false); }
   if (s === 'supplies') { const K = TUT2.talk; TUTA.tab.visible = true;

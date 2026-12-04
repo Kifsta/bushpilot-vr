@@ -3,6 +3,15 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.71 – Round 5 T2: read the RFM before the park brake comes off
+
+Neil (round 5, tutorial T2). No restart. No new save keys: the tick is `STORY.said.tut.h.rf`, inside the tutorial's own state.
+
+- In the tutorial's engine-start chapter (H), after the COM radio and the radio check there is a new item before the park brake: **read the RFM**. Open the clipboard's RFM tab (it is highlighted) at the **TAKE-OFF** chapter. Desktop: N, then , and . to turn pages. VR: lift the clipboard and tap the tab. Keep the page up for 2 s.
+- The orange start ring sits on the clipboard until you lift it.
+- Until the page has been read, the park brake won't come off. Released early, it sets itself again with "NOT YET - READ THE RFM FIRST…". Once read, a recap of the take-off shows, and the park brake is the last item as before.
+- Other RFM chapters don't count. A save made mid-chapter H simply asks for the RFM at that point.
+
 ## v1.31.70 – Round 5 T1: the cabin radio is off the logbook, and picking up the mic answers Pete
 
 Neil (round 5, tutorial T1). No restart; no new save keys.
