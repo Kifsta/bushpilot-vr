@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.62';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.63';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2775,6 +2775,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyI' && e.shiftKey && swgKey()) return;   // v1.12.0 the swag
   if (e.code === 'KeyI' && packKey()) return;   // v1.11.0 the pack
   if (h2Key(e)) return; if (huntKey(e)) return;   // v0.53 T rifle, X lever, Z load / buy ammo, V binoculars, hold E over a carcass
+  if (e.code === 'KeyC' && e.shiftKey && mode === 'plane' && radPwr()) return;   // v1.31.62 Shift+C: the COM radio's power
   if (engKey(e)) return;     // v0.19 cockpit keys (U O Y H I P K J, 1-5 windows / doors; Space = starter, held)
   if (emgKey(e)) return;   // v0.58 C takes a call-out by COM radio; 4 at a red EMERGENCY sign
   if (upgKey(e)) return;   // v0.57 1-7 at the parts board; E carries / fits / bolts a part
@@ -6173,7 +6174,8 @@ function hoverRing(tips) {                       // v0.24.1: one ring per free h
     { _hx.copy(LDG_SW).setZ(LDG_SW.z + 0.014); const d = near(_hx); if (d < 0.045) cand('ldg', _hx, 0.015, d); }
     if (UPG.gk === 'floats') { _hx.copy(GEAR_SW).setZ(GEAR_SW.z + 0.014); const d = near(_hx); if (d < 0.045) cand('gear', _hx, 0.015, d); }   // v0.90
     const HL = HRS.L || (HRS.L = [['rup', rupH, WIN_R], ['rlo', rloH, WIN_R], ['rcg', rcgH, WIN_R], ['lf', LWF.hp, WIN_R], ['lr', LWR.hp, WIN_R], ['kb', KB.pt, 0.13], ['mic', MIC.m, 0.06], ['pbrk', PB.H, 0.065]]);   // v0.81 built once; v0.82 the hand mic; v0.84 the parking brake (it had no ring)
-    if (UPG.radio && EMG.call) { _hx.copy(UPG_M.radio.p); const d = near(_hx); if (d < 0.07) cand('radio', _hx, 0.035, d); }   // v0.84 the COM radio's face takes a call-out with the grip (was a fingertip poke)
+    if (UPG.radio && EMG.call) { _hx.copy(UPG_M.radio.p); const d = near(_hx); if (d < 0.07) cand('radio', _hx, 0.035, d); }
+    if (UPG.radio) { _hx.copy(RADP.K); const d = near(_hx); if (d < 0.045) cand('rpw', _hx, 0.014, d); }   // v1.31.62 the COM radio's power knob (a fingertip poke)   // v0.84 the COM radio's face takes a call-out with the grip (was a fingertip poke)
     for (let q = 0; q < HL.length; q++) { const k = HL[q][0], o = HL[q][1], r = HL[q][2];
       o.getWorldPosition(_hx); plane.worldToLocal(_hx); const d = _hx.distanceTo(_rG); if (d < r) cand(k, _hx, k === 'pbrk' ? 0.04 : 0.03, d + 0.02); }
     if (NL.knob) { _hx.copy(NL.KN); const d = _hx.distanceTo(_rG); if (d < NL_KR) cand('nlm', _hx, 0.02, d); }   // v1.14.0 the map light's dimmer knob (its own grab, below)
@@ -13267,12 +13269,22 @@ function radVoice(who, dur) { SND.n.voice = (SND.n.voice || 0) + 1; if (!SND.ok)
   g.gain.linearRampToValueAtTime(0, t + dur); o.start(t); o.stop(t + dur + 0.05);
   const n = A.createBufferSource(), nb = A.createBiquadFilter(), ng = A.createGain(); n.buffer = SND.noise; nb.type = 'bandpass'; nb.frequency.value = 2400; nb.Q.value = 0.8; ng.gain.value = 0.035; n.connect(nb).connect(ng).connect(SND.fx); n.start(t, Math.random(), dur); }
 const radDur = t => Math.max(clamp(1.6 + t.length * 0.055, 2.6, 8), Math.ceil(wrapText('RADIO - E. VOSS (VALLEY CREDIT): ' + t, 22).length / 2) * 2.6 + 0.4);   // v1.16.0 never shorter than its wrist pages
-function radOn() { return mode === 'plane' && ENG.master; }
+const RADP = { on: true, arm: [1, 1], K: new THREE.Vector3(), lcd: null };   // v1.31.62 round 4 (5): the COM radio's power knob (its left knob). In memory only (not saved): on unless the tutorial's engine start turns it off for you to switch on
+function radOn() { return mode === 'plane' && ENG.master && RADP.on; }
+function radPwr(on) { if (!UPG.radio) return false; RADP.on = on ?? !RADP.on; sfx('click'); say(RADP.on ? (ENG.master ? 'COM RADIO ON' : 'COM RADIO ON - NO POWER TILL THE MASTER IS ON') : 'COM RADIO OFF'); return true; }
+function radPwrTick() { if (!UPG.radio || mode !== 'plane') { if (RADP.lcd) RADP.lcd.visible = false; return; } const R = UPG_M.radio.p; RADP.K.set(R.x - 0.06, R.y, R.z + 0.056);
+  if (!RADP.lcd) { RADP.lcd = new THREE.Mesh(new THREE.BoxGeometry(0.051, 0.017, 0.002), new THREE.MeshBasicMaterial({ color: 0x0c140c })); RADP.lcd.position.set(R.x - 0.02, R.y, R.z + 0.0565); RADP.lcd.userData.noBatch = true; plane.add(RADP.lcd); }
+  RADP.lcd.visible = !(RADP.on && ENG.master); if (!renderer.xr.isPresenting || !HANDS.st.length) return;
+  for (let i = 0; i < 2; i++) { const st = HANDS.st[i]; if (!st || !st.vis) continue; plane.worldToLocal(_rdK.copy(st.tip)); const d = _rdK.distanceTo(RADP.K);
+    if (d < 0.016 && RADP.arm[i]) { RADP.arm[i] = 0; radPwr(); if (grips[i]) HX.pulse(grips[i], 0.4, 14, 'ui'); } else if (d > 0.035) RADP.arm[i] = 1; } }
+const _rdK = new THREE.Vector3();
 function radPlay(c) { RAD.cur = c; RAD.L = c.L(); RAD.i = -1; RAD.t = 0.35; RAD.ring = null; RAD.miss = null; sfx('static'); }
-function radSetMiss(c) { RAD.miss = c && c.id !== 'checkin' && c.ask ? c : null; RAD.mt = 90; RAD.air = 0; }   // v1.16.1 he'll ring again in 90 s, or on the next landing
+function radSetMiss(c) { RAD.miss = c && c.id !== 'checkin' && c.ask && !c.tut ? c : null; RAD.mt = 90; RAD.air = 0; }   // v1.16.1 he'll ring again in 90 s, or on the next landing
 function radPtt() {   // the mic was keyed (a press)
   if (mode !== 'plane') return false; sfx('click'); if (!ENG.master) { say('THE RADIO IS DEAD - MASTER SWITCH ON (O)'); return false; }
+  if (!RADP.on) { say('THE RADIO IS OFF - TURN ITS LEFT KNOB (DESKTOP SHIFT+C)'); return false; }
   if (RAD.cur) return false;
+  if (typeof tutRcWant === 'function' && tutRcWant()) { radPlay(TUT_RC); return true; }   // v1.31.62 the tutorial's radio check
   if (RAD.ring) { radPlay(RAD.ring); return true; }
   if (RAD.miss) { const c = RAD.miss; RAD.cur = c; RAD.L = [['YOU', (radWho(c.L()[0][0]) === 'VOSS' ? 'VALLEY CREDIT' : 'HOME') + ', MACRAE CUB. MISSED YOUR CALL.'], ...c.L().filter((l, i) => !(i === 1 && l[0] === 'YOU'))]; RAD.i = -1; RAD.t = 0.35; RAD.miss = null; sfx('static'); return true; }
   if (RAD.chk > 0) { say('RADIO - (STATIC) ... HOME\'S NOT ANSWERING. TRY AGAIN IN A MINUTE'); return true; }
@@ -13287,7 +13299,7 @@ function radKey(e, down) { if (e.code !== 'Quote' || e.repeat) return; RAD.kd = 
 addEventListener('keydown', e => radKey(e, true)); addEventListener('keyup', e => radKey(e, false));
 function radTick(dt) {
   const g = MIC.g, tv = g ? g.userData.src?.gamepad?.buttons[0]?.value || 0 : 0, p = RAD.kd || tv > 0.6;   // VR: the trigger of the hand holding the mic; desktop: '
-  if (p && !RAD.ptt) radPtt(); RAD.ptt = p; RAD.chk = Math.max(0, RAD.chk - dt);
+  radPwrTick(); if (p && !RAD.ptt) radPtt(); RAD.ptt = p; RAD.chk = Math.max(0, RAD.chk - dt);
   if (RAD.cur) { if (!radOn()) { radSetMiss(RAD.cur); if (RAD.cur.id !== 'checkin' && !RAD.cur.ask) radDone(RAD.cur); RAD.cur = null; return; }   // engine/master off or out of the Cub: cut off
     if ((RAD.t -= dt) > 0) return; RAD.i++; if (RAD.i >= RAD.L.length) { sfx('static'); const c = RAD.cur; RAD.cur = null; RAD.gap = 40; if (c.id !== 'checkin') radDone(c); return; }
     const [w, tx] = RAD.L[RAD.i], d = radDur(tx); say('RADIO - ' + radName(w) + ': "' + tx + '"'); msgT = Math.max(msgT, d + 0.4); RAD.t = d + 0.5; radVoice(radWho(w), d); return; }
@@ -13301,7 +13313,7 @@ function radTick(dt) {
   if (!c.ask) { radPlay(c); return; }
   RAD.ring = c; RAD.ringT = 0; sfx('static'); const w = radWho(c.L()[0][0]);
   say('RADIO - ' + radName(w) + ' CALLING THE MACRAE CUB - KEY THE MIC TO ANSWER (' + (renderer.xr.isPresenting ? 'GRAB THE HAND MIC, SQUEEZE THE TRIGGER' : 'HOLD \' TO TALK') + ')'); msgT = Math.max(msgT, 6); }
-function radDone(c) { STORY.said['r_' + c.id] = 1; RAD.n++; if (c.then) c.then(); saveSoon(); }
+function radDone(c) { if (c.tut) { c.then(); return; } STORY.said['r_' + c.id] = 1; RAD.n++; if (c.then) c.then(); saveSoon(); }   // v1.31.62 tut: a tutorial exchange keeps no r_ flag (no new save keys)
 
 // ===================== v1.03 THE MAP FILLS IN: Walt's paper map, fog of war, pins, Walt's + Gordon's notes, discoveries =====================
 // Story mode: Walt's map starts mostly blank paper - only the country round Home is drawn in. Everything you fly over (wider the higher you are) or walk
@@ -14630,6 +14642,11 @@ function tutFlyGeo() {   // the Cub against Dry Fork: distance, bearing error (+
   return { d, err: tutWrapA(Math.atan2(-dx, -dz) - yaw), yaw, agl: p[1] - groundY(p[0], p[2]), V: ac.out ? ac.out.V : 0, vs: ac.vel[1], gs: acGS(), onG: !!(ac.out && ac.out.wow > 0), inP: mode === 'plane' }; }
 function tutStartNeed() {   // the next thing the engine start wants, in the Cub's own checklist order: [id, words]
   const E = ENG, vr = renderer.xr.isPresenting, k = (a, b) => vr ? a : a + ' (' + b + ')';
+  if (E.running) { const h = STORY.said.tut.h;   // v1.31.62 Neil (5): after the start, the COM radio on, a radio check to Pete (second last), the park brake off (last)
+    if (UPG.radio && !RADP.on) return ['rpw', k('COM radio ON: poke its left knob', 'Shift+C')];
+    if (UPG.radio && !h.rk) return ['rcheck', vr ? 'Radio check: grab the hand mic, squeeze the trigger and call Pete' : 'Radio check: hold \' to key the mic and call Pete'];
+    if (PB.on) return ['pbrk', k('Park brake OFF: push the T-handle in', '\\')];
+    return ['done', 'Ready to roll.']; }
   if (!E.valve) return ['valve', k('Fuel valve ON', 'U')]; if (!E.master) return ['master', k('Master switch ON', 'O')]; if (E.mix < 0.5) return ['mix', k('Mixture RICH: knob all the way in', 'Y')];
   if (E.carb) return ['carb', k('Carb heat COLD: knob in', 'H')];
   if (E.wet < engNeed() * 0.85) return ['prime', k('Prime two or three strokes: twist, pull, push, lock', 'P')];
@@ -14646,7 +14663,7 @@ function tutFlyLine() {
   if (f === 'mods') return UPG.fit && UPG.fit.key === 'radio' ? (renderer.xr.isPresenting ? 'Bolt the radio into the Cub: grip a yellow bolt and twist.' : 'Bolt the radio into the Cub: E on each bolt.') : tutRadioHeld() ? 'Bolt the radio into the Cub: the ghost shows the mount.' : 'Take the radio from the hangar bench (it\'s free).';
   if (f === 'walk') return 'Get into the Cub.';
   if (f === 'clip') return 'Open the clipboard: the CHECK tab.';
-  if (f === 'start') return 'Follow the checklist: ' + tutStartNeed()[1];
+  if (f === 'start') return (ENG.running ? 'Engine running. ' : 'Follow the checklist: ') + tutStartNeed()[1];
   if (f === 'roll') return 'Take off: brakes off, ease the throttle in, steer with the rudder (RFM tab for the numbers).';
   if (f === 'lift') return 'Keep her straight. When she feels light, ease the stick back.';
   if (f === 'climb') return 'Climb to circuit height (100 m).';
@@ -14671,7 +14688,7 @@ function tutCirc(G) { const vr = renderer.xr.isPresenting; if (G.onG) return '';
 function tutFlyDone(f, G) {
   if (f === 'check') { const wa = STORY.said.tut.h.wa || {}; return TUT_WALK.every(r => wa[r[0]]); } if (f === 'fix') return !tutCowlBad(); if (f === 'fuel') return fuel >= FUEL_MAX * 0.95 && (!renderer.xr.isPresenting || HOSE.rest === 'hook' || TUT2.ft > 60);
   if (f === 'mods') return !!UPG.radio; if (f === 'clip') return G.inP && TUT2.clip > 3.5;
-  if (f === 'walk') return G.inP; if (f === 'start') return ENG.running; if (f === 'roll') return G.gs > 3 || !G.onG; if (f === 'lift') return !G.onG && G.agl > 5;
+  if (f === 'walk') return G.inP; if (f === 'start') return ENG.running && tutStartNeed()[0] === 'done'; if (f === 'roll') return G.gs > 3 || !G.onG; if (f === 'lift') return !G.onG && G.agl > 5;
   if (f === 'climb') return G.agl > 100; if (f === 'turn') return !G.onG && Math.abs(G.err) < 0.35; if (f === 'nav') return G.d < 1100;
   if (f === 'land') return G.onG && G.d < 210 && Math.abs(ac.pos[0] - TUT_DF[0]) < 30; if (f === 'stop') return G.onG && G.gs < 1.5 && G.d < 220 && (TUTF.still += 0.25) > 2.2; return false; }
 function tutFlyTick(dt) {
@@ -15376,7 +15393,7 @@ function tutTargets(s) {
       else if (UPG.parts.radio) tutAddV(UPG.parts.radio.mesh.position, 0.08, 0.18, 'Take the radio (hangar bench)', 400); }   // v1.31.61 from the hangar
     else if (f === 'walk') { tutWalkW(TUT_WALK[2], TUTO._d); TUTO._d.y += 1.1; tutAddV(TUTO._d, 0, 0.5, 'Get into the Cub', 200); }
     else if (f === 'clip' && mode === 'plane' && KB.m) { KB.m.getWorldPosition(TUTO._d); tutAddV(TUTO._d, 0, 0.1, 'Open the clipboard', 3); }
-    else if (f === 'start' && mode === 'plane') { const n = tutStartNeed(), k = n[0] === 'starter' ? 'mags' : n[0], D = GDEF[k]; if (D && D.o) { const o = D.o(); if (o) { o.getWorldPosition(TUTO._d); tutAdd(TUTO._d.x, TUTO._d.y, TUTO._d.z, 0.08, n[1].replace(/ \(.*\)$/, '').split(':')[0], 3); } } }
+    else if (f === 'start' && mode === 'plane') { const n = tutStartNeed(); if (tutStartPos(n[0], TUTO._d)) { plane.localToWorld(TUTO._d); tutAdd(TUTO._d.x, TUTO._d.y, TUTO._d.z, 0.08, n[1].replace(/ \(.*\)$/, '').split(':')[0], 3); } }   // v1.31.62 incl. the radio knob, the mic, the park brake
     else if (f === 'climb' && mode === 'plane') { const fw = qRot(ac.q, [0, 0, -1]), L = hyp(fw[0], fw[2]) || 1, x = ac.pos[0] + fw[0] / L * 320, z = ac.pos[2] + fw[2] / L * 320; tutAdd(x, groundY(x, z) + 100, z, 10, 'Circuit height 100 m', 6000); }   // v1.31.53 a glow ahead at circuit height
     else if (f === 'land' && mode === 'plane' && TUTF.cp < 3 && !tutLined(tutFlyGeo())) { const S = DRYFORK_STRIP, e = tutStripEnd(), gz = S.z + e * 650; tutAdd(S.x, groundY(S.x, gz) + 60, gz, 14, 'Line up here', 6000); tutAdd(S.x, groundY(S.x, S.z + e * S.hl) + 2, S.z + e * S.hl, 6, 'Runway', 6000); }   // v1.31.53 the gate on the centreline, then the runway's near end
     else if (f === 'land' && mode === 'plane') { const S = DRYFORK_STRIP, e = tutStripEnd(); tutAdd(S.x, groundY(S.x, S.z + e * (S.hl - 30)) + 1.5, S.z + e * (S.hl - 30), 6, 'Touch down here', 6000); }
@@ -15578,6 +15595,25 @@ function tutCowlRing(on, dt, h) { if (!on) { TUT2.cw = 0; if (TCR.visible) TCR.v
 function tutGhostNoz(cap, on) { const G = TUT2.ghost; if (!on) { if (G.visible) G.visible = false; return; }
   hsLook(G.quaternion, TUT2._w.set(0, -1, 0)); if (cap >= 0) { capW(cap, TUT2._v); G.position.copy(TUT2._v).sub(TUT2._w.copy(NOZ.SPOUT).applyQuaternion(G.quaternion)); }
   else { hoseHook(FUELP, G.position); } TUT2.gm.opacity = 0.28 + 0.14 * Math.sin(TUT.ph * 3); G.visible = true; }
+// v1.31.62 Neil (5): the cockpit's yellow / orange hover ring (the one your hand shows on a control it can use) marks the control each engine-start step wants, pulsing
+const TSR = new THREE.Mesh(new THREE.TorusGeometry(1, 0.1, 4, 20), new THREE.MeshBasicMaterial({ color: 0xffb03a, transparent: true, opacity: 0.85, depthWrite: false }));
+TSR.visible = false; TSR.renderOrder = 3; TSR.userData.noBatch = true; plane.add(TSR);
+function tutStartPos(id, out) {   // plane-local point of the control a start step wants (false: none)
+  const k = id === 'starter' ? 'mags' : id;
+  if (SW[k]) { out.copy(SW[k].p).setZ(SWP.z + 0.012 + knobOut(k)); return true; }
+  if (k === 'thr') { throttleKnob.getWorldPosition(out); plane.worldToLocal(out); return true; }
+  if (k === 'rpw') { out.copy(RADP.K); return true; }
+  if (k === 'rcheck') { if (MIC.g) return false; MIC.m.getWorldPosition(out); plane.worldToLocal(out); return true; }
+  if (k === 'pbrk') { PB.H.getWorldPosition(out); plane.worldToLocal(out); return true; }
+  return false; }
+function tutStartRing(on) { if (!on) { if (TSR.visible) TSR.visible = false; return; }
+  const n = tutStartNeed(); if (!tutStartPos(n[0], TSR.position)) { TSR.visible = false; return; } const k = n[0] === 'starter' ? 'mags' : n[0];
+  TSR.scale.setScalar((k === 'master' ? 0.021 : k === 'pbrk' ? 0.04 : k === 'thr' || k === 'rcheck' ? 0.03 : k === 'rpw' ? 0.014 : 0.017) * (1.1 + 0.25 * Math.sin(TUT.ph * 6)));
+  if (SW[k]) TSR.rotation.set(0, 0, 0); else { camera.getWorldPosition(TUTO._c); plane.worldToLocal(TUTO._c); TSR.lookAt(plane.localToWorld(TUTO._c)); }
+  TSR.material.opacity = 0.6 + 0.3 * Math.sin(TUT.ph * 6); TSR.visible = true; }
+const tutRcWant = () => tutOn() && tutS() === 'fly' && STORY.said.tut.f === 'start' && ENG.running && !STORY.said.tut.h.rk;
+const TUT_RC = { id: 'tutrc', tut: 1, ask: 1, k: () => false, L: () => [['YOU', 'HOME, MACRAE CUB. RADIO CHECK.'], ['PETE', 'CUB, HOME. READ YOU FIVE BY FIVE, ' + PILOT + '. SHE SOUNDS SWEET.'], ['PETE', 'BRAKE OFF WHEN YOU\'RE READY TO ROLL. I\'LL BE LISTENING THE WHOLE WAY.']],
+  then: () => { const h = STORY.said.tut.h; if (!h.rk) { h.rk = 1; saveSoon(); sfx('ping'); tutCue('Pete reads you five by five. Last item: the park brake off.', 7); } } };
 function tutRadioHeld() { if (UPG.desk && UPG.desk.k === 'radio') return true; for (const P of UPG.held.values()) if (P.k === 'radio') return true; return false; }
 function tutRadioGive() {   // v1.31.41 Pete paid: the radio waits on the bench; you carry it to the mount and bolt it (the existing parts flow)
   if (UPG.radio || UPG.own.radio) return; UPG.own.radio = 1; STORY.said.tut.h.rg = 1; upgPartFloor('radio'); UPB.key = ''; saveSoon();   // v1.31.61 round 4 (Neil): the Cub's radio waits on the HANGAR bench (the cabin set stays on the desk)
@@ -15619,6 +15655,7 @@ function tutTick4(dt, s) {
   if (s === 'fly') { const f = T.f;
     if (f !== TUT2.lf) { const was = TUT2.lf; TUT2.lf = f;
       if (f === 'clip') { TUT2.clip = 0; tutClipOpen(); }
+      if (f === 'start' && !ENG.running) { PB.on = true; if (UPG.radio) RADP.on = false; }   // v1.31.62 she sits parked: brake set, the COM radio off (both in memory, as they always are)
       if (f === 'roll' || f === 'land') { tutApi('highlightClipboardTab', 'CHECK', false); if (tutApi('highlightClipboardTab', 'RFM', true)) tutCue(f === 'roll' ? 'Take-off: the clipboard\'s RFM tab has the numbers. Brakes off, ease the throttle in.' : 'Landing: the RFM tab has the speeds. Line up with the mown strip.', 9); }
       if ((f === 'climb' || f === 'stop') && was) tutApi('highlightClipboardTab', 'RFM', false); }
     if (f === 'check' && !h.dm) { h.dm = 1; saveSoon(); if (window.CRX && !CRX.dmg.some(v => v > 0.05)) { CRX.dmg[0] = 0.35; CRX.dirty = 1; } }   // v1.31.56 Neil (E): ONE planted damage - the cowl (the crash-damage system's own part: dents on the cowl, cleared by the catalog's REPAIR)
@@ -15634,8 +15671,9 @@ function tutTick4(dt, s) {
       tutGhostNoz(gc, gc > -9); }
     else tutGhostNoz(-1, false);
     if (f === 'mods' && mode === 'foot' && !UPG.radio) tutRadioGive();
+    tutStartRing(f === 'start' && mode === 'plane');
     if (f === 'clip') { TUT2.clip += dt; } }
-  else { tutGhostNoz(-1, false); tutWalkRing(null, 0, dt); }
+  else { tutGhostNoz(-1, false); tutWalkRing(null, 0, dt); tutStartRing(false); }
   if (s === 'supplies') { const K = TUT2.talk; TUTA.tab.visible = true;
     const packOn = PK.st === 'worn' || PK.st === 'held'; TUT2.rif.visible = !packOn; if (!packOn) { TUT2.rif.position.copy(PK.mesh.position); TUT2.rif.position.y += 0.1; TUT2.rif.rotation.set(0, DFSTORE.o.a + 0.15, 0); }
     if (packOn) { if (K.on) talkClose(); h.tk = 1; tutGiveAll(); sfx('ping'); say('THE PACK IS ON: LUNCH, GLASSES, A BOX OF SHELLS - AND THE RIFLE ON YOUR BACK'); tutSet('eagle'); return true; }

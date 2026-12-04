@@ -3,6 +3,14 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.63 – Tutorial round 4, item 5: hover rings on the engine start, the COM radio's power knob, a radio check, the park brake last
+
+Neil (round 4, item 5). No restart; no new save keys (the radio check flag is STORY.said.tut.h.rk; the tutorial's radio exchange keeps no r_ flag).
+
+- **Hover rings.** Each engine-start step puts the cockpit's yellow / orange hover ring, pulsing, on the control it wants. The steps are: fuel valve, master, mixture, carb heat, primer, throttle, mags / starter, then the radio knob, the hand mic and the park brake. The label glow stays beside it.
+- **COM radio power.** The fitted COM radio's left knob is now its power switch. Poke it with a fingertip in VR (it has its own hover ring); on desktop press **Shift+C**. Its display goes dark when it is off or has no master. The radio only works with master on AND its power on. The setting is in memory only and is on by default, so nothing changes for anyone outside the tutorial.
+- **The start sequence.** As the start step begins, the Cub sits with the park brake set and the COM radio off (when one is fitted). Once the engine runs: COM radio ON → **radio check** (key the hand mic: "Home, Macrae Cub. Radio check." Pete: "Read you five by five...") → **park brake OFF**, the last item. Then the take-off step.
+
 ## v1.31.62 – Tutorial round 4, item 4: point at the cowl, FIX by hand, the book faces you
 
 Neil (round 4, item 4). No restart; no new save keys (the "cowl pointed at" flag is STORY.said.tut.h.cp).
