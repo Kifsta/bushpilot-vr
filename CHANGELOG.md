@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.107 – The hunting knife's edge faces down in the hand
+
+Neil: the new knife sat upside down in the saved hold (the edge faced the thumb). No story restart; no new save keys.
+
+- **Drawn knife:** the embedded mesh is rotated 180° about its long axis (the blade, +y) so that in Neil's existing `pk_knifeL` / `pk_knifeR` holds a normal hammer grip has the cutting edge down, away from the thumb, and the spine up under the thumb. The hold frames themselves are unchanged (they still match the Pose Lab).
+- **Slicing:** the three blade points (`H2_BLADE`) sit on the true edge at +z (just past the guard, mid-blade, near the tip).
+- **Sheathed handle** (chest holder, pack, shelf): its short brass guard is flipped the same way so the handle matches the drawn knife when you draw it.
+- **`assets/knife.glb`** (the viewer copy, not loaded by the game) and the Pose Lab knife (`pk_knife`) get the same flip. 2,029 tris as before.
+- QA: close-ups of both hands from the side, the front and a three-quarter, edge down (`r9-knife-flip-*`).
+
 ## v1.31.106 – A realistic low-poly hunting knife
 
 Neil: "low poly but realistic: true proportions, a slim blade about 10-12 cm, a proper handle about 11-12 cm, a guard, a natural texture". No story restart; no new save keys.
