@@ -3,6 +3,16 @@
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
 
+## v1.31.105 – Irma's voice and your voice
+
+Neil: Irma and the pilot get voices, like Pete. No story restart; no new save keys.
+
+- **Irma, face to face (31 clips, voice "Matilda", 3D AI Studio):** her talk card, her counter lines, the post office and store lines and the tutorial's queued lines play from her mouth (positional, 1.8 m reference, no radio filter) on the Effects bus. Subtitles keep the full text; names and money are reworded for speech (the pilot's name is left out of the clip). Her lines on the radio ("Irma and the letter", the home call) go through the same radio chain as Pete's.
+- **You (28 clips, voice "Will", stability 0.35, "rough, tired, raspy" delivery):** your replies on the talk card play dry from your head before Irma answers (she waits for you to finish), and your side of the radio calls plays through a lighter radio chain (260 Hz to 4.2 kHz band-pass, a little presence, gentle compressor; no static and no squelch), because it is your own side of the call. The game has no pilot gender setting, so one voice for all.
+- Not voiced: Voss, Mae, Dawson, Kowalski (the other call speakers), your `P:` thoughts, and Walt (he has no spoken lines). Anything with no clip keeps the old burble and timing; no audio means no change.
+- Clips: `assets/vo/irma/`, `assets/vo/you/` with a `manifest.json` each (mono 24 kHz, about 223 s in total, 2.0 MB). Credits: generation by 3D AI Studio on the project's own plan.
+- QA: `vx.cjs` (every Irma and pilot line maps to clips covering each sentence; all clips load; positional Irma; talk card order; radio chains; fallbacks), `vo.cjs` for Pete unchanged.
+
 ## v1.31.104 – Round 9 (5): a slimmer, truer Winchester 1892 carbine
 
 Neil: the Winchester's blocky, stubby low-poly style does not suit the game; he wants it low poly but realistic. No story restart; no new save keys; no credits spent.
