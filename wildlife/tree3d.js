@@ -80,6 +80,9 @@ const api = {
   kick,
   setLook,
   look,
+  setModels,
+  models: 0,                           // v1.31.118 0 = Classic (Quaternius) trees, 1 = Synty (Tree models setting)
+  synty: 0,                            // 0 not loaded, 1 loading, 2 ready, -1 failed
 };
 
 let ctx = null;
@@ -87,6 +90,39 @@ let enabled = true;
 let kickF = 0;   // v1.31.114 r12 a settings change (or the menu closing) asks for a repack now. v1.31.117: only a settings change snaps density + bands (one frame, not a ~15 s shimmer of dissolving trees); closing the menu just repacks
 let kickSnap = 0;
 function kick(snap) { kickF = 1; if (snap) kickSnap = 1; }
+// v1.31.118 Tree models setting (GFX.tmod: 0 CLASSIC, 1 SYNTY). Synty is a separate module, fetched only when it is first chosen. The switch
+// is a snap repack (like a density change): the whole forest is rebuilt in one frame, no reload, no story restart.
+let syn = null, synWant = 0, modelsMode = 0, synLoad = null;
+async function setModels(m) {
+  m = m ? 1 : 0;
+  synWant = m;
+  if (!api.ready || !ctx) return;
+  if (m && !syn && !synLoad) {
+    api.synty = 1;
+    if (ctx.say) ctx.say('SYNTY TREES: LOADING');
+    synLoad = (async () => {
+      try {
+        const mod = await import('./tree3d-synty.js');
+        syn = await mod.loadSynty({ ctx, T: trees, meta, SPECIES, hashK, writeTRS, uSet, NEAR_A, NEAR_B, JIT, JIT_GLSL });
+        for (const k in syn.mats) mats[k] = syn.mats[k];
+        api.synty = 2;
+        if (ctx.bootLog) ctx.bootLog('tree3d: Synty tree models ready');
+      } catch (e) {
+        syn = null; api.synty = -1; synWant = 0;
+        if (ctx.bootLog) ctx.bootLog('tree3d: Synty tree models failed: ' + (e && e.message || e), true);
+        if (ctx.GFX) ctx.GFX.tmod = 0;
+        if (ctx.say) ctx.say('SYNTY TREES FAILED TO LOAD: CLASSIC');
+      }
+      synLoad = null;
+    })();
+  }
+  if (synLoad) await synLoad;
+  const want = synWant && syn ? 1 : 0;
+  if (want === modelsMode) return;
+  modelsMode = want; api.models = want;
+  if (!want && syn) syn.hide();
+  kick(true);
+}
 let trees = null; // SoA
 let meshes = {};  // `${s}_${lod}` or 'imp'
 let mats = {};
@@ -805,6 +841,7 @@ function setEnabled(on) {
   if (!api.ready) return;
   if (!enabled) {
     for (const k in meshes) { meshes[k].count = 0; meshes[k].visible = false; }
+    if (syn) syn.hide();
   } else {
     pack();
     hideLegacy(true);
@@ -855,6 +892,7 @@ function pack() {
   const maxD = bands[5].outE + 40;
   const nC = gatherCandidates(_cp.x, _cp.y, _cp.z, maxD);
   const T = trees, idx = T._idx, dArr = T._d;
+  const SYM = modelsMode === 1 && syn ? syn : null;   // v1.31.118 Synty tree models
   const lodA = T._lodA, lodB = T._lodB;
   lodA.fill(-1); lodB.fill(-1);
   const buckets = T._bucket;
@@ -893,10 +931,10 @@ function pack() {
     // tris of one tree at distance d: each LOD l is drawn from the start of the band before it
     // (its partner there) to its own band end, both ends widened by the pair hysteresis
     const gTri = (d, bs) => {
-      let c = 0;
+      let c = 0, seen = 0;   // (Synty maps two Classic LODs onto one model LOD: it is drawn, and costed, once)
       for (let l = 0; l < 5; l++) {
         const a = l ? bs[l - 1].outS - HYST : -1, e = bs[l].outE + HYST;
-        if (d >= a && d <= e) c += TRI_L[l];
+        if (d >= a && d <= e) { const m = SYM ? SYM.map[l] : l; if (!(seen & (1 << m))) { seen |= 1 << m; c += SYM ? SYM.triL[m] : TRI_L[l]; } }
       }
       return d >= bs[4].outS - HYST ? c + 2 : c;
     };
@@ -988,15 +1026,20 @@ function pack() {
     wr[i] |= b;
     return true;
   };
-  for (let lod = 0; lod < 5; lod++) {
-    for (const i of buckets[lod]) {
-      if (!mark(i, lod)) continue;
-      writeMesh(T.sp[i], lod, i);
+  if (SYM) {
+    SYM.reset();
+    for (let lod = 0; lod < 6; lod++) for (const i of buckets[lod]) SYM.add(i, lod);
+  } else {
+    for (let lod = 0; lod < 5; lod++) {
+      for (const i of buckets[lod]) {
+        if (!mark(i, lod)) continue;
+        writeMesh(T.sp[i], lod, i);
+      }
     }
-  }
-  for (const i of buckets[5]) {
-    if (!mark(i, 5)) continue;
-    writeImp(i);
+    for (const i of buckets[5]) {
+      if (!mark(i, 5)) continue;
+      writeImp(i);
+    }
   }
 
   let draws = 0, tris = 0;
@@ -1053,6 +1096,8 @@ function pack() {
     uSet(U.uOutS, bands[5].outS, snap); uSet(U.uOutE, bands[5].outE, snap);
     uSet(U.uInS, api.forceLod == null ? bands[4].outS : -2, snap); uSet(U.uInE, api.forceLod == null ? bands[4].outE : -1, snap);
   }
+  api.bands = bands.map(b => [b.outS, b.outE]);   // QA: the fade bands of this pack (m)
+  if (SYM) { const r = SYM.finish(bands, snap, TD, TN, api.forceLod != null, packed); draws += r.draws; tris += r.tris; }
   api.draws = draws;
   api.tris = tris;
   api.packed = packed;
@@ -1079,6 +1124,8 @@ function stats() {
   return {
     ready: api.ready,
     enabled,
+    models: api.models,
+    synty: api.synty,
     n: api.n,
     treeDraws: api.draws,
     treeTris: api.tris,
@@ -1191,6 +1238,7 @@ export async function init(c) {
   pack();
   hideLegacy(true);
   setupQA();
+  if (ctx.GFX && ctx.GFX.tmod === 1) setModels(1);   // v1.31.118 saved choice: the Synty files load in the background, the swap is one frame once they are in
   if (ctx.bootLog) ctx.bootLog('tree3d ready: ' + api.n + ' trees, hotspot ' + (api.hotspot ? api.hotspot.n + ' in cell @' + Math.round(api.hotspot.x) + ',' + Math.round(api.hotspot.z) : 'none') + ', first pack ' + api.draws + ' draws / ' + api.tris + ' tris');
   return api;
 }

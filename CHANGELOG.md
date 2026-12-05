@@ -2,6 +2,16 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.118 – Tree models setting: CLASSIC or SYNTY trees
+
+No story restart; no new save keys (the choice is `tmod` inside the existing `bp_gfx` settings, next to Tree density).
+
+- **Settings > Graphics > WORLD, "Tree models", right after Tree style:** CLASSIC (the Quaternius trees, the default) or SYNTY (Synty POLYGON Nature pines, birches and dead trees, the set tested on the tree bench). Switching rebuilds the whole forest in one frame, like a density change (no reload, no story restart). Presets leave it alone. `?gfx=tmod:1` for a test link. The Ambient life row moved to the LOOK page to make room.
+- **Same forest:** SYNTY uses the same tree positions, yaw, lean, seed and height as CLASSIC (tree collision, landing and outlanding still run on those positions). Spruce becomes the Synty pines (Pine_Large_01 / Pine_01, Pine_02 / PolyPine_01), birch the Synty birches (Birch_02 / Birch_04), snags the Synty dead trees (Dead_01 / Pine_Dead_01); each tree picks one of its two models from its position. Willows on the lake shores are props, not forest trees: they stay Classic, as do bushes, rocks and props.
+- **Bands:** the v1.31.117 layout: the fixed 68-92 m near ring in Synty L0, Synty L1 across Classic bands 1-2, Synty L2 across bands 3-4, then the far cards. Same per-tree jitter and world-dither crossfades, same density (`aKeep`), Tree style, Draw distance and Auto quality (the same budget scale, costed with the Synty triangle counts).
+- **Look:** the bench set C materials: leaf cut-outs with soft edges (alpha to coverage with MSAA), leaf coverage and a gentle canopy lift with distance, flat facets, and far cards baked once at load from the full model (albedo + normals, colour dilated into the transparent texels so the mips keep leaf colour). Lit with the game's own tree light (`vlS/vlG/vlC/vlD`), so night, darker nights, haze and weather act on SYNTY as on CLASSIC. Synty albedo is scaled to sit about 8 % brighter than Classic birch (conifers about 15-20 %); a far card matches its L2 mesh within 5 %.
+- **Assets, loaded only when SYNTY is picked (Classic players fetch nothing):** `assets/synty/synty-trees.bin` (126 KB: the 8 tree models x 3 LODs, quantised) and `assets/synty/synty-atlas.webp` (103 KB, 2048 x 1024, unused cells blank, leaf colour dilated), 230 KB in all (the full pack extract was 938 KB), plus `wildlife/tree3d-synty.js` (25 KB). Synty POLYGON Nature is a licensed pack (credits in CREDITS.md).
+- **Numbers (densest stand, standing in it, Tree density FULL, 2D density NORMAL / MAX):** tree triangles 1.00 M / 1.75 M (Classic) vs 0.49 M / 1.27 M (Synty); tree draw calls 11-12 vs 13. Visible LOD changes within 50 m on a walk or a taxi: 0 in both; within 100 m (the 60-100 m crossfades) 1,362 / 2,498 (Classic) vs 866 / 1,550 (Synty).
 ## v1.31.117 – Neil's round 13: the trees no longer pop or flicker 20-60 m away
 
 No story restart; no new save keys.
