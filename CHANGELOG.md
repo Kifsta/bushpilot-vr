@@ -2,6 +2,15 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.116 – Longer CC0 background music, two or three tracks per mood
+
+Neil: "Replace the old music we had and do up some other tracks" (the 22 s 3D AI Studio loops were short because that tool caps a clip at 22 s). No story restart; no new save keys. Settings > AUDIO > Music still sets the volume (OFF stops it). Sound RECORDED / CLASSIC is unchanged. No 3D AI Studio credits were used.
+
+- **Eighteen CC0 beds** in `assets/music/*.ogg` (Vorbis, about 19.4 MB together, about 1.5 to 2.2 minutes each): cabin / town (home and Dry Fork, including the Dry Fork strip), morning (daytime flying; still alternates with bush after each play), lodge, night (on foot, camped in the swag, or flying), bush (on foot in the bush, and as the gentle default away from those places), and weather (rain, mist, fog, overcast, a storm, or weather turning that way). Each mood has two or three tracks. The director picks one at random and will not play the same file twice in a row. The six 22 s loops are gone. Titles, artists, source pages and the CC0 1.0 licence are in `assets/music/CREDITS.md`.
+- **The director** still crossfades over 3-5 s, with hysteresis on the places, night, weather and whether you are flying. After a track it fades out and waits 6-12 s before the next play. Beds are streamed with HTMLAudio / MediaElementSource (one or two files at a time) so they are not all decoded into memory up front. The bed stays quiet under the engine, and ducks under Pete, Irma, you (radio or face to face), an unanswered COM call, and a story line on screen.
+- **The old procedural score** (pads, bells, the hall) stays as a fallback if a file is missing, and the story / discovery stingers still play on top.
+- Credits note updated. Checks: Cub md5, W&B, lint 139, handsexact, q40, vo (window 0.0022-0.0045) and vx pass; the only 404 is the favicon.
+
 ## v1.31.115 – Recorded background music: six place and weather beds
 
 Neil: "Put them all in" (the six 22 s instrumental loops from 3D AI Studio). No story restart; no new save keys. Settings > AUDIO > Music still sets the volume (OFF stops it). Sound RECORDED / CLASSIC is unchanged.

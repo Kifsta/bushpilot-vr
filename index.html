@@ -718,7 +718,7 @@ const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // v0.59 Math.h
 
 // ======================= RENDERING =======================
 // v0.35 settings (persist in localStorage 'bp_gfx'; ?gfx=shadows:2,grass:1 overrides for testing). Defaults = the v0.34 look and cost.
-const BP_VERSION = 'v1.31.115';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
+const BP_VERSION = 'v1.31.116';   // v0.91.1 shown in the menu header and the desktop info line; t911 checks it against CHANGELOG.md's newest entry
 { const e = document.getElementById('ver'); if (e) e.textContent = BP_VERSION; } window.__bpVer = BP_VERSION; bootLog('game module running ' + BP_VERSION + ' (three r' + THREE.REVISION + ')' + (/[?&]safe(=|&|$)/.test(location.search) ? ' - SAFE MODE: default graphics, no shadows / ULTRA / life / vistas / music' : ''));
 const GFX_DEF = { shadows: 1, scale: 1, fov: 1, dist: 1, trees: 1, grass: 0, clouds: 1, fog: 1, msaa: 1, hz: 90, vig: 0, turn: 0, fps: 0, tod: 11, stk: 1, tips: 1, terr: 2, dyn: 1, glove: 0, hand: 0, wt: 1, volM: 1, volMu: 0.5, volE: 1, volA: 1, volF: 1, volS: 1, volW: 1, wx: 1, forest: 0, fdens: 0, hints: 1, ground: 0, gtex: 0, cvl: 0, water: 1, dayl: 48, flure: 0, fline: 8, fdrag: 4, fbob: 0, fsink: 0, ultra: 0, sfxr: 1, look: 1, aimx: 0, aimy: 0 };   // v1.31.28 aimx / aimy: the pointing-aim origin nudge in cm (sideways / up), inside the existing bp_gfx settings (no new key)   // v0.68.1 dominant hand, volumes. v0.48 BALANCED: 90 % scale, 72 Hz, fast terrain shading, auto resolution; v0.49.1 the stick stays where you let go of it
 const GFX = Object.assign({}, GFX_DEF);
@@ -2341,11 +2341,13 @@ function msSndTick(dt) {   // job cues from existing mission state; no fields wr
   }
 }
 // ================= v1.00 ADAPTIVE MUSIC: a procedural ambient score (WebAudio) =================
-// v1.31.115 recorded beds in assets/music/*.ogg (cabin, morning, lodge, night, bush, weather): a director picks one by place,
-// time, weather and whether you are on foot or flying, with 3-5 s crossfades, hysteresis so it does not flip-flop, and a short
-// silence between repeats so a 22 s loop does not nag. The procedural pads (slow modal walk, bass, bells, a hall) stay as a
-// fallback if a file is missing; story / discovery bells still play on top. Intensity still swells at views and stays quieter
-// while you work; the bed stays under the engine and ducks under voice and the radio. Settings > AUDIO > Music (OFF stops it).
+// v1.31.116 longer CC0 beds in assets/music/<mood>-N.ogg (2-3 per mood): a director picks a mood by place,
+// time, weather and whether you are on foot or flying, then a track from that mood at random with no immediate
+// repeat. 3-5 s crossfades, hysteresis so it does not flip-flop, and a 6-12 s silence between tracks. Beds are
+// streamed with HTMLAudio / MediaElementSource (one file at a time) so they are not all decoded up front. The
+// procedural pads stay as a fallback if a file is missing; story / discovery bells still play on top. Intensity
+// still swells at views and stays quieter while you work; the bed stays under the engine and ducks under voice
+// and the radio. Settings > AUDIO > Music (OFF stops it).
 const MUS = { ok: false, I: 0.2, tgt: 0.2, sw: 0, swT: 0, duck: 1, nextC: 0, nextB: 0, ci: 0, set: 'day', took: false, crest: { lo: 1e9, t: 0 }, sunSaid: -1, last: '', n: 0, st: [], beat: -1, sb: 0, swK: '' };
 const MUS_DAY = [[50, 57, 64, 69, 73], [47, 54, 62, 66, 71], [43, 50, 57, 62, 66], [45, 52, 59, 64, 68], [52, 59, 64, 68, 71], [43, 50, 59, 66, 69]];   // Dmaj9, Bm9, Gmaj7#11, A(add9), E9sus, Gmaj9
 const MUS_NIGHT = [[47, 54, 62, 66, 69], [43, 50, 59, 62, 66], [40, 47, 55, 59, 62], [45, 52, 57, 64, 67]];   // Bm11, Gmaj7, Em9, Am9
@@ -2373,31 +2375,49 @@ function musInit() {
   const d1 = A.createDelay(2), d2 = A.createDelay(2), f1 = g(0.52), f2 = g(0.48), dl = A.createBiquadFilter(); d1.delayTime.value = 0.43; d2.delayTime.value = 0.71; dl.type = 'lowpass'; dl.frequency.value = 2200;
   MUS.bus = g(1); MUS.bus.connect(MUS.dry); MUS.bus.connect(dl); dl.connect(d1); dl.connect(d2); d1.connect(f1).connect(d2); d2.connect(f2).connect(d1); d1.connect(MUS.wet); d2.connect(MUS.wet);   // cross-fed delays: a soft hall
   MUS.nextC = A.currentTime + 0.5; MUS.nextB = A.currentTime + 4;
-  MUS.bed = g(1); MUS.bed.connect(MUS.out); MUS.ch = []; for (let i = 0; i < 2; i++) { const x = g(0); x.connect(MUS.bed); MUS.ch.push({ g: x, src: null, id: '', end: 0 }); }   // v1.31.115 two recorded-bed voices for a crossfade
-  MUS.buf = {}; MUS.lpP = {}; MUS.lpBad = {}; MUS.playing = ''; MUS.want = ''; MUS.lastBed = ''; MUS.hold = 0; MUS.gapT = 0; MUS.flyAlt = 0;
-  MUS.atHome = 0; MUS.atDf = 0; MUS.atLodge = 0; MUS.wxOn = 0; MUS.nightOn = 0; MUS.flyOn = 0; MUS.flyT = 0; MUS.gndT = 0; MUS.wxH = 0; MUS.ntH = 0; MUS.rec = 0;
-  musWarm();
+  MUS.bed = g(1); MUS.bed.connect(MUS.out); MUS.ch = []; for (let i = 0; i < 2; i++) { const x = g(0); x.connect(MUS.bed); MUS.ch.push({ g: x, el: null, media: null, src: null, id: '', mood: '', end: 0, fading: 0, stopT: 0 }); }   // v1.31.116 two streamed-bed voices for a crossfade
+  MUS.lpP = {}; MUS.lpBad = {}; MUS.playing = ''; MUS.want = ''; MUS.lastBed = ''; MUS.hold = 0; MUS.gapT = 0; MUS.flyAlt = 0; MUS.lastPick = {}; MUS.nextFile = null;
+  MUS.atHome = 0; MUS.atDf = 0; MUS.atLodge = 0; MUS.wxOn = 0; MUS.nightOn = 0; MUS.flyOn = 0; MUS.flyT = 0; MUS.gndT = 0; MUS.wxH = 0; MUS.ntH = 0; MUS.rec = 1;
 }
-const MUS_IDS = ['cabin', 'morning', 'lodge', 'night', 'bush', 'weather'], MUS_WX_BAD = { drizzle: 1, mist: 1, fog: 1, over: 1 };
-function musLoad(id) {   // v1.31.115 one recorded bed
-  if (MUS.buf[id]) return Promise.resolve(MUS.buf[id]); if (MUS.lpBad[id]) return Promise.resolve(null);
-  return MUS.lpP[id] || (MUS.lpP[id] = (async () => { try { const r = await fetch('assets/music/' + id + '.ogg', { cache: 'force-cache' }); if (!r.ok) throw new Error(id + ' ' + r.status); MUS.buf[id] = await actx.decodeAudioData(await r.arrayBuffer()); MUS.rec = 1; return MUS.buf[id]; }
-    catch (e) { MUS.lpBad[id] = 1; console.warn('music loop', e.message); return null; } finally { delete MUS.lpP[id]; } })()); }
-function musWarm() { if (!SND.ok || !actx) return; for (const id of MUS_IDS) musLoad(id); }
-function musStopCh(ch, fade) {   // fade this bed voice out and stop its buffer
-  if (!ch) return; const t = actx.currentTime, f = Math.max(0.05, fade || 0.05);
-  try { ch.g.gain.cancelScheduledValues(t); ch.g.gain.setValueAtTime(ch.g.gain.value, t); ch.g.gain.linearRampToValueAtTime(0, t + f); } catch (e) { /* already closed */ }
-  const src = ch.src; if (src) { try { src.onended = null; src.stop(t + f + 0.05); } catch (e) { /* already stopped */ } } ch.src = null; ch.id = ''; ch.end = 0; }
-function musStartCh(ch, id, fade) {
-  const buf = MUS.buf[id]; if (!ch || !buf) return false; const t = actx.currentTime, f = Math.max(0.05, fade || 0.05);
-  if (ch.src) musStopCh(ch, f); const src = actx.createBufferSource(); src.buffer = buf; src.loop = false; src.connect(ch.g);
+const MUS_TRACKS = { cabin: ['cabin-1', 'cabin-2', 'cabin-3'], morning: ['morning-1', 'morning-2', 'morning-3'], lodge: ['lodge-1', 'lodge-2', 'lodge-3'], night: ['night-1', 'night-2', 'night-3'], bush: ['bush-1', 'bush-2', 'bush-3'], weather: ['weather-1', 'weather-2', 'weather-3'] };
+const MUS_IDS = Object.keys(MUS_TRACKS), MUS_WX_BAD = { drizzle: 1, mist: 1, fog: 1, over: 1 };
+function musHas(mood) { return ((MUS_TRACKS[mood] || []).some(id => !MUS.lpBad[id])); }
+function musChoose(mood) {   // a random track in this mood, never the same one twice running
+  const list = (MUS_TRACKS[mood] || []).filter(id => !MUS.lpBad[id]); if (!list.length) return '';
+  const last = MUS.lastPick[mood], opts = list.filter(id => id !== last), pool = opts.length ? opts : list;
+  const id = pool[Math.floor(Math.random() * pool.length)]; MUS.lastPick[mood] = id; return id;
+}
+function musPrefetch(id) { if (!id) return; try { const a = MUS.pf || (MUS.pf = new Audio()); a.preload = 'auto'; a.crossOrigin = 'anonymous'; if (MUS.pfId !== id) { MUS.pfId = id; a.src = 'assets/music/' + id + '.ogg'; } } catch (e) { /* ignore */ } }
+function musTake(mood) { if (MUS.nextFile && MUS.nextFile.mood === mood && MUS.nextFile.id && !MUS.lpBad[MUS.nextFile.id]) { const id = MUS.nextFile.id; MUS.nextFile = null; return id; } return musChoose(mood); }
+function musEl(ch) { if (ch.el) return ch.el; const el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous'; ch.el = el; ch.media = actx.createMediaElementSource(el); ch.media.connect(ch.g); return el; }
+function musRemain(ch) { if (!ch || !ch.src || ch.fading) return 0; const el = ch.el; if (el && isFinite(el.duration) && el.duration > 0) return Math.max(0, el.duration - (el.currentTime || 0)); return Math.max(0, (ch.end || 0) - actx.currentTime); }
+function musStopCh(ch, fade) {   // fade this bed voice out and pause its element
+  if (!ch) return; const t = actx.currentTime, f = Math.max(0.05, fade || 0.05), el = ch.el, token = ch.src;
+  try { ch.g.gain.cancelScheduledValues(t); ch.g.gain.setValueAtTime(Math.max(0, ch.g.gain.value), t); ch.g.gain.linearRampToValueAtTime(0, t + f); } catch (e) { /* already closed */ }
+  ch.fading = 1; ch.end = 0; if (ch.stopT) clearTimeout(ch.stopT);
+  ch.stopT = setTimeout(() => { if (ch.src !== token) return; try { if (el) el.pause(); } catch (e) { /* already stopped */ } ch.src = null; ch.id = ''; ch.mood = ''; ch.fading = 0; }, (f + 0.08) * 1000);
+}
+function musStartCh(ch, mood, id, fade) {
+  if (!ch || !id) return false; const t = actx.currentTime, f = Math.max(0.05, fade || 0.05);
+  if (ch.src) musStopCh(ch, f); const el = musEl(ch);
+  try { el.pause(); } catch (e) { /* ok */ } el.src = 'assets/music/' + id + '.ogg';
+  try { el.currentTime = 0; } catch (e) { /* not ready */ }
   try { ch.g.gain.cancelScheduledValues(t); ch.g.gain.setValueAtTime(0, t); ch.g.gain.linearRampToValueAtTime(1, t + f); } catch (e) { /* already closed */ }
-  src.start(t); ch.src = src; ch.id = id; ch.end = t + buf.duration; src.onended = () => { if (ch.src === src) ch.src = null; }; return true; }
+  const token = { id: id }; ch.src = token; ch.id = id; ch.mood = mood; ch.fading = 0; if (ch.stopT) { clearTimeout(ch.stopT); ch.stopT = 0; }
+  const setEnd = () => { if (ch.src === token && el.duration && isFinite(el.duration)) ch.end = actx.currentTime + Math.max(0, el.duration - (el.currentTime || 0)); };
+  el.onloadedmetadata = setEnd; if (el.readyState >= 1) setEnd();
+  el.onended = () => { if (ch.src === token) { ch.src = null; ch.id = ''; ch.mood = ''; ch.fading = 0; ch.end = 0; } };
+  const p = el.play(); if (p && p.catch) p.catch(err => { console.warn('music play', id, err && err.message); MUS.lpBad[id] = 1; if (ch.src === token) { ch.src = null; ch.id = ''; ch.mood = ''; ch.fading = 0; } });
+  return true;
+}
 function musFadeAll(fade) { if (MUS.ch) for (const ch of MUS.ch) musStopCh(ch, fade); MUS.playing = ''; }
-function musGo(id, fade) {   // crossfade to this bed (3-5 s); no-op if it is already the live one
-  fade = fade == null ? 4 : fade; if (!id || !MUS.buf[id]) { musFadeAll(fade); MUS.playing = ''; return; }
-  const live = MUS.ch.find(c => c.src); if (live && live.id === id) { MUS.playing = id; return; }
-  const free = MUS.ch.find(c => c !== live) || MUS.ch[0]; if (live) musStopCh(live, fade); musStartCh(free, id, fade); MUS.playing = id; MUS.gapT = 0; }
+function musGo(mood, fade) {   // crossfade to a track of this mood (3-5 s); no-op if that mood is already the live one
+  fade = fade == null ? 4 : fade; if (!mood || !musHas(mood)) { musFadeAll(fade); MUS.playing = ''; return; }
+  const live = MUS.ch.find(c => c.src && !c.fading); if (live && live.mood === mood) { MUS.playing = mood; return; }
+  const id = musTake(mood); if (!id) { musFadeAll(fade); MUS.playing = ''; return; }
+  const free = MUS.ch.find(c => c !== live) || MUS.ch[0]; if (live) musStopCh(live, fade); musStartCh(free, mood, id, fade); MUS.playing = mood; MUS.gapT = 0; MUS.nextFile = null;
+}
+
 function musZone(d, enter, exit, on) { return on ? d < exit : d < enter; }
 function musWxWant() { const s = WX.s, nx = WX.nx, rain = (WX.E && WX.E.rain) || 0, storm = (WX.E && WX.E.storm) || 0; return !!(MUS_WX_BAD[s] || rain > 0.35 || storm > 0.2 || (MUS_WX_BAD[nx] && WX.t < 180)); }
 function musWxKeep() { const s = WX.s, nx = WX.nx, rain = (WX.E && WX.E.rain) || 0, storm = (WX.E && WX.E.storm) || 0; return !!(MUS_WX_BAD[s] || rain > 0.12 || storm > 0.08 || (MUS_WX_BAD[nx] && WX.t < 240)); }
@@ -2407,7 +2427,7 @@ function musPick(fly, foot, agl) {   // which bed the director wants (weather fi
   if (MUS.atLodge && !(fly && agl > 90)) return 'lodge';
   if ((MUS.atHome || MUS.atDf) && !(fly && agl > 90)) return 'cabin';
   if (fly) return MUS.flyAlt ? 'bush' : 'morning'; return 'bush'; }
-window.__mus = () => ({ playing: MUS.playing, want: MUS.want, rec: MUS.rec, duck: +MUS.duck.toFixed(3), I: +MUS.I.toFixed(3), atHome: MUS.atHome, atDf: MUS.atDf, atLodge: MUS.atLodge, wxOn: MUS.wxOn, nightOn: MUS.nightOn, flyOn: MUS.flyOn, flyAlt: MUS.flyAlt, gap: MUS.gapT, n: MUS_IDS.filter(id => MUS.buf && MUS.buf[id]).length, bad: Object.keys(MUS.lpBad || {}) });
+window.__mus = () => ({ playing: MUS.playing, file: (MUS.ch.find(c => c.src && !c.fading) || {}).id || '', want: MUS.want, rec: MUS.rec, duck: +MUS.duck.toFixed(3), I: +MUS.I.toFixed(3), atHome: MUS.atHome, atDf: MUS.atDf, atLodge: MUS.atLodge, wxOn: MUS.wxOn, nightOn: MUS.nightOn, flyOn: MUS.flyOn, flyAlt: MUS.flyAlt, gap: MUS.gapT, n: MUS_IDS.reduce((n, m) => n + (MUS_TRACKS[m] || []).filter(id => !MUS.lpBad[id]).length, 0), bad: Object.keys(MUS.lpBad || {}) });
 
 function musVoice(f, t0, dur, peak, type, det) {   // one pad / bass voice: slow attack, long release
   const A = actx, o = A.createOscillator(), e = A.createGain(); o.type = type; o.frequency.value = f; o.detune.value = det;
@@ -2450,7 +2470,7 @@ function musTick(dt) {
   // story beats (the letter, the logbook's last page, the photo, the first snow, paid in full, word about Walt): a stinger each
   if (STORY.on) { let b = (STORY.snow ? 1 : 0) + (storyOwed() <= 0 ? 1 : 0); for (const k in STORY.read) if (Object.prototype.hasOwnProperty.call(STORY.read, k)) b++; for (const k in STORY.said) if (Object.prototype.hasOwnProperty.call(STORY.said, k) && k.startsWith('g_')) b++;   // v1.14.3 counted in place (no key arrays)
     if (MUS.beat < 0) { MUS.beat = b; if (!MUS.sb) { MUS.sb = 1; musSwell('story', 40); } } else if (b > MUS.beat) { MUS.beat = b; musStinger('story'); } } else MUS.beat = -1;
-  // v1.31.115 places (hysteresis so a walk along the edge does not flip-flop): home valley (cabin, hangar, the strip), the lodge, Dry Fork town + its strip
+  // v1.31.116 places (hysteresis so a walk along the edge does not flip-flop): home valley (cabin, hangar, the strip), the lodge, Dry Fork town + its strip
   const dHome = hyp(_muC.x, _muC.z + 145), Lx = (typeof LODGE !== 'undefined') ? LODGE.x : -380, Lz = (typeof LODGE !== 'undefined') ? LODGE.z : -2440;
   MUS.atHome = musZone(dHome, 220, 300, MUS.atHome) ? 1 : 0; MUS.atLodge = musZone(hyp(_muC.x - Lx, _muC.z - Lz), 200, 280, MUS.atLodge) ? 1 : 0;
   const dfOn = MUS.atDf, dTown = hyp(_muC.x - 2800, _muC.z), dStrip = (typeof DRYFORK_STRIP !== 'undefined') ? hyp(_muC.x - DRYFORK_STRIP.x, _muC.z - DRYFORK_STRIP.z) : 1e9;
@@ -2467,11 +2487,11 @@ function musTick(dt) {
   MUS.lp.frequency.setTargetAtTime(900 + 2600 * MUS.I, t, 1.5);
   if (!on) { MUS.nextC = t + 0.5; MUS.nextB = t + 3; if (MUS.ch && MUS.ch.some(c => c.src)) musFadeAll(0.6); MUS.want = ''; return; }   // OFF: nothing scheduled
   const want = musPick(MUS.flyOn, mode === 'foot', agl); MUS.want = want; MUS.hold = Math.max(0, MUS.hold - dt);
-  if (MUS.rec && MUS.buf[want]) {   // recorded director: hold the procedural walk (stingers still fire from story / discovery)
-    MUS.nextC = t + 2; MUS.nextB = t + 8; const live = MUS.ch.find(c => c.src), ending = live && live.end > 0 && t >= live.end - 2.2;
-    if (live && live.id === want && ending) { musStopCh(live, 1.8); MUS.playing = ''; MUS.gapT = t + 1.8 + 10 + Math.random() * 6; if (MUS.flyOn && (want === 'morning' || want === 'bush')) MUS.flyAlt = MUS.flyAlt ? 0 : 1; }
+  if (MUS.rec && musHas(want)) {   // recorded director: hold the procedural walk (stingers still fire from story / discovery)
+    MUS.nextC = t + 2; MUS.nextB = t + 8; const live = MUS.ch.find(c => c.src && !c.fading), remain = musRemain(live), ending = live && remain > 0 && remain <= 2.2;
+    if (live && live.mood === want && ending) { musStopCh(live, 1.8); MUS.playing = ''; MUS.gapT = t + 1.8 + 6 + Math.random() * 6; if (MUS.flyOn && (want === 'morning' || want === 'bush')) MUS.flyAlt = MUS.flyAlt ? 0 : 1; const nxt = musChoose(want); MUS.nextFile = nxt ? { mood: want, id: nxt } : null; if (nxt) musPrefetch(nxt); }
     else if (!live) { if (!(MUS.gapT && t < MUS.gapT && want === (MUS.lastBed || want))) { musGo(want, MUS.lastBed ? 3.5 : 4); MUS.lastBed = want; MUS.hold = 6; MUS.gapT = 0; } }
-    else if (live.id !== want) { const urgent = want === 'weather' || live.id === 'weather'; if (urgent || MUS.hold <= 0) { musGo(want, 4); MUS.lastBed = want; MUS.hold = want === 'weather' ? 4 : 7; MUS.gapT = 0; } }
+    else if (live.mood !== want) { const urgent = want === 'weather' || live.mood === 'weather'; if (urgent || MUS.hold <= 0) { musGo(want, 4); MUS.lastBed = want; MUS.hold = want === 'weather' ? 4 : 7; MUS.gapT = 0; } }
   } else {   // fallback: the procedural score, until the files are in (or if they failed)
     if (t > MUS.nextC - 0.25) MUS.nextC = Math.max(MUS.nextC, t) + musChord(Math.max(MUS.nextC, t)) * 0.92;
     if (t > MUS.nextB) { const dens = 0.15 + 0.85 * MUS.I; if (Math.random() < dens) { const PT = MUS_TR[MUS.tr].pent, n = PT[Math.floor(Math.random() * (MUS.set === 'night' ? 6 : PT.length))]; musBell(n, t + 0.05, 0.03 + 0.05 * MUS.I); if (MUS.I > 0.6 && Math.random() < 0.5) musBell(n + (Math.random() < 0.5 ? 5 : 7), t + 0.4, 0.03); }
