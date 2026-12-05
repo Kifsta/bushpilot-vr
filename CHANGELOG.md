@@ -2,6 +2,15 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.115 – Recorded background music: six place and weather beds
+
+Neil: "Put them all in" (the six 22 s instrumental loops from 3D AI Studio). No story restart; no new save keys. Settings > AUDIO > Music still sets the volume (OFF stops it). Sound RECORDED / CLASSIC is unchanged.
+
+- **Six beds** in `assets/music/*.ogg` (Vorbis, ~1.4 MB together): cabin (home and Dry Fork, including the Dry Fork strip), morning (daytime flying; alternates with bush after each play), lodge (near the lodge), night (at night on foot, camped in the swag, or flying), bush (on foot in the bush, and as the gentle default away from those places), weather (rain, mist, fog, overcast, a storm, or weather turning that way). Each source was 22 s; an 80 ms overlap-add at the loop point keeps the seam clean (weather's 4.5 % jump is gone), so each file is 21.92 s.
+- **The director** crossfades over 3-5 s, with hysteresis on the places, night, weather and whether you are flying, so it does not flip-flop at an edge. After a loop it fades out and waits 10-16 s before the next play, so a short loop does not nag. The bed stays quiet under the engine, and ducks under Pete, Irma, you (radio or face to face), an unanswered COM call, and a story line on screen.
+- **The old procedural score** (pads, bells, the hall) stays as a fallback if a file is missing, and the story / discovery stingers still play on top. Intensity still swells at a first takeoff, a ridge crest, sunrise and sunset, and story beats.
+- Credits note updated. Checks: Cub md5, W&B, lint 139, handsexact, q40, vo (window 0.0022-0.0045) and vx pass; the only 404 is the favicon.
+
 ## v1.31.114 – Neil's round 12 bugs: quieter voices, Dad's box round the Cub, knobs / harness / folk that faded by place, the 3D forest
 
 No story restart; no new save keys.
