@@ -544,11 +544,17 @@ function makeSynMaterial(atlas, leaf, fix) {
           if (vFade < 0.999 && vFade < worldDither(vWPos)) discard;
           if (vIn < 0.999 && vIn <= 1.0 - worldDither(vWPos)) discard;
           float d = distance(uHead, vWPos);
-          float far = smoothstep(40.0, 200.0, d);
+          float far = smoothstep(30.0, 160.0, d);
           if (uFix > 0.5) {
-            float edge = mix(0.50, 0.22, far);
+            // Keep leaf coverage at range: mip-average alpha would otherwise fail a fixed 0.5 test
+            // and leave only dark branches. Boost alpha and lower the cut as distance grows.
+            diffuseColor.a = min(1.0, diffuseColor.a * mix(1.0, 1.5, far));
+            float edge = mix(0.46, 0.16, far);
             if (diffuseColor.a < edge) discard;
-            float fol = smoothstep(0.02, 0.10, diffuseColor.g - diffuseColor.r) * diffuseColor.a;
+            float fol = smoothstep(0.02, 0.10, diffuseColor.g - diffuseColor.r) * smoothstep(0.12, 0.45, diffuseColor.a);
+            float luma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+            vec3 canopy = mix(vec3(luma), vec3(0.42, 0.54, 0.28), 0.68);
+            diffuseColor.rgb = mix(diffuseColor.rgb, canopy, far * fol * 0.60);
             diffuseColor.rgb *= 1.0 + 0.55 * far * fol;
           } else {
             #ifdef USE_ALPHATEST
@@ -566,21 +572,23 @@ function makeSynMaterial(atlas, leaf, fix) {
 function makeSynCardMaterial(tex, fix) {
   const m = new THREE.ShaderMaterial({
     lights: false, fog: true, transparent: false, depthWrite: true, side: THREE.DoubleSide,
+    alphaToCoverage: !!(fix && msaa),
     uniforms: {
       uMap: { value: tex },
       uOutS: { value: 0 }, uOutE: { value: 1 }, uInS: { value: -2 }, uInE: { value: -1 },
       uFix: { value: fix ? 1 : 0 },
+      uNYaw: { value: 8 }, uNMod: { value: 8 },
       vlS: VL.vlS, vlG: VL.vlG, vlC: VL.vlC, vlD: VL.vlD,
       toneMappingExposure: { value: 1 },
       fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 8000 }, fogDensity: { value: 0 },
     },
     vertexShader: /* glsl */`
-      attribute float aKeep, aCell; varying float vFade, vIn, vCell; varying vec2 vUv; varying vec3 vW;
+      attribute float aKeep, aCell, aYaw; varying float vFade, vIn, vCell, vYaw; varying vec2 vUv; varying vec3 vW;
       uniform float uOutS, uOutE, uInS, uInE;
       #include <common>
       #include <fog_pars_vertex>
       void main(){
-        vCell = aCell; vUv = uv;
+        vCell = aCell; vYaw = aYaw; vUv = uv;
         vec3 instPos = vec3(0.0); float instSX = 1.0, instSY = 1.0;
         #ifdef USE_INSTANCING
           instPos = (instanceMatrix * vec4(0.0,0.0,0.0,1.0)).xyz;
@@ -604,8 +612,8 @@ function makeSynCardMaterial(tex, fix) {
     fragmentShader: /* glsl */`
       #include <common>
       #include <fog_pars_fragment>
-      uniform sampler2D uMap; uniform float uFix; uniform vec3 vlS, vlG, vlC, vlD;
-      varying float vFade, vIn, vCell; varying vec2 vUv; varying vec3 vW;
+      uniform sampler2D uMap; uniform float uFix, uNYaw, uNMod; uniform vec3 vlS, vlG, vlC, vlD;
+      varying float vFade, vIn, vCell, vYaw; varying vec2 vUv; varying vec3 vW;
       float worldDither(vec3 p) {
         vec2 f = floor(vec2(p.x, p.z) / 0.12 + p.y * 0.26);
         int xx = int(mod(f.x, 8.0)); int yy = int(mod(f.y, 8.0)); int v = 0; int bit = 1;
@@ -616,17 +624,39 @@ function makeSynCardMaterial(tex, fix) {
         if (vFade < 0.02) discard;
         if (vFade < 0.999 && vFade < worldDither(vW)) discard;
         if (vIn < 0.999 && vIn <= 1.0 - worldDither(vW)) discard;
-        float cell = vCell; float cx = mod(cell, 8.0), cy = floor(cell / 8.0);
-        vec2 uv = vec2((cx + 0.03 + vUv.x * 0.94) / 8.0, (cy + 0.03 + vUv.y * 0.94) / 2.0);
-        vec4 t = texture2D(uMap, uv);
-        float d = distance(vW, cameraPosition);
-        float far = smoothstep(40.0, 200.0, d);
-        float edge = (uFix > 0.5) ? mix(0.40, 0.18, far) : 0.40;
-        if (t.a < edge) discard;
-        vec3 col = t.rgb * t.rgb;
-        if (uFix > 0.5) col *= 1.0 + 0.45 * far;
-        vec3 lit = col * (mix(vlG, vlS, 0.85) + vlC * 0.35);
-        gl_FragColor = vec4(lit, 1.0);
+        vec4 t;
+        if (uFix > 0.5) {
+          vec3 dir = cameraPosition - vW;
+          float yaw = atan(dir.x, dir.z) - vYaw;
+          if (yaw < 0.0) yaw += 6.28318530718;
+          yaw = mod(yaw, 6.28318530718);
+          float yf = yaw / 6.28318530718 * uNYaw;
+          float y0 = floor(yf);
+          float inset = 1.5 / 128.0;
+          vec2 loc = vec2(inset + vUv.x * (1.0 - 2.0 * inset), inset + vUv.y * (1.0 - 2.0 * inset));
+          vec2 uv = vec2((y0 + loc.x) / uNYaw, (vCell + loc.y) / uNMod);
+          t = texture2D(uMap, uv);
+          // already lit at bake, already dilated so mips keep leaf colour
+          float edge = 0.22;
+          float a = smoothstep(edge - 0.10, edge + 0.16, t.a);
+          if (a < 0.04) discard;
+          vec3 col = t.rgb;
+          float fol = smoothstep(0.02, 0.10, col.g - col.r);
+          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          vec3 canopy = mix(vec3(luma), vec3(0.42, 0.54, 0.28), 0.68);
+          col = mix(col, canopy, fol * 0.60);
+          col *= 1.0 + 0.55 * fol;
+          gl_FragColor = vec4(col, a);
+        } else {
+          float cell = vCell; float cx = mod(cell, 8.0), cy = floor(cell / 8.0);
+          vec2 uv = vec2((cx + 0.03 + vUv.x * 0.94) / 8.0, (cy + 0.03 + vUv.y * 0.94) / 2.0);
+          t = texture2D(uMap, uv);
+          if (t.a < 0.40) discard;
+          // raw reference: the r14 path (squared albedo, lit again)
+          vec3 col = t.rgb * t.rgb;
+          vec3 lit = col * (mix(vlG, vlS, 0.85) + vlC * 0.35);
+          gl_FragColor = vec4(lit, 1.0);
+        }
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -634,6 +664,85 @@ function makeSynCardMaterial(tex, fix) {
     `,
   });
   return m;
+}
+
+// Dilate opaque RGB into transparent texels of one atlas cell, leaving alpha at 0
+// so mipmaps average leaf colour instead of black.
+function dilateCellRGBA(data, w, h, x0, y0, cw, ch, solidMin) {
+  const filled = new Uint8Array(cw * ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const i = ((y0 + y) * w + (x0 + x)) * 4;
+    if (data[i + 3] >= solidMin) filled[y * cw + x] = 1;
+  }
+  const nbr = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const addR = new Uint16Array(cw * ch), addG = new Uint16Array(cw * ch), addB = new Uint16Array(cw * ch);
+  for (let pass = 0; pass < 32; pass++) {
+    let grown = 0;
+    addR.fill(0); addG.fill(0); addB.fill(0);
+    const addN = new Uint8Array(cw * ch);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      if (filled[y * cw + x]) continue;
+      let n = 0, r = 0, g = 0, b = 0;
+      for (let k = 0; k < 8; k++) {
+        const xx = x + nbr[k][0], yy = y + nbr[k][1];
+        if (xx < 0 || yy < 0 || xx >= cw || yy >= ch) continue;
+        if (!filled[yy * cw + xx]) continue;
+        const i = ((y0 + yy) * w + (x0 + xx)) * 4;
+        r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+      }
+      if (n) { addR[y * cw + x] = r; addG[y * cw + x] = g; addB[y * cw + x] = b; addN[y * cw + x] = n; grown++; }
+    }
+    if (!grown) break;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const n = addN[y * cw + x]; if (!n) continue;
+      const i = ((y0 + y) * w + (x0 + x)) * 4;
+      data[i] = (addR[y * cw + x] / n) | 0;
+      data[i + 1] = (addG[y * cw + x] / n) | 0;
+      data[i + 2] = (addB[y * cw + x] / n) | 0;
+      // alpha stays 0 (or original); this pixel is now a colour source for the next pass
+      filled[y * cw + x] = 1;
+    }
+  }
+}
+
+function meanOpaqueRGBA(data, w, x0, y0, cw, ch, solidMin) {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const i = ((y0 + y) * w + (x0 + x)) * 4;
+    if (data[i + 3] < solidMin) continue;
+    r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+  }
+  return n ? { r: r / n, g: g / n, b: b / n, n } : null;
+}
+
+function scaleCellRGB(data, w, x0, y0, cw, ch, sr, sg, sb) {
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const i = ((y0 + y) * w + (x0 + x)) * 4;
+    if (!data[i] && !data[i + 1] && !data[i + 2]) continue;
+    data[i] = Math.max(0, Math.min(255, Math.round(data[i] * sr)));
+    data[i + 1] = Math.max(0, Math.min(255, Math.round(data[i + 1] * sg)));
+    data[i + 2] = Math.max(0, Math.min(255, Math.round(data[i + 2] * sb)));
+  }
+}
+
+function lin8(c) { const s = c / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); }
+function lumaRGB(r, g, b) { return 0.2126 * lin8(r) + 0.7152 * lin8(g) + 0.0722 * lin8(b); }
+
+function beginBakeState() {
+  const oldTarget = renderer.getRenderTarget();
+  const oldClear = new THREE.Color();
+  renderer.getClearColor(oldClear);
+  const oldAlpha = renderer.getClearAlpha();
+  const oldSize = new THREE.Vector2();
+  renderer.getSize(oldSize);
+  return { oldTarget, oldClear, oldAlpha, oldSize };
+}
+function endBakeState(st) {
+  renderer.setScissorTest(false);
+  renderer.setRenderTarget(st.oldTarget);
+  renderer.setClearColor(st.oldClear, st.oldAlpha);
+  renderer.setSize(st.oldSize.x, st.oldSize.y, false);
+  renderer.setViewport(0, 0, st.oldSize.x, st.oldSize.y);
 }
 
 // -------------------------------------------------------------------------------- forests
@@ -761,63 +870,168 @@ async function loadSynty() {
     }
   }
 
-  // Bake a small 8-yaw x used-model atlas (8 x 2 cells, 128 px) from L2 meshes.
-  const cell = 128, cols = 8, rows = 2;
-  const rt = new THREE.WebGLRenderTarget(cols * cell, rows * cell, { depthBuffer: true, samples: 0 });
-  rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const bakeScene = new THREE.Scene();
-  bakeScene.background = new THREE.Color(0x000000);
-  bakeScene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.1));
-  const bs = new THREE.DirectionalLight(0xfff1dc, 1.6); bs.position.set(2, 4, 3); bakeScene.add(bs);
-  const bakeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 40);
-  const bakeMat = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide, alphaTest: 0.4, transparent: false });
-  const cellOf = {};
-  const oldTarget = renderer.getRenderTarget();
-  const oldClear = new THREE.Color();
-  renderer.getClearColor(oldClear);
-  const oldAlpha = renderer.getClearAlpha();
-  const oldSize = new THREE.Vector2();
-  renderer.getSize(oldSize);
-  renderer.setClearColor(0x000000, 0);
-  used.forEach((u, ui) => {
-    if (ui >= cols * rows) return;
-    const g = geoOf[u.name + '_L2'] || geoOf[u.name + '_L0'];
-    const mesh = new THREE.Mesh(g, bakeMat);
-    bakeScene.add(mesh);
-    const h = u.h || 6, r = (meta[u.name] && meta[u.name].r) || h * 0.35;
-    const yaw = 0;
-    mesh.rotation.y = yaw;
-    const halfW = Math.max(r, h * 0.28) * 1.08, halfH = h * 0.54;
-    bakeCam.left = -halfW; bakeCam.right = halfW; bakeCam.top = halfH; bakeCam.bottom = -halfH;
-    bakeCam.position.set(Math.sin(yaw) * (r + 8), h * 0.5, Math.cos(yaw) * (r + 8));
-    bakeCam.lookAt(0, h * 0.5, 0); bakeCam.updateProjectionMatrix();
-    renderer.setViewport((ui % cols) * cell, Math.floor(ui / cols) * cell, cell, cell);
-    renderer.setScissor((ui % cols) * cell, Math.floor(ui / cols) * cell, cell, cell);
-    renderer.setScissorTest(true);
+  // ---- card atlases ----------------------------------------------------------
+  // Set B keeps the r14 raw bake (MeshBasic, black clear, no dilation, 8x2 with
+  // only row 0 filled) so the dark far cards stay visible as a reference.
+  // Set C bakes each model from 8 yaws, lit with the game sun + sky, then dilates
+  // leaf colour into the transparent edge so mips do not bleed black.
+  const stBake = beginBakeState();
+  const prevPR = renderer.getPixelRatio();
+  renderer.setPixelRatio(1);
+
+  function bakeRawAtlas() {
+    const cell = 128, cols = 8, rows = 2;
+    const rt = new THREE.WebGLRenderTarget(cols * cell, rows * cell, { depthBuffer: true, samples: 0, format: THREE.RGBAFormat });
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const bakeScene = new THREE.Scene();
+    bakeScene.background = new THREE.Color(0x000000);
+    bakeScene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.1));
+    const bs = new THREE.DirectionalLight(0xfff1dc, 1.6); bs.position.set(2, 4, 3); bakeScene.add(bs);
+    const bakeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 40);
+    const bakeMat = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide, alphaTest: 0.4, transparent: false });
+    const cellOf = {};
+    renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(rt);
-    renderer.render(bakeScene, bakeCam);
-    cellOf[u.sp + '_' + u.v] = ui;
-    bakeScene.remove(mesh);
-  });
-  // Also bake a side view into row 0 already used; we only need one facing for a cylindrical card.
-  renderer.setScissorTest(false);
-  renderer.setRenderTarget(oldTarget);
-  renderer.setClearColor(oldClear, oldAlpha);
-  renderer.setSize(oldSize.x, oldSize.y, false);
-  renderer.setViewport(0, 0, oldSize.x, oldSize.y);
-  const cardTex = rt.texture;
-  cardTex.minFilter = THREE.LinearMipmapLinearFilter;
-  cardTex.magFilter = THREE.LinearFilter;
-  cardTex.generateMipmaps = true;
-  cardTex.needsUpdate = true;
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, cols * cell, rows * cell);
+    renderer.setScissor(0, 0, cols * cell, rows * cell);
+    renderer.clear();
+    used.forEach((u, ui) => {
+      if (ui >= cols * rows) return;
+      const g = geoOf[u.name + '_L2'] || geoOf[u.name + '_L0'];
+      const mesh = new THREE.Mesh(g, bakeMat);
+      bakeScene.add(mesh);
+      const hh = u.h || 6, r = (meta[u.name] && meta[u.name].r) || hh * 0.35;
+      const yaw = 0;
+      mesh.rotation.y = 0;
+      const halfW = Math.max(r, hh * 0.28) * 1.08, halfH = hh * 0.54;
+      bakeCam.left = -halfW; bakeCam.right = halfW; bakeCam.top = halfH; bakeCam.bottom = -halfH;
+      bakeCam.position.set(Math.sin(yaw) * (r + 8), hh * 0.5, Math.cos(yaw) * (r + 8));
+      bakeCam.lookAt(0, hh * 0.5, 0); bakeCam.updateProjectionMatrix();
+      renderer.setViewport((ui % cols) * cell, Math.floor(ui / cols) * cell, cell, cell);
+      renderer.setScissor((ui % cols) * cell, Math.floor(ui / cols) * cell, cell, cell);
+      renderer.render(bakeScene, bakeCam);
+      cellOf[u.sp + '_' + u.v] = ui;
+      bakeScene.remove(mesh);
+    });
+    renderer.setScissorTest(false);
+    const tex = rt.texture;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    return { tex, cellOf };
+  }
+
+  function bakeFixedAtlas() {
+    const cell = 128, nYaw = 8, nMod = used.length;
+    const cols = nYaw, rows = nMod;
+    const W = cols * cell, H = rows * cell;
+    const rt = new THREE.WebGLRenderTarget(W, H, {
+      depthBuffer: true, samples: 0, format: THREE.RGBAFormat, type: THREE.UnsignedByteType,
+    });
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const bakeScene = new THREE.Scene();
+    bakeScene.background = null;
+    // Same midday lights as the bench / the game GRADE row.
+    bakeScene.add(new THREE.HemisphereLight(0xd8eaff, 0x56603a, 1.2));
+    const sunB = new THREE.DirectionalLight(0xfff1dc, 2.0);
+    sunB.position.set(300, 500, 200);
+    bakeScene.add(sunB);
+    bakeScene.add(sunB.target);
+    const bakeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 80);
+    const mats = {
+      leaf: new THREE.MeshLambertMaterial({ map: atlas, flatShading: true, side: THREE.DoubleSide, alphaTest: 0.4, depthWrite: true }),
+      solid: new THREE.MeshLambertMaterial({ map: atlas, flatShading: true, side: THREE.DoubleSide, alphaTest: 0.0, depthWrite: true }),
+    };
+    const cellOf = {};
+    renderer.setClearColor(0x000000, 0);
+    renderer.setRenderTarget(rt);
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, W, H);
+    renderer.setScissor(0, 0, W, H);
+    renderer.clear();
+    used.forEach((u, ui) => {
+      cellOf[u.sp + '_' + u.v] = ui;
+      const g = geoOf[u.name + '_L2'] || geoOf[u.name + '_L0'];
+      const md = meta[u.name] || {};
+      const mesh = new THREE.Mesh(g, u.leaf ? mats.leaf : mats.solid);
+      bakeScene.add(mesh);
+      const y0 = md.y0 || 0;
+      const hh = (md.h != null ? md.h : (u.h || 6));
+      const rr = md.r != null ? md.r : hh * 0.35;
+      // Frame must match the card quad in packSynty.
+      const halfW = rr * 1.08 * 1.02;
+      const halfH = (hh - y0) * 1.06 * 0.5 * 1.02;
+      const midY = y0 + (hh - y0) * 1.06 * 0.5;
+      // top/bottom are VIEW-space extents around the look target, not world Y
+      bakeCam.left = -halfW; bakeCam.right = halfW; bakeCam.top = halfH; bakeCam.bottom = -halfH;
+      bakeCam.updateProjectionMatrix();
+      const dist = Math.max(rr + 8, hh + 4);
+      for (let k = 0; k < nYaw; k++) {
+        const yaw = k * Math.PI * 2 / nYaw;
+        bakeCam.position.set(Math.sin(yaw) * dist, midY, Math.cos(yaw) * dist);
+        bakeCam.up.set(0, 1, 0);
+        bakeCam.lookAt(0, midY, 0);
+        bakeCam.updateProjectionMatrix();
+        // RT origin is bottom-left; row 0 (model 0) at the bottom matches DataTexture flipY=false + Plane uv.
+        renderer.setViewport(k * cell, ui * cell, cell, cell);
+        renderer.setScissor(k * cell, ui * cell, cell, cell);
+        renderer.render(bakeScene, bakeCam);
+      }
+      bakeScene.remove(mesh);
+    });
+    renderer.setScissorTest(false);
+    const buf = new Uint8Array(W * H * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+
+    // Per-model mean of the L2 bake (yaw 0) — this IS the L2 lit colour. After dilation
+    // the opaque mean must stay within ~5 %; dilation does not touch opaque texels.
+    const match = [];
+    used.forEach((u, ui) => {
+      const before = meanOpaqueRGBA(buf, W, 0, ui * cell, cell, cell, 40);
+      for (let k = 0; k < nYaw; k++) dilateCellRGBA(buf, W, H, k * cell, ui * cell, cell, cell, 40);
+      const after = meanOpaqueRGBA(buf, W, 0, ui * cell, cell, cell, 40);
+      const ratio = (before && after && before.n) ? {
+        r: after.r / before.r, g: after.g / before.g, b: after.b / before.b,
+      } : { r: 1, g: 1, b: 1 };
+      const luma = after ? lumaRGB(after.r, after.g, after.b) : 0;
+      match.push({
+        name: u.name, n: after ? after.n : 0,
+        mean: after, luma,
+        opaqueShift: ratio,
+      });
+    });
+
+    const tex = new THREE.DataTexture(buf, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    rt.dispose();
+    return { tex, cellOf, match, width: W, height: H };
+  }
+
+  const rawAtlas = bakeRawAtlas();
+  const fixAtlas = bakeFixedAtlas();
+  renderer.setPixelRatio(prevPR);
+  endBakeState(stBake);
+  synty.cellOf = rawAtlas.cellOf;
+  synty.cardMatch = fixAtlas.match;
+  synty.cardAtlasC = fixAtlas.tex;
 
   const quad = new THREE.PlaneGeometry(1, 1);
   const aKp = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
   aKp.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aKeep', aKp);
   const aCell = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
   aCell.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aCell', aCell);
-  const matB = makeSynCardMaterial(cardTex, false);
-  const matC = makeSynCardMaterial(cardTex, true);
+  const aYaw = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+  aYaw.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aYaw', aYaw);
+  const matB = makeSynCardMaterial(rawAtlas.tex, false);
+  const matC = makeSynCardMaterial(fixAtlas.tex, true);
   synty.matsB.imp = matB; synty.matsC.imp = matC;
   const im = new THREE.InstancedMesh(quad, matB, cap);
   im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -825,11 +1039,11 @@ async function loadSynty() {
   im.name = 'SYN_IMPOSTOR';
   synty.group.add(im);
   synty.meshes.imp = im;
-  synty.cellOf = cellOf;
   synty.used = used;
   synty.triPer.imp = 2;
   synty.ready = true;
 }
+
 
 function packGame(cx, cy, cz) {
   if (!game.ready) return;
@@ -940,6 +1154,7 @@ function packSynty(cx, cy, cz) {
         writeTRS(im.instanceMatrix.array, slot, t.x, y, t.z, 0, w, h, w);
         im.geometry.attributes.aKeep.array[slot] = t.keep;
         im.geometry.attributes.aCell.array[slot] = synty.cellOf[t.sp + '_' + v] || 0;
+        im.geometry.attributes.aYaw.array[slot] = t.yaw;
         packed.imp = slot + 1;
       }
     }
@@ -972,6 +1187,7 @@ function packSynty(cx, cy, cz) {
       im.instanceMatrix.needsUpdate = true;
       im.geometry.attributes.aKeep.needsUpdate = true;
       im.geometry.attributes.aCell.needsUpdate = true;
+      im.geometry.attributes.aYaw.needsUpdate = true;
       draws++; tris += c * 2;
     }
     for (const mat of [synty.matsB.imp, synty.matsC.imp]) {
@@ -1293,10 +1509,11 @@ function loop(time, frame) {
 }
 
 function poseShot(kind) {
-  // kind: stand | mid | air  (fixed cameras for screenshots, not the moving modes)
+  // kind: stand | mid | air | edge  (fixed cameras for screenshots, not the moving modes)
   let p;
   if (kind === 'mid' || kind === '30m') p = { x: 0, y: 3.2, z: -32, lx: 0, ly: 8, lz: 18 };
   else if (kind === 'air') p = { x: 0, y: 40, z: -90, lx: 0, ly: 8, lz: 0 };
+  else if (kind === 'edge' || kind === 'far') p = { x: 0, y: 18, z: -170, lx: 0, ly: 8, lz: 140 };
   else p = { x: 0, y: EYE, z: 0, lx: 6, ly: 8, lz: 22 };
   holdPose = p;
   poseDesktop(p);
@@ -1327,6 +1544,73 @@ function screenshot() {
   return renderer.domElement.toDataURL('image/png');
 }
 
+function farLuminance() {
+  const canvas = renderer.domElement;
+  const w = canvas.width, h = canvas.height;
+  const gl = renderer.getContext();
+  const pixels = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels); // origin bottom-left
+  const isSky = (r, g, b) => b > g + 8 && b > r + 8 && b > 120;
+  const ground = { r: 90, g: 104, b: 64 };
+  const isGround = (r, g, b) => {
+    const dr = r - ground.r, dg = g - ground.g, db = b - ground.b;
+    return (dr * dr + dg * dg + db * db) < 38 * 38;
+  };
+  let topForest = -1;
+  for (let y = h - 1; y >= 0; y--) {
+    let skyN = 0;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (isSky(pixels[i], pixels[i + 1], pixels[i + 2])) skyN++;
+    }
+    if (skyN / w < 0.62) { topForest = y; break; }
+  }
+  if (topForest < 0) topForest = Math.floor(h * 0.55);
+  const forestH = topForest + 1;
+  const bandTop = topForest;
+  const bandBot = Math.max(0, Math.floor(topForest - forestH * 0.25));
+  let sumAll = 0, nAll = 0, sumTree = 0, nTree = 0;
+  for (let y = bandBot; y <= bandTop; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+      if (isSky(r, g, b)) continue;
+      const Y = lumaRGB(r, g, b);
+      sumAll += Y; nAll++;
+      if (!isGround(r, g, b)) { sumTree += Y; nTree++; }
+    }
+  }
+  return {
+    width: w, height: h,
+    horizonYfromTop: h - 1 - topForest,
+    bandFromTop: [h - 1 - bandTop, h - 1 - bandBot],
+    bandFrac: { top: (h - 1 - bandTop) / h, bot: (h - 1 - bandBot) / h },
+    meanAll: nAll ? sumAll / nAll : 0,
+    nAll,
+    meanTree: nTree ? sumTree / nTree : 0,
+    nTree,
+  };
+}
+
+function dumpCardAtlasC() {
+  const tex = synty.cardAtlasC;
+  if (!tex || !tex.image) return null;
+  const img = tex.image;
+  const { width: W, height: H, data } = img;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const id = ctx.createImageData(W, H);
+  // DataTexture is bottom-up (flipY false); canvas is top-down.
+  for (let y = 0; y < H; y++) {
+    const src = (H - 1 - y) * W * 4;
+    const dst = y * W * 4;
+    id.data.set(data.subarray(src, src + W * 4), dst);
+  }
+  ctx.putImageData(id, 0, 0);
+  return c.toDataURL('image/png');
+}
+
 window.__TREEBENCH = {
   get ready() { return ready; },
   errors: errs,
@@ -1336,8 +1620,10 @@ window.__TREEBENCH = {
   get set() { return setI; },
   get mode() { return modeI; },
   poseShot, screenshot, capture, releaseShot, packNow, hideUI,
+  farLuminance, dumpCardAtlasC,
   startMeasure,
   results,
+  get cardMatch() { return synty.cardMatch; },
   stats() {
     const info = renderer.info.render;
     const st = statsLine(performance.now());
