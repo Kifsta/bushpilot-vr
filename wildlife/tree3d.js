@@ -31,12 +31,17 @@ const COLS = 16, ROWS = 5, N_YAW = 8, N_VIEWS = 17;   // v1.31.4 68 views fit 5 
 const HYST = 12;                      // m: a LOD is kept this far outside its fade band; > camera step per pack (8 m) + lodScale shift (< 4 m / pack)
 const CELL = 256, CELL_OFF = 2048, CELL_MUL = 8192;   // v1.31.13 cell number keys: (cx + 2048) * 8192 + (cz + 2048)
 const MK = [0, 1, 2, 3].map(s => [0, 1, 2, 3, 4].map(l => s + '_' + l));   // v1.31.13 the 's_l' mesh keys, built once
+// v1.31.117 r13 (Neil: 'the mesh and textures flicker 20-30 m away, fine under 20'): the first swap, the full 1500-tri tree to the 840-tri one,
+// was at 22-40 m (x lodScale, so 8-40 m) and its leaf shapes differ, so the dither read as a flicker on every tree you walk past. LOD 0 now keeps its
+// own full-size, never-scaled band (NEAR0, 68-92 m: with the +-12 % per-tree jitter nothing swaps under ~60 m) and the budget scale only compresses the
+// bands BEYOND it (see applyScale), so the near ring never moves with auto quality, density or altitude either.
+const NEAR0 = [68, 92];
 const BASE_OUT = [
-  [22, 40],
-  [62, 95],
-  [115, 170],
-  [185, 255],
-  [270, 370],
+  NEAR0,
+  [100, 135],
+  [150, 195],
+  [210, 265],
+  [285, 370],
 ];
 // v1.30.3 pop-in fix: the old per-LOD rank caps (36/80/120/200/320) and the hard triangle budget demoted the
 // farthest trees of a LOD to the next one with NO fade, and the set changed on every repack: dense forest
@@ -79,8 +84,9 @@ const api = {
 
 let ctx = null;
 let enabled = true;
-let kickF = 0;   // v1.31.114 r12 a settings change (or the menu closing) asks for a repack now, density and bands snapped: no slow dissolve / mass LOD swap after the menu
-function kick() { kickF = 1; }
+let kickF = 0;   // v1.31.114 r12 a settings change (or the menu closing) asks for a repack now. v1.31.117: only a settings change snaps density + bands (one frame, not a ~15 s shimmer of dissolving trees); closing the menu just repacks
+let kickSnap = 0;
+function kick(snap) { kickF = 1; if (snap) kickSnap = 1; }
 let trees = null; // SoA
 let meshes = {};  // `${s}_${lod}` or 'imp'
 let mats = {};
@@ -146,9 +152,10 @@ function scaledBands(agl, D, LA) {
   const wS = 1 + 0.40 * u;
   const midS = 1 - 0.22 * u;
   const sc = D;
-  const bands = BASE_OUT.map(([a, b]) => {
-    const mid = 0.5 * (a + b) * midS * sc;
-    const w = (b - a) * wS * sc;
+  const bands = BASE_OUT.map(([a, b], l) => {
+    if (!l && api.near0) { a = api.near0[0]; b = api.near0[1]; }   // QA override
+    const mid = 0.5 * (a + b) * (l ? midS : 1) * sc;
+    const w = (b - a) * (l ? wS : 1) * sc;
     return { outS: Math.max(8, mid - 0.5 * w), outE: mid + 0.5 * w };
   });
   // fade bands must not overlap: where one LOD is still dithering out the next must already be solid behind it
@@ -160,6 +167,13 @@ function scaledBands(agl, D, LA) {
   const far = 2600 * LA * D;
   bands.push({ outS: far * (2200 / 2600), outE: far * (2800 / 2600) });
   return bands;
+}
+
+// v1.31.117 r13 the budget scale compresses the bands beyond LOD 0's end only (LOD 0 never moves); returns new {outS, outE} for LODs 0-4
+function applyScale(b, sc) {
+  const o = [{ outS: b[0].outS, outE: b[0].outE }], n0 = b[0].outE;
+  for (let l = 1; l < 5; l++) { let S = n0 + (b[l].outS - n0) * sc, E = n0 + (b[l].outE - n0) * sc; if (S < o[l - 1].outE) S = o[l - 1].outE; if (E < S + 6) E = S + 6; o.push({ outS: S, outE: E }); }
+  return o;
 }
 
 // Which LODs a tree at distance d must be drawn in (stateless, no hysteresis state to go stale): LOD l is
@@ -299,7 +313,7 @@ function makeMeshMaterial() {
         return mix(hi, lo, vec3(cutoff));
       }
       float worldDither(vec3 p) {
-        vec2 f = floor(vec2(p.x, p.z) / 0.32 + p.y * 0.7);
+        vec2 f = floor(vec2(p.x, p.z) / 0.12 + p.y * 0.26);   // v1.31.117 r13 0.12 m cells (was 0.32 m: the dither cells were 18 px wide at 20 m)
         int x = int(mod(f.x, 8.0));
         int y = int(mod(f.y, 8.0));
         int v = 0;
@@ -443,7 +457,7 @@ function makeImpostorMaterial(tex, ntex) {
         return mix(hi, lo, vec3(cutoff));
       }
       float worldDither(vec3 p) {
-        vec2 f = floor(vec2(p.x, p.z) / 0.32 + p.y * 0.7);
+        vec2 f = floor(vec2(p.x, p.z) / 0.12 + p.y * 0.26);   // v1.31.117 r13 0.12 m cells (was 0.32 m: the dither cells were 18 px wide at 20 m)
         int xx = int(mod(f.x, 8.0));
         int yy = int(mod(f.y, 8.0));
         int v = 0; int bit = 1;
@@ -831,7 +845,7 @@ function pack() {
   const D = GFX.dist;
   // auto quality (DYN) and the settings change density / reach in steps: follow them smoothly
   const gT = GFX.trees, kT = DYN && DYN.tk != null ? DYN.tk : 1, lkT = DYN && DYN.lk != null ? DYN.lk : 1;
-  if (gS === null || kickF) { gS = gT; tkS = kT; lkS = lkT; }
+  if (gS === null || kickSnap) { gS = gT; tkS = kT; lkS = lkT; }
   else { const dtp = clamp(packDt, 0.02, 0.5), st = Math.min(TD_RATE * dtp, DYN_STEP); gS += clamp(gT - gS, -st, st); tkS += clamp(kT - tkS, -st, st); lkS += clamp(lkT - lkS, -Math.min(LK_RATE * dtp, DYN_STEP), Math.min(LK_RATE * dtp, DYN_STEP)); }
   const TD = gS * tkS, TN = gS;   // far density, near density (see tdAt)
   const FD = GFX.fdens | 0, FM = GFX.forest | 0;
@@ -878,15 +892,15 @@ function pack() {
     }
     // tris of one tree at distance d: each LOD l is drawn from the start of the band before it
     // (its partner there) to its own band end, both ends widened by the pair hysteresis
-    const gTri = (d) => {
+    const gTri = (d, bs) => {
       let c = 0;
       for (let l = 0; l < 5; l++) {
-        const a = l ? bands[l - 1].outS - HYST : -1, e = bands[l].outE + HYST;
+        const a = l ? bs[l - 1].outS - HYST : -1, e = bs[l].outE + HYST;
         if (d >= a && d <= e) c += TRI_L[l];
       }
-      return d >= bands[4].outS - HYST ? c + 2 : c;
+      return d >= bs[4].outS - HYST ? c + 2 : c;
     };
-    const histCost = (H, fN, sc) => { let c = 2 * fN; for (let b = 0; b < HB; b++) { const h = H[b]; if (h) c += h * gTri((b + 0.5) * BW / sc); } return c; };
+    const histCost = (H, fN, sc) => { let c = 2 * fN; const bs = applyScale(bands, sc); for (let b = 0; b < HB; b++) { const h = H[b]; if (h) c += h * gTri((b + 0.5) * BW, bs); } return c; };
     const costAt = (sc) => histCost(distHist, farN, sc);
     const costMax = (sc) => { let c = histCost(distHist, farN, sc); for (let a = 0; a < nA; a++) c = Math.max(c, histCost(aheadHist[a], farA[a], sc)); return c; };
     const solve = (target) => {
@@ -905,7 +919,7 @@ function pack() {
     api.lodScale = lodScale;
     api.costEst = costAt(lodScale);
     if (lodScale < 0.9999) {
-      for (let l = 0; l < 5; l++) { bands[l].outS = Math.max(8, bands[l].outS * lodScale); bands[l].outE *= lodScale; }
+      const bs = applyScale(bands, lodScale); for (let l = 0; l < 5; l++) { bands[l].outS = bs[l].outS; bands[l].outE = bs[l].outE; }
     }
   }
   if (TN > 0) {
@@ -927,8 +941,8 @@ function pack() {
 
   if (api.forceLod != null) for (let l = 0; l < 6; l++) bands[l].outS = 1e9;   // QA: no fade
   // v1.31.99 the band / density uniforms glide to the new values over the next pack interval (tick) instead of stepping 3 times a second
-  const snap = !uInit || kickF || api.forceLod != null || lastCp.x > 1e8 || _cp.distanceToSquared(lastCp) > 60 * 60;
-  uInit = true; kickF = 0;
+  const snap = !uInit || kickSnap || api.forceLod != null || lastCp.x > 1e8 || _cp.distanceToSquared(lastCp) > 60 * 60;
+  uInit = true; kickF = 0; kickSnap = 0;
   // Write instances.
   const packed = {};
   for (let s = 0; s < 4; s++) for (let l = 0; l < 5; l++) packed[MK[s][l]] = 0;

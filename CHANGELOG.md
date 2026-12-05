@@ -2,6 +2,15 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.117 – Neil's round 13: the trees no longer pop or flicker 20-60 m away
+
+No story restart; no new save keys.
+
+- **Cause (confirmed):** the first 3D tree swap, the full 1500-triangle birch to the 840-triangle one, sat at 22-40 m, and it was multiplied by the auto budget scale (`lodScale`), which in dense forest runs 0.4-0.9 (the same budget scale also moves with density and auto quality). The first swap was therefore at 9-35 m, at a different distance every few seconds, and the two meshes have different leaf shapes, drawn as a coarse 0.32 m world-space dither (about 18 px per cell at 20 m). Harness (Neil's settings, 1.5 m/s walk through 490 birches within 100 m): 363 state changes within 100 m, 82 within 50 m and 20 within 30 m, 41 trees swapping inside 50 m. Taxi speed (8 m/s): 897 / 305 / 127.
+- **LOD 0 keeps the near ring:** its fade band is now a fixed 68-92 m (`NEAR0`) that the budget scale, density, auto quality and altitude never move (with the +-12 % per-tree jitter nothing swaps under about 60 m); the scale only compresses the bands beyond it (`applyScale`, also used by the cost estimate). The later bands moved out (100-135, 150-195, 210-265, 285-370 m). Same harness after: zero changes within 60 m, 585 -> 0 within 50 m at taxi speed; the swaps that remain are crossfades at 60-100 m, 24-25 m wide.
+- **Finer dither:** the crossfade pattern is 0.12 m cells (was 0.32 m), so the mix of the two meshes is a fine grain, not a checker.
+- **Cost:** triangles in the densest forest rise (402k -> 692k measured at one spot with 490 birches in 100 m; 5-20 % elsewhere), the pack cost is unchanged (3-6 ms). Keeping LOD 0 to the first card (about 150 m) would be 1-2 million triangles in dense forest, so the swap stays at 60+ m. The budget scale still compresses the far LODs.
+- **Density / Tree style / Draw distance changes** snap the forest density and bands in one frame (they used to glide over about 15 s as a shimmer of dissolving trees); closing the menu only repacks.
 ## v1.31.116 – Longer CC0 background music, two or three tracks per mood
 
 Neil: "Replace the old music we had and do up some other tracks" (the 22 s 3D AI Studio loops were short because that tool caps a clip at 22 s). No story restart; no new save keys. Settings > AUDIO > Music still sets the volume (OFF stops it). Sound RECORDED / CLASSIC is unchanged. No 3D AI Studio credits were used.
