@@ -2,6 +2,16 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.120 – Batch 1: kingfisher, harlequin duck, snowy owl, willow ptarmigan, spruce grouse, harbour seal, sea otter
+
+No story restart; no new save keys (the field log still rides in the existing optional `cmp` field; an older save simply has not spotted these yet, and the first 25 species keep their page numbers).
+
+- **Seven new species, 12 Rodin 2.5 models** (all `wildlife/glb/`, 1K colour map, flat-shaded, life size, feet / belly planted, an idle clip; the five birds also have a rigged flying model with the flap and glide clips, the flap a strong full stroke like the osprey's): belted kingfisher (perched 2,494 tris / flying 2,436), harlequin duck (swimming 2,482 / flying 2,474), snowy owl (perched 1,855 after its Rodin stump was cut away / flying 2,426), willow ptarmigan (2,498 / 2,428), spruce grouse (2,494 / 2,492), harbour seal (2,350) and sea otter (2,476).
+- **The birds perch, take off, fly and land** with the osprey and eagle's perched / flying model swap: they flush when you walk up (10 to 22 m) or now and then on their own, beat their wings (a small bird's faster), glide, and land again. The kingfisher sits on a snag by the river and flies up and down it, banking at each turn; the harlequin duck floats on the river, drifts up and down it, and flies low over the water; the snowy owl watches from a rock on open ground and circles slowly; the ptarmigan and grouse sit on the ground and flush in a short low circuit. Perched birds now breathe and look about (the idle clip runs within 70 m); a bird further than 280 m (600 m through the binoculars) is not drawn.
+- **Where:** kingfisher on the river bank 190 m west of the hangar; duck on the river 450 m north-west; owl on the open ground 390 m east; grouse in the spruce 400 m west across the river; ptarmigan on the mountain slope at the Ridge Strip; harbour seal on a shore rock of East Lake (250 m from the Fishing Lodge); sea otter floating on East Lake, 70 m from the Fishing Lodge (the map has no sea coast, so the lake stands in for it).
+- **Field guide:** seven new Wildlife pages (pages 50 to 56), with scientific names and a fact each; spotted like the others (point up to 45 m, binoculars up to 200 m). 32 species in all.
+- **Fixes:** the great horned owl and the raven (the post animals) were hidden by their distance from the map's origin instead of from you, so they vanished when you stood next to them away from the origin; they use the post's place now. The Wildlife page's pedestal for the osprey / eagle clones only the perched model.
+
 ## v1.31.119 – Gray jay (Canada jay) around the home cabin
 
 No story restart; no new save keys (the field log still rides in the existing optional `cmp` field; an older save simply has not spotted this bird yet).
