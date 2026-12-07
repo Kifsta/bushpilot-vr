@@ -2,6 +2,12 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.119 – Gray jay (Canada jay) around the home cabin
+
+No story restart; no new save keys (the field log still rides in the existing optional `cmp` field; an older save simply has not spotted this bird yet).
+
+- **A perched gray jay** (`wildlife/glb/gray_jay.glb`, 2,446 triangles, 1K colour map, a 4 s idle clip): Rodin 2.5 from a Qwen 1K reference of the Alaska-form Canada jay (*Perisoreus canadensis*), finished like the raven and owl (flat-shaded, life size 29 cm bill-to-tail, feet on the post). It sits on a short post at the tree line just north-east of the home cabin, and is spotted the same way as the other species (point up to 45 m, or binoculars up to 200 m).
+- **Field guide:** a new Wildlife page, “GRAY JAY”, scientific name *Perisoreus canadensis*, with a short fact (also called the Canada jay or whiskey jack). It is the 25th species; the earlier 24 keep their page numbers.
 ## v1.31.118 – Tree models setting: CLASSIC or SYNTY trees
 
 No story restart; no new save keys (the choice is `tmod` inside the existing `bp_gfx` settings, next to Tree density).
