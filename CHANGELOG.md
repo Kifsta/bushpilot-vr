@@ -2,6 +2,17 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.122 – Batch 2, the fish: ten species that swim, school and leap
+
+No story restart; no new save keys (the field log keeps its one optional `cmp` field; an older save has simply not spotted the fish yet, and the existing 36 species keep their page numbers: the fish are pages 37 to 46).
+
+- **Ten fish, 10 Rodin 2.5 models** (true length, flat-shaded, 1K colour map; the sockeye is the new model that replaces the old test one): sockeye salmon (2498 tris, 0.6 m), king salmon (2402, 0.9 m), coho salmon (2328, 0.65 m), pink salmon (2498, 0.55 m), rainbow trout (2386, 0.5 m), Dolly Varden (2476, 0.5 m), Arctic grayling (2372, 0.4 m), northern pike (2490, 0.8 m), lake trout (2370, 0.7 m) and Pacific halibut (2378, 1.0 m).
+- **They live in the water.** Each species is a small school in its own water: the sockeye (5) at the fish camp bar, the king (3) and coho (4) on the river past home, the pink (5) on the river by home, the Dolly Varden (4) up the river, the grayling (4) on the river by the backcountry lodge, the rainbow trout (4) in the NW lake's shallows, the pike (2), lake trout (3) and the halibut (2, on the bed, East Lake being the deepest lake: the coast stand-in) in East Lake. The school's centre wanders along its stretch of water, each fish follows its own place beside it, and a salmon holding still faces up the river.
+- **The swim is a tail beat done in the vertex shader** (one small wave down the body, faster and wider the faster the fish goes; the halibut undulates up and down): no skeleton, one draw per fish, only fish within 130 m (230 m through the binoculars) are moved or drawn. Fish dart away when you come near (a flush of 1 to 2 s), and now and then one leaps clear of the water in an arc with a splash (the salmon, trout, char, grayling and, rarely, the pike).
+- **Spottable** by pointing or through the binoculars like the other animals: the school's nearest fish is the one you spot. River fish swim with their backs just awash (the river water is hazy and hides a fish a hand deeper), the lake fish a little below the surface.
+- **Field guide: ten new pages** (37 to 46): the fish on the turntable with a scientific name and a fact. 46 species in the field guide.
+- Draw calls: +4 to +5 where a school is in view (one per fish), none elsewhere.
+
 ## v1.31.121 – Batch 2, the birds: bald eagle, black-capped chickadee, horned puffin, rufous hummingbird, and flying models for eight more
 
 No story restart; no new save keys (the field log keeps its one optional `cmp` field; an older save has simply not spotted the four new species yet, and the existing 32 keep their page numbers: the new pages are 33 to 36).
