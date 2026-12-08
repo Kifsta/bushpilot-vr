@@ -2,6 +2,17 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.121 – Batch 2, the birds: bald eagle, black-capped chickadee, horned puffin, rufous hummingbird, and flying models for eight more
+
+No story restart; no new save keys (the field log keeps its one optional `cmp` field; an older save has simply not spotted the four new species yet, and the existing 32 keep their page numbers: the new pages are 33 to 36).
+
+- **Four new birds, 8 Rodin 2.5 models** (flat-shaded, life size, rigged flap / glide flying models like batch 1): bald eagle (perched 1,984 tris / flying 2,428), black-capped chickadee (2,412 / 2,422), horned puffin (1,804 / 2,496) and rufous hummingbird (2,410 / 2,492, its flying model also has a `hover` clip).
+  The eagle sits on a snag by the river a short way from the osprey and circles wide over the water; the chickadee sits at the tree line by the cabin and makes short, quick loops; the horned puffin stands on a rock on the East Lake shore (the coast stand-in, next to the seal) and circles over the lake with a constant whirr; the rufous hummingbird sits near the cabin and now and then leaves its perch to hover at one flower shrub after another (nose up, the wings a fast figure of eight, drifting a little as it feeds) and flies home.
+- **Eight birds that were already in the game now fly** with the perched / flying swap: common raven (2,360 tris), great horned owl (2,308), gray jay (2,486; it stays in a tight circuit by the cabin), Canada goose (2,404), trumpeter swan (2,348), sandhill crane (2,432), mallard (2,412) and common loon (2,396 flying / 2,396 swimming, a new folded-wing swimming model made from the flying one). Their old perched models stay and keep their life size (the flying models are the same length as the perched ones: goose 0.8 m, swan 1.35 m, crane 1.05 m, mallard 0.52 m, owl 0.5 m).
+  The goose, swan and loon now float on their lake, idle, paddle about and take off from the water and land on it again; the mallard floats on the river like the harlequin duck and flies low along it; the crane stands on the lake shore and circles; the raven, owl and jay take off from their posts. The moose is back to its true size.
+- Posts and their caps are one mesh each now (one draw less per post). Draw calls in the new bird views are +0 to +2 against v1.31.120.
+- **New in the field guide:** bald eagle, black-capped chickadee, horned puffin and rufous hummingbird (36 pages). The fish follow in the next version.
+
 ## v1.31.120 – Batch 1: kingfisher, harlequin duck, snowy owl, willow ptarmigan, spruce grouse, harbour seal, sea otter
 
 No story restart; no new save keys (the field log still rides in the existing optional `cmp` field; an older save simply has not spotted these yet, and the first 25 species keep their page numbers).
