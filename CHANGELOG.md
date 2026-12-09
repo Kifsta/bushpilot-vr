@@ -2,6 +2,16 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.123 – Quality pass: the menus, the boards and the tutorial tidied (no gameplay change)
+
+No story restart; no new save keys (the tutorial's progress object is unchanged, the new hints are plain text).
+
+- **The desktop menu board no longer overprints itself.** GRAPHICS had 23 rows in two columns of 11, so the last row (Cub + building light) sat on top of the first (Haze): now 12 + 11. Long notes ran under the value boxes (Trees, Tree models, 2D density, Story hints, Sound...): they are shorter and clipped to their column. COMFORT's RECENTRE button sat on top of two rows and CONTROLS' / AUDIO's extra lines on top of others: moved below the rows (or removed where the row already says it).
+- **Version and dev clutter out of the settings.** Notes like "v1.12.0 the slipstream...", "(v1.31.65 louder at 100%...)", "(sfx/CREDITS.md)" are gone. The controls list no longer sends you to CONTROLS.md or the desktop backtick "old list". The version is on the menu board's header and the wrist menu's GAME page (it was on every wrist page). The wrist GRAPHICS presets page shows the live frame numbers only when the FPS counter is on. The desktop SAVE page no longer says a load restarts the page (in VR it resets in place).
+- **One speed unit.** The watch, the clipboard JOBS header and the desktop line said knots while the airspeed indicator, the RFM and Pete say mph: all mph now. The tutorial's refuel line said litres (136 L) while the hangar, the clipboard and the weight sheet say gallons: now GAL.
+- **Parts board:** the floats' row no longer runs under its price.
+- **Tutorial:** the leg to Dry Fork now says where the map is (cockpit wall clip, or M); the last step (loaded, take off) says the lodge is on your map and that the game saves itself; the TUTORIAL COMPLETE line says you can save any time from the watch menu. Order unchanged (see the report). Voice lines unchanged; one is imprecise (Pete: Dry Fork is "about four kilometres", it is 3.3).
+
 ## v1.31.122 – Batch 2, the fish: ten species that swim, school and leap
 
 No story restart; no new save keys (the field log keeps its one optional `cmp` field; an older save has simply not spotted the fish yet, and the existing 36 species keep their page numbers: the fish are pages 37 to 46).
