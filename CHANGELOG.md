@@ -2,6 +2,13 @@
 
 Live: https://kifsta.github.io/bushpilot-vr/index.html. Regression baseline: `node physics-test.mjs | md5sum` = `eee6637ebfc2fcee37f23c2813779dd9` from v0.20 on (v0.11–v0.19: `f1e1607f804bf17b4877bad1bf04feaa`). Versions after v0.20 must not change it (v1.18.0 changes it on purpose, once: `0a80428d014f1e1d8152a83cb8a1ed05`, the idle roll-out below).
 
+## v1.31.124 – Bird wing fix: flying raven, great horned owl and snowy owl
+
+No story restart; no new save keys (only three model files changed).
+
+- **Three flying bird models no longer look broken around the wings.** The flying common raven grew long spikes and its tail dragged; the flying great horned owl's face and chest were pulled into a V and its talons became spikes; the flying snowy owl's wings bent at a hard crease at the shoulder. Cause: the wings are fused to the body in the generated mesh, and the old skinning gave face and chest vertices too much of the wing bones. The skin weights of the three flying models are rebuilt so the wing share is decided by how far a vertex sits outside the body, with the head and feet kept out of the wings. Same file names, same flap / glide clips, same triangle counts. The other birds were checked and left as they are.
+- The v2 weighting and the rebuild script are in `wildlife/blender/bird_fly_v2/` (with a diff against the old pipeline); notes in `wildlife/notes/design.md` section 12.
+
 ## v1.31.123 – Quality pass: the menus, the boards and the tutorial tidied (no gameplay change)
 
 No story restart; no new save keys (the tutorial's progress object is unchanged, the new hints are plain text).

@@ -176,3 +176,17 @@ Do not merge `wildlife` into `main` until the sound pass has shipped and Neil ha
 - A headset (or lab) pass on the five: do they read as the right animals, and as one family?
 - Belt versus chest for the field-guide holster, at integration
 - Any species to drop or add before the remaining 42 are built
+
+## 12. Flying-bird wing fix (v1.31.124)
+
+Three flying models looked broken around the wings: **common raven**, **great horned owl**, **snowy owl** (the raven grew long spikes and its tail dragged; the great horned owl's face and chest were pulled into a V and its talons became spikes; the snowy owl's wings bent at a hard crease at the shoulder). Cause: the wings are fused to the body in the Rodin mesh, and the old fly-rig skinning (`raptor_build.py`, `build_fly_rig`) multiplied Gaussian weights together and then normalised them, so a face or chest vertex that sat inside a wing's reach ended up almost fully wing-weighted. Normals, torn geometry and scale were checked and are fine.
+
+Fix: `weights_v2` decides the wing share first, from how far the vertex sits outside the body envelope (tapering toward the tail), keeps the head and feet out of the wings, and splits the rest between body / head / tail / legs. It is switched on per species with `w2=True` plus `x_in`, `x_out`, `ytaper`, `legs_on`:
+
+| species | x_in | x_out | ytaper | legs_on |
+|---|---|---|---|---|
+| common_raven | 0.8 | 3.0 | 0.5 | (1) |
+| great_horned_owl | 0.8 | 3.5 | 0.5 | 0 |
+| snowy_owl | 0.8 | 3.5 | 0.5 | 0 |
+
+The bird pipeline does **not** live in this repo (it is the box-only `/workspace/bird-work/raptor_build.py` plus `/workspace/bp-wild-notes/ai3d/`), so the v2 change is kept as a diff plus the scripts: `wildlife/blender/bird_fly_v2/` (`raptor_build.py` = pipeline with v2 weights, `fix_fly.py` = rebuild of the three birds, `raptor_build_v2.diff` = the change against the live pipeline, `anim_jay.py`, `bq.py`, `batch1_fly.py`, `batch2_fly.py`). Rebuild: `blender -b -P wildlife/blender/bird_fly_v2/fix_fly.py -- --species common_raven|great_horned_owl|snowy_owl` with the raw Rodin GLBs in `wildlife/refs/batch2/glb/`. Same names, clips (flap / glide) and triangle counts (raven 2360, great horned owl 2308, snowy owl 2426). No story restart, no new save keys.

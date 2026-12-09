@@ -1,0 +1,78 @@
+--- /workspace/bird-work/raptor_build.py	2026-12-04 11:23:59.841244061 +1000
++++ src/raptor_build.py	2026-12-09 21:02:45.301286326 +1000
+@@ -13,7 +13,7 @@
+ from pathlib import Path
+ import bpy
+ from mathutils import Vector, Matrix, Quaternion
+-sys.path.insert(0, '/workspace/bp-wild-notes/ai3d'); sys.path.insert(0, '/workspace/bird-work')
++sys.path.insert(0, '/workspace/bird-fix/src')
+ import anim_jay as aj
+ import bq
+ 
+@@ -273,6 +273,13 @@
+     sig = {'body': 0.032, 'head': 0.028, 'tail': 0.028, 'wing_L_upper': 0.038, 'wing_L_tip': 0.032, 'wing_R_upper': 0.038, 'wing_R_tip': 0.032, 'legs': 0.020}
+     sig = {k: v * S for k, v in sig.items()}
+     core = SP[key]['core']; rx = lm['sh_r'].x
++    if SP[key].get('w2', W2_DEFAULT):
++        weights_v2(m, key, lm, S, groups, deform); 
++        aj.smooth_weights(m, deform, radius=0.004 * S)
++        for mod in list(m.modifiers): m.modifiers.remove(mod)
++        mod = m.modifiers.new('Armature', 'ARMATURE'); mod.object = arm; mod.use_vertex_groups = True; mod.use_deform_preserve_volume = False
++        m.parent = arm
++        return arm
+     for v in m.data.vertices:
+         p = v.co; w = {n: 0.0 for n in deform}
+         for n, (a, b) in segs.items():
+@@ -301,6 +308,52 @@
+     m.parent = arm
+     return arm
+ 
++
++import os
++W2_DEFAULT = os.environ.get('W2','0')=='1'
++def weights_v2(m, key, lm, S, groups, deform):
++    """v2 skin weights: a partition of unity where the WING share is decided first from where the vertex sits (lateral distance beyond the body envelope,
++    never on the head or the tail), and only the remainder is split between body / head / tail / legs. The v1 recipe multiplied Gaussians together then
++    normalised, so a face / chest vertex far from every bone but slightly inside a wing Gaussian ended up 100 % wing (the great horned owl's face was dragged into
++    a V by the wing, the raven grew long spikes)."""
++    cfg = SP[key]; half = lm['half_span']
++    shx = abs(lm['sh_r'].x); midx = abs(lm['mid_r'].x); neck_y, rump_y, chest_z = lm['neck'].y, lm['rump'].y, lm['chest'].z
++    E = lambda k, d: float(os.environ.get('W2_' + k.upper(), cfg.get(k, d)))
++    x_in = E('x_in', 1.6) * shx; x_out = E('x_out', 2.6) * shx
++    head_r = E('head_r', 1.6) * shx
++    log(f'weights_v2 {key}: shx={shx:.3f} half={half:.3f} x_in={x_in:.3f} x_out={x_out:.3f} head_r={head_r:.3f} neck_y={neck_y:.3f} rump_y={rump_y:.3f}')
++    segs = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in aj.bpy.data.armatures[0].bones} if False else None
++    arm = m.parent
++    neck_z = lm['neck'].z
++    zlow = min((v.co.z for v in m.data.vertices if abs(v.co.x) < 1.5 * shx and neck_y - 0.02 * S < v.co.y < rump_y), default=lm['mn'].z)
++    leg_h = E('leg_h', 0.07) * S; head_dz = E('head_dz', 0.14) * S
++    log(f'weights_v2: zlow={zlow:.3f} neck_z={neck_z:.3f} leg_h={leg_h:.3f} head_dz={head_dz:.3f}')
++    for v in m.data.vertices:
++        p = v.co; ax = abs(p.x)
++        yb = max(0.0, p.y - lm['sh_r'].y) * E('ytaper', 0.0)
++        lat = aj.fade(ax, x_in + yb, x_out + yb)
++        # the head: in front of the neck line and inside the head radius (generous behind the eyes); wings never reach it
++        hm = aj.fade(neck_y + 0.03 * S - p.y, 0.0, 0.05 * S) * aj.fade(head_r + 0.02 * S - ax, 0.0, 0.03 * S) * (1.0 - aj.fade(neck_z - p.z - head_dz, 0.0, 0.04 * S))
++        # the tail: behind the rump line, narrow
++        tm = aj.fade(p.y - (rump_y - 0.01 * S), 0.0, 0.05 * S) * aj.fade(0.8 * shx + 0.02 * S - ax, 0.0, 0.03 * S)
++        wing = lat * (1.0 - hm) * (1.0 - tm)
++        # outboard of the elbow -> tip bone, ramped
++        tipf = aj.fade(ax - (midx - cfg.get('elbow_ramp', 0.06) * half), 0.0, 0.14 * half)
++        # legs / belly under the body
++        lg = aj.fade(zlow + leg_h - p.z, 0.0, 0.03 * S) * aj.fade(max(0.04 * S, E('leg_x', 3.5) * shx) - ax, 0.0, 0.03 * S) * aj.fade(rump_y + 0.01 * S - p.y, 0.0, 0.03 * S)
++        lg_all = lg; lg *= E('legs_on', 1.0)
++        hm *= (1.0 - lg_all); wing = lat * (1.0 - hm) * (1.0 - tm) * (1.0 - lg_all)   # feet / toes hanging under the body belong to the legs bone, not the head or a wing
++        rest = 1.0 - wing
++        wl = {n: 0.0 for n in deform}
++        side = 'R' if p.x > 0 else 'L'
++        wl['wing_%s_upper' % side] = wing * (1.0 - tipf); wl['wing_%s_tip' % side] = wing * tipf
++        h = rest * hm; t = rest * tm * (1 - hm); l = rest * lg * (1 - tm)
++        wl['head'] = h; wl['tail'] = t; wl['legs'] = l; wl['body'] = max(0.0, rest - h - t - l)
++        tot = sum(wl.values())
++        if tot <= 1e-8: groups['body'].add([v.index], 1.0, 'REPLACE'); continue
++        for n, wt in wl.items():
++            if wt > 0.01: groups[n].add([v.index], wt / tot, 'REPLACE')
++
+ def dihedrals(lm):
+     def d(a, b): v = b - a; return math.atan2(v.z, abs(v.x))
+     return {'upper': 0.5 * (d(lm['sh_l'], lm['mid_l']) + d(lm['sh_r'], lm['mid_r'])), 'tip': 0.5 * (d(lm['mid_l'], lm['left_tip']) + d(lm['mid_r'], lm['right_tip']))}
